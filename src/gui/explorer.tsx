@@ -8,9 +8,11 @@ import {
 } from "@opencode/plugin/gui"
 import { Changes } from "@opencode/plugin/gui/review"
 import { OpenInApp } from "@opencode/plugin/gui/file"
-import { PersonalTools, type FsEntry, type FsListResult, type FsStatResult } from "../rpc.js"
+import { PersonalTools, type FsEntry, type FsListResult, type FsReadBytesResult, type FsStatResult } from "../rpc.js"
 import { basenameOf, joinPath, openInViewer, toSlash } from "./opener.js"
 import { definition, type Favorite } from "./definition.js"
+import { kindOf, mimeOf } from "./viewer/kind.js"
+import { base64ToBytes } from "./viewer/load.js"
 import { DirNode, entryIconName, type TreeHandlers } from "./tree.js"
 
 interface MenuEntry {
@@ -51,6 +53,19 @@ interface ComputerCache {
  */
 const computerCache = new Map<string, ComputerCache>()
 
+/** Gallery thumbnails: size cap per image, max images per listing and fetch concurrency. */
+const THUMB_MAX_BYTES = 4 * 1024 * 1024
+const THUMB_MAX_COUNT = 60
+const THUMB_CONCURRENCY = 6
+
+/** Uppercase extension badge for a file name ("" when there is none or it is too long). */
+function extOf(name: string): string {
+  const dot = name.lastIndexOf(".")
+  if (dot <= 0 || dot === name.length - 1) return ""
+  const ext = name.slice(dot + 1)
+  return ext.length <= 4 ? ext.toUpperCase() : ""
+}
+
 export function ExplorerView(props: { session: MountedSession; screen: SessionScreen }) {
   const ctx = usePlugin<typeof definition>()
   const ui = ctx.ui
@@ -84,6 +99,75 @@ export function ExplorerView(props: { session: MountedSession; screen: SessionSc
       error: fsError(),
     })
   }
+
+  // --- View style (list vs gallery) and gallery thumbnails. ---
+  const view = () => prefs().explorerView
+  const setViewMode = (next: "list" | "gallery") => {
+    ctx.stores.prefs.update((draft) => {
+      draft.explorerView = next
+    })
+  }
+
+  const [thumbs, setThumbs] = createSignal<Map<string, string>>(new Map())
+  let thumbGen = 0
+  let thumbUrls: string[] = []
+
+  const clearThumbs = () => {
+    thumbGen += 1
+    for (const url of thumbUrls) URL.revokeObjectURL(url)
+    thumbUrls = []
+    setThumbs(new Map())
+  }
+
+  const loadThumb = async (entry: FsEntry, generation: number) => {
+    try {
+      const rpc = ctx.client.rpc(PersonalTools)
+      const stat = (await rpc.fsStat({ path: entry.path })) as FsStatResult
+      if (generation !== thumbGen) return
+      if (stat.error || stat.size === 0 || stat.size > THUMB_MAX_BYTES) return
+      const result = (await rpc.fsReadBytes({ path: entry.path, maxBytes: stat.size })) as FsReadBytesResult
+      if (generation !== thumbGen) return
+      if (result.error || result.truncated || !result.data) return
+      const bytes = base64ToBytes(result.data)
+      const blob = new Blob([bytes.buffer as ArrayBuffer], { type: mimeOf(entry.path, kindOf(entry.path)) })
+      const url = URL.createObjectURL(blob)
+      thumbUrls.push(url)
+      setThumbs((previous) => {
+        const next = new Map(previous)
+        next.set(entry.path, url)
+        return next
+      })
+    } catch {
+      // Sense miniature: la fitxa cau a la icona del tipus de fitxer.
+    }
+  }
+
+  const loadThumbs = async (list: FsEntry[]) => {
+    clearThumbs()
+    const generation = thumbGen
+    const candidates = list
+      .filter((entry) => entry.type === "file" && (kindOf(entry.path) === "image" || kindOf(entry.path) === "svg"))
+      .slice(0, THUMB_MAX_COUNT)
+    for (let start = 0; start < candidates.length; start += THUMB_CONCURRENCY) {
+      const chunk = candidates.slice(start, start + THUMB_CONCURRENCY)
+      await Promise.all(chunk.map((entry) => loadThumb(entry, generation)))
+      if (generation !== thumbGen) return
+    }
+  }
+
+  // Reload the thumbnails whenever the gallery listing changes.
+  createEffect(() => {
+    const currentMode = mode()
+    const currentView = view()
+    const list = entries()
+    if (currentMode !== "computer" || currentView !== "gallery" || list === undefined) {
+      clearThumbs()
+      return
+    }
+    void loadThumbs(list)
+  })
+
+  onCleanup(clearThumbs)
 
   const [menu, setMenu] = createSignal<MenuState | null>(null)
 
@@ -485,6 +569,13 @@ export function ExplorerView(props: { session: MountedSession; screen: SessionSc
               </div>
             </Show>
           </div>
+          <ui.Tooltip value={view() === "gallery" ? ctx.t("view.list") : ctx.t("view.gallery")}>
+            <ui.IconButton
+              icon={view() === "gallery" ? "bullet-list" : "dot-grid"}
+              label={view() === "gallery" ? ctx.t("view.list") : ctx.t("view.gallery")}
+              onClick={() => setViewMode(view() === "gallery" ? "list" : "gallery")}
+            />
+          </ui.Tooltip>
           <ui.Tooltip value={ctx.t("nav.hidden")}>
             <ui.IconButton
               icon={prefs().showHidden ? "eye" : "outline-eye-slash"}
@@ -520,41 +611,97 @@ export function ExplorerView(props: { session: MountedSession; screen: SessionSc
                 when={fsError()}
                 fallback={
                   <Show
-                    when={visibleEntries().length > 0}
-                    fallback={<div class="pt-empty">{ctx.t("tree.empty")}</div>}
+                    when={view() === "gallery"}
+                    fallback={
+                      <Show
+                        when={visibleEntries().length > 0}
+                        fallback={<div class="pt-empty">{ctx.t("tree.empty")}</div>}
+                      >
+                        <For each={visibleEntries()}>
+                          {(entry) => (
+                            <div
+                              class="pt-row"
+                              classList={{
+                                "pt-dir": entry.type === "directory",
+                              }}
+                              style={{ "padding-left": "12px" }}
+                              onClick={() => {
+                                if (entry.type === "directory") void navigate(entry.path)
+                                else openInViewer(ctx, entry.path, props.session)
+                              }}
+                              onContextMenu={(event) => {
+                                event.preventDefault()
+                                setMenu({
+                                  x: event.clientX,
+                                  y: event.clientY,
+                                  entry: { name: entry.name, absolute: entry.path, type: entry.type },
+                                })
+                              }}
+                              title={entry.path}
+                            >
+                              <span class="pt-chevron" />
+                              <span class="pt-icon">
+                                <ui.Icon name={entryIconName(entry.name, entry.type)} size="small" />
+                              </span>
+                              <span class="pt-name">{entry.name}</span>
+                            </div>
+                          )}
+                        </For>
+                        <Show when={truncated()}>
+                          <div class="pt-note">{ctx.t("fs.truncated", { count: (entries() ?? []).length })}</div>
+                        </Show>
+                      </Show>
+                    }
                   >
-                    <For each={visibleEntries()}>
-                      {(entry) => (
-                        <div
-                          class="pt-row"
-                          classList={{
-                            "pt-dir": entry.type === "directory",
-                          }}
-                          style={{ "padding-left": "12px" }}
-                          onClick={() => {
-                            if (entry.type === "directory") void navigate(entry.path)
-                            else openInViewer(ctx, entry.path, props.session)
-                          }}
-                          onContextMenu={(event) => {
-                            event.preventDefault()
-                            setMenu({
-                              x: event.clientX,
-                              y: event.clientY,
-                              entry: { name: entry.name, absolute: entry.path, type: entry.type },
-                            })
-                          }}
-                          title={entry.path}
-                        >
-                          <span class="pt-chevron" />
-                          <span class="pt-icon">
-                            <ui.Icon name={entryIconName(entry.name, entry.type)} size="small" />
-                          </span>
-                          <span class="pt-name">{entry.name}</span>
-                        </div>
-                      )}
-                    </For>
-                    <Show when={truncated()}>
-                      <div class="pt-note">{ctx.t("fs.truncated", { count: (entries() ?? []).length })}</div>
+                    <Show
+                      when={visibleEntries().length > 0}
+                      fallback={<div class="pt-empty">{ctx.t("tree.empty")}</div>}
+                    >
+                      <div class="pt-gallery">
+                        <For each={visibleEntries()}>
+                          {(entry) => (
+                            <div
+                              class="pt-tile"
+                              title={entry.path}
+                              onClick={() => {
+                                if (entry.type === "directory") void navigate(entry.path)
+                                else openInViewer(ctx, entry.path, props.session)
+                              }}
+                              onContextMenu={(event) => {
+                                event.preventDefault()
+                                setMenu({
+                                  x: event.clientX,
+                                  y: event.clientY,
+                                  entry: { name: entry.name, absolute: entry.path, type: entry.type },
+                                })
+                              }}
+                            >
+                              <Show
+                                when={thumbs().get(entry.path)}
+                                keyed
+                                fallback={
+                                  <span class="pt-tile-icon">
+                                    <ui.Icon name={entryIconName(entry.name, entry.type)} size="large" />
+                                    <Show when={extOf(entry.name)}>
+                                      <span class="pt-tile-ext">{extOf(entry.name)}</span>
+                                    </Show>
+                                  </span>
+                                }
+                              >
+                                {(url) => (
+                                  <img class="pt-tile-thumb" src={url} alt="" loading="lazy" draggable={false} />
+                                )}
+                              </Show>
+                              <span class="pt-tile-name">{entry.name}</span>
+                            </div>
+                          )}
+                        </For>
+                        <Show when={truncated()}>
+                          <div class="pt-note pt-gallery-note">
+                            {ctx.t("fs.truncated", { count: (entries() ?? []).length })}
+                          </div>
+                        </Show>
+                      </div>
                     </Show>
                   </Show>
                 }

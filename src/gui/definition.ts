@@ -23,6 +23,8 @@ export const PrefsSchema = Schema.Struct({
   viewerFontSize: Schema.Number,
   /** Word wrap in the code viewer. */
   viewerWrap: Schema.Boolean,
+  /** Explorer listing style: rows or a gallery of tiles with previews. */
+  explorerView: Schema.Literals(["list", "gallery"]),
   /** Folder used by the explorer's «Home» button; empty means the session's project folder. */
   homePath: Schema.String,
   /** Folders marked as favorite, in display order. */
@@ -86,6 +88,8 @@ export const definition = Plugin.define({
       "nav.path": "Path…",
       "nav.hidden": "Hidden files",
       "nav.favorites": "Favorites",
+      "view.list": "List view",
+      "view.gallery": "Gallery view",
       "fav.none": "No favorites yet",
       "fav.manage": "Manage favorites…",
       "fav.menuAdd": "Add to favorites",
@@ -233,6 +237,8 @@ export const definition = Plugin.define({
       "nav.path": "Ruta…",
       "nav.hidden": "Fitxers amagats",
       "nav.favorites": "Favorits",
+      "view.list": "Vista de llista",
+      "view.gallery": "Vista de galeria",
       "fav.none": "Encara no hi ha favorits",
       "fav.manage": "Gestiona els favorits…",
       "fav.menuAdd": "Afegeix als favorits",
@@ -336,6 +342,7 @@ export const definition = Plugin.define({
       showHidden: false,
       viewerFontSize: 13,
       viewerWrap: false,
+      explorerView: "list",
       homePath: "",
       favorites: [],
     }),
