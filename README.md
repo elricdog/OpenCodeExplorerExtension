@@ -1,0 +1,144 @@
+# OpenCodeExplorerExtension
+
+**English** · [Català](README.ca.md)  
+📥 [**Install guide**](install.md) — get it running in OpenCode Desktop in minutes, no marketplace needed
+
+OpenCodeExplorerExtension is a plugin for **OpenCode Desktop** (v2.4.x) that enriches the app with a general-purpose file explorer, a git changes panel, high-level file viewers (image, code, Markdown, binary, CSV/TSV, media, PDF/HTML) and tools for the AI agent — all inside the app's side panel.
+
+Everything runs locally: files are read through the OpenCode server API. The plugin uses no external services and needs no API keys, accounts or subscriptions.
+
+## Install
+
+Want to try it? The plugin is distributed from this repository: clone it, install the dependencies and register it in OpenCode's config file. Step-by-step instructions (clone, install, configure, verify, update, uninstall and troubleshooting) are in **[install.md](install.md)** — available in [English](install.md) and [Català](install.ca.md).
+
+In short:
+
+```sh
+git clone https://github.com/elricdog/OpenCodeExplorerExtension.git
+cd OpenCodeExplorerExtension
+npm install
+```
+
+Then add the plugin to `~/.config/opencode/opencode.json` (see the guide).
+
+## Support the project
+
+OpenCodeExplorerExtension is free and open source. If you enjoy it and want to support its development, you can invite the author a coffee:
+
+[![PayPal](https://img.shields.io/badge/PayPal-Donate-00457C?logo=paypal&logoColor=white)](https://paypal.me/elricdog) [![GitHub Sponsors](https://img.shields.io/badge/GitHub_Sponsors-Donate-ea4aaa?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/elricdog)
+
+## 1. Feature overview
+
+| Area | What it does |
+| --- | --- |
+| Explorer — Project | Tree of the project directory with per-directory lazy loading, git change markers and debounced file search |
+| Explorer — Computer | General-purpose explorer of the whole system: drive list on Windows (PowerShell `DriveInfo`, with a stat-based fallback), `/` root elsewhere, «up» / «Home» navigation, editable path bar, hidden-files toggle and refresh; up to 2000 entries per directory with a truncation warning |
+| Explorer integration | A single click on a file opens it in the Viewer; the context menu offers: open in viewer, open in the native viewer, attach to prompt, open with the default app, open in the editor, copy path and reveal in the file manager |
+| Git panel | List of the session's changed files with states (added / modified / deleted), +/− counts and a button to open the native review |
+| Image viewer | Canvas-based: zoom to cursor, pan, fit / width / height / 100%, rotate and flip, pixel inspector (RGB / HEX / α under the cursor, click to copy), brightness / contrast / saturation filters, grayscale and invert, rule-of-thirds grid, checker / dark / light backgrounds and a smoothing toggle; info bar with dimensions, size, MIME, zoom and rotation |
+| Code & text viewer | Custom syntax highlighter for ~20 languages, line numbers, active line, in-file search (Ctrl+F: previous / next, match count, case sensitivity, regex), word wrap, font size, copy all and an info bar (language, lines, characters, encoding, truncation) |
+| Markdown viewer | Rendered with `marked` + `DOMPurify`: GFM tables, task lists, strikethrough; rendered / source toggle, table of contents, relative images loaded from disk, highlighted code blocks and smart link handling (anchors, external links, relative files) |
+| Binary viewer | Hex dump with offsets and an ASCII pane, strings view (printable sequences), byte search, type detection by magic signature (PNG, JPEG, ZIP, ELF, PE, PDF, SQLite, MP4, …), Shannon entropy as an encryption / packing hint and chunked loading up to 4 MiB |
+| Table viewer | CSV / TSV with a sticky header, automatic or manual delimiter, quote-aware parsing and cell-click copy |
+| Media viewer | Native audio and video players with info (duration, dimensions); embedded PDF / HTML frame (HTML rendered without scripts) |
+| Commands & shortcuts | Command palette: *toggle Explorer panel* (`Ctrl+Shift+E`), *toggle Git panel* (`Ctrl+Shift+G`), *open a file in the viewer…* (system file picker, multi-select) and *reveal project in file manager*; the panel «+» menu repeats the first three; shortcuts are reassignable in Settings › Shortcuts |
+| Settings | Own page (*Personal Tools*): show change counts, external editor app, viewer font size and word wrap |
+| Agent tools | `project_tree`: compact project tree (folders first, common noise omitted, configurable depth). `open_file`: opens a project file in the Viewer panel through an RPC event |
+
+The plugin registers under the ID `personal-tools` (visible in Settings › Extensions › Plugins) and its UI is available in English and Catalan.
+
+## 2. Technology stack
+
+| Concern | Choice |
+| --- | --- |
+| Language | TypeScript 5.6 |
+| GUI | Solid JS, through the experimental `@opencode/plugin/gui` API (pinned to 2.4.5, the tested app version) |
+| Server | `@opencode/plugin` server API: agent tools + RPC methods |
+| Build | Vite 8 with the `gui()` preset of `@opencode/plugin/gui/vite` |
+| Markdown | `marked` 18 + `DOMPurify` 3 (bundled inline into the GUI bundle) |
+| Syntax highlighting | Custom sticky-rule tokenizer (~20 languages, zero heavy dependencies) |
+| File access | Server RPC (`fsList`, `fsStat`, `fsReadText`, `fsReadBytes`): the GUI window has no direct filesystem access |
+
+### Project structure
+
+```
+OpenCodeExplorerExtension/
+├── package.json              # exports: "." (server), "./rpc" (contract), "./gui-experimental" (GUI bundle)
+├── vite.config.ts            # gui() preset
+├── tsconfig.json
+├── dist/
+│   └── gui-experimental.cjs  # prebuilt GUI bundle (committed; regenerate with npm run build)
+├── src/
+│   ├── index.ts              # server: agent tools + RPC methods
+│   ├── rpc.ts                # shared RPC contract (schemas)
+│   ├── gui.tsx               # GUI bundle entry
+│   └── gui/
+│       ├── definition.ts     # i18n (en / ca) + preferences store
+│       ├── window.tsx        # setup: panels, commands, menus, settings, RPC event
+│       ├── opener.ts         # path and viewer-tab helpers
+│       ├── explorer.tsx      # Explorer view (project / computer, search, context menu)
+│       ├── tree.tsx          # recursive tree component
+│       ├── git.tsx           # Git view
+│       ├── settings.tsx      # settings page
+│       ├── viewer/           # the viewers: index, kind, load, highlight,
+│       │                     # image, code, markdown, binary, table, media
+│       └── styles.css        # styles, injected through the Style registry
+└── test/
+    └── smoke.cjs             # mock-based smoke test of the built bundle
+```
+
+## 3. Building from source
+
+Requirements: Node.js ≥ 20 (tested with Node 24) and npm.
+
+```sh
+npm install
+npm run build        # compiles dist/gui-experimental.cjs
+npm run watch        # build in watch mode (hot-reloads the plugin in open windows)
+npm run typecheck    # tsc --noEmit
+node test/smoke.cjs  # smoke test of the built bundle
+```
+
+The repository ships the **prebuilt GUI bundle**, so after `npm install` the plugin works without building. Rebuild (`npm run build`) after changing anything under `src/`.
+
+## 4. RPC contract
+
+| Method / event | Purpose | Limits |
+| --- | --- | --- |
+| `openFile` (event) | The GUI opens a project file in the Viewer panel | — |
+| `fsList` | Drive list or entries of an absolute directory | 2000 entries per directory |
+| `fsStat` | Size, modification time and type of a path | — |
+| `fsReadText` | Text with encoding detection (BOM, strict UTF-8, windows-1252 fallback, NUL → binary) | 2 MiB default, 16 MiB cap |
+| `fsReadBytes` | base64 byte chunk with offset and limit (images, binaries, media) | 256 KiB default, 16 MiB cap |
+
+## 5. Third-party dependencies and licences
+
+All dependencies are free and open source.
+
+| Dependency | Version | Licence |
+| --- | --- | --- |
+| `@opencode/plugin` | 2.4.5 (pinned) | MIT |
+| `marked` | 18.4 | MIT |
+| `DOMPurify` | 3.5 | MPL-2.0 OR Apache-2.0 |
+| `solid-js` (provided by the host at runtime) | 1.9 | MIT |
+| `vite` + `vite-plugin-solid` (dev) | 8.4 / 2.11 | MIT |
+| `typescript` (dev) | 5.6 | Apache-2.0 |
+
+## 6. Tests
+
+`test/smoke.cjs` loads the built bundle against a mocked GUI host and verifies the registration surface: exports (plugin, i18n en / ca), preferences store, style registration, the two side panels and their tab lists, the four commands, the three menu items, the settings page, the RPC subscription, the `openFile` → viewer routing and the command behaviours.
+
+```sh
+node test/smoke.cjs
+```
+
+## 7. Notes and limitations
+
+- The GUI API (`@opencode/plugin/gui`) is **experimental** and may change between app versions; the dependency is pinned to 2.4.5. If a future app version breaks the plugin, the fix is usually a version bump.
+- Viewers truncate very large files (text 4 MiB, bytes 16 MiB, hex 4 MiB, code 3000 lines, CSV 1000 rows); use «Open with the default app» for larger files.
+- In-file search is line-based (regexes do not span lines).
+- The Windows drive list shells out to PowerShell once per 30 s (cached); if PowerShell is unavailable it falls back to parallel stat probes.
+
+## License
+
+MIT — see [LICENSE](LICENSE).

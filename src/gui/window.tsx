@@ -1,0 +1,249 @@
+import { Show } from "solid-js"
+import { onCleanup } from "solid-js"
+import {
+  Command,
+  MenuItem,
+  Panel,
+  SettingsPage,
+  Style,
+  type PanelTab,
+  type Plugin,
+  type SessionPanelMenuItem,
+  type SessionRef,
+} from "@opencode/plugin/gui"
+import { PersonalTools } from "../rpc.js"
+import {
+  basenameOf,
+  canonicalViewerTabId,
+  joinPath,
+  openInViewer,
+  pathFromViewerTabId,
+  relativeToRoot,
+  type ViewerLayout,
+} from "./opener.js"
+import { definition } from "./definition.js"
+import { ExplorerView } from "./explorer.js"
+import { GitView } from "./git.js"
+import { SettingsView } from "./settings.js"
+import { ViewerHost } from "./viewer/index.js"
+import css from "./styles.css?inline"
+
+interface OpenFileEvent {
+  path: string
+  directory: string
+  sessionID: string
+}
+
+export const setup: Plugin.Setup<typeof definition> = (ctx) => {
+  ctx.add(Style, css)
+
+  const tabKey = (tab: string) => `${ctx.id}:${tab}`
+
+  const explorerTab: PanelTab = {
+    id: "explorer",
+    get title() {
+      return ctx.t("tab.explorer")
+    },
+    closable: "compact",
+  }
+
+  const gitTab: PanelTab = {
+    id: "git",
+    get title() {
+      return ctx.t("tab.git")
+    },
+    closable: "compact",
+  }
+
+  const toggleTab = (tab: string) => {
+    const session = ctx.sessions.current()
+    if (!session) {
+      ctx.toast.show({ title: ctx.t("toast.noSession") })
+      return
+    }
+    const key = tabKey(tab)
+    if (ctx.layout.state(key, session) === "visible") ctx.layout.close(key, session)
+    else ctx.layout.open(key, session, { tab: "select", background: true })
+  }
+
+  // The side panel: an "Explorer" tab and a "Git" tab.
+  ctx.add(Panel, {
+    id: "tools",
+    region: "side",
+    list: (input) =>
+      input.open.flatMap((id) => (id === "explorer" ? [explorerTab] : id === "git" ? [gitTab] : [])),
+    render: (props) => (
+      <Show when={props.tab.id === "explorer"} fallback={<GitView session={props.session} screen={props.screen} />}>
+        <ExplorerView session={props.session} screen={props.screen} />
+      </Show>
+    ),
+  })
+
+  // The viewer panel: one tab per open file, anywhere on disk.
+  const viewerTabs = new Map<string, PanelTab>()
+  ctx.add(Panel, {
+    id: "viewer",
+    region: "side",
+    width: 720,
+    normalize: (input) => canonicalViewerTabId(input.id),
+    list: (input) => input.open.flatMap((id) => viewerTab(input.screen, id)),
+    render: (props) => <ViewerHost tab={props.tab} session={props.session} screen={props.screen} />,
+  })
+
+  function viewerTab(screen: { file: { root: string } }, id: string): PanelTab[] {
+    const path = pathFromViewerTabId(id)
+    if (!path) return []
+    const cacheKey = `${id}|${screen.file.root}`
+    const cached = viewerTabs.get(cacheKey)
+    if (cached) return [cached]
+    const relative = relativeToRoot(screen.file.root, path)
+    const tab: PanelTab = {
+      id,
+      title: basenameOf(path),
+      closable: "hover",
+      file: relative,
+    }
+    viewerTabs.set(cacheKey, tab)
+    return [tab]
+  }
+
+  /** Obre un fitxer absolut al panell Visualitzador de la sessió indicada. */
+  const openFileInViewer = (absolutePath: string, session: SessionRef) => {
+    openInViewer(ctx as unknown as { id: string; layout: ViewerLayout }, absolutePath, session)
+  }
+
+  // Commands: command palette, keybinds and Settings > Shortcuts.
+  ctx.add(Command, (): Command => ({
+    id: "explorer",
+    get title() {
+      return ctx.t("command.explorer")
+    },
+    keywords: "explorer files tree directory project",
+    section: "session",
+    bind: "mod+shift+e",
+    run: () => toggleTab("explorer"),
+  }))
+
+  ctx.add(Command, (): Command => ({
+    id: "git",
+    get title() {
+      return ctx.t("command.git")
+    },
+    keywords: "git changes diff review",
+    section: "session",
+    bind: "mod+shift+g",
+    run: () => toggleTab("git"),
+  }))
+
+  const pickFileInViewer = async () => {
+    const session = ctx.sessions.current()
+    if (!session) {
+      ctx.toast.show({ title: ctx.t("toast.noSession") })
+      return
+    }
+    if (!ctx.desktop) return
+    const picked = await ctx.desktop.pick({
+      multiple: true,
+      title: ctx.t("command.openFile"),
+    })
+    for (const path of picked) openFileInViewer(path, session)
+  }
+
+  ctx.add(Command, (): Command => ({
+    id: "open-file",
+    get title() {
+      return ctx.t("command.openFile")
+    },
+    keywords: "open file viewer view image code markdown binary hex",
+    section: "session",
+    run: () => void pickFileInViewer(),
+  }))
+
+  ctx.add(Command, (): Command => ({
+    id: "reveal-project",
+    get title() {
+      return ctx.t("command.reveal")
+    },
+    keywords: "reveal explorer folder project",
+    section: "session",
+    run: () => {
+      const session = ctx.sessions.current()
+      if (!session) {
+        ctx.toast.show({ title: ctx.t("toast.noSession") })
+        return
+      }
+      if (!ctx.desktop) return
+      void ctx.desktop.reveal(session.directory).then((ok) => {
+        if (!ok) ctx.toast.show({ title: ctx.t("toast.revealFailed"), variant: "error" })
+      })
+    },
+  }))
+
+  // Items in the side panel's + menu.
+  ctx.add(MenuItem, (): SessionPanelMenuItem => {
+    const session = ctx.sessions.current()
+    return {
+      menu: "session.panel",
+      id: "explorer",
+      title: ctx.t("menu.explorer"),
+      icon: "file-tree",
+      keybind: `${ctx.id}.explorer`,
+      opened: !!session && ctx.layout.state(tabKey("explorer"), session) !== "closed",
+      run: () => toggleTab("explorer"),
+    }
+  })
+
+  ctx.add(MenuItem, (): SessionPanelMenuItem => {
+    const session = ctx.sessions.current()
+    return {
+      menu: "session.panel",
+      id: "git",
+      title: ctx.t("menu.git"),
+      icon: "branch",
+      keybind: `${ctx.id}.git`,
+      opened: !!session && ctx.layout.state(tabKey("git"), session) !== "closed",
+      run: () => toggleTab("git"),
+    }
+  })
+
+  ctx.add(MenuItem, (): SessionPanelMenuItem => ({
+    menu: "session.panel",
+    id: "viewer-open",
+    title: ctx.t("menu.openFileViewer"),
+    icon: "eye",
+    run: () => void pickFileInViewer(),
+  }))
+
+  // Settings page.
+  ctx.add(SettingsPage, {
+    id: "personal-tools",
+    get title() {
+      return ctx.t("settings.title")
+    },
+    icon: "puzzle",
+    get entries() {
+      return [{ id: "personal-tools", title: ctx.t("settings.title"), keywords: "personal tools explorer git viewer" }]
+    },
+    render: () => <SettingsView />,
+  })
+
+  // The server's `open_file` tool emits `openFile`; open the file in the plugin viewer panel.
+  const normalizeDirectory = (value: string) => {
+    const trimmed = value.replace(/\\/g, "/").replace(/\/+$/, "")
+    return ctx.desktop?.os === "windows" ? trimmed.toLowerCase() : trimmed
+  }
+
+  const off = ctx.client.rpc(PersonalTools).events.on("openFile", (event) => {
+    const data = event.data as unknown as OpenFileEvent
+    const target = ctx.sessions.list().find((session) => session.id === data.sessionID)
+    const current = ctx.sessions.current()
+    const fallback =
+      !target && current && normalizeDirectory(current.directory) === normalizeDirectory(data.directory)
+        ? current
+        : undefined
+    const session = target ?? fallback
+    if (!session) return
+    openFileInViewer(joinPath(data.directory, data.path), session)
+  })
+  onCleanup(off)
+}
