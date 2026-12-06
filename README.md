@@ -39,15 +39,15 @@ OpenCodeExplorerExtension is free and open source. If you enjoy it and want to s
 | Git diff & history | When a file has uncommitted changes, the Viewer offers a **diff** against `HEAD` in unified or split view (untracked files render as pure additions); a **history** dropdown lists the file's commits (`git log --follow`) and diffs the working tree against any of them; **find references** prefills the content search with the file's stem |
 | Viewer navigation | **Breadcrumbs** under the toolbar: every path segment opens its folder in the Explorer (computer mode). **Previous / next file** buttons and a dropdown listing all open viewer tabs. Files can be pinned from the toolbar; the agent's `open_file` tool accepts an optional `line` to focus a line |
 | Git panel | List of the session's changed files with states (added / modified / deleted), +/− counts and a button to open the native review |
-| Image viewer | Canvas-based: zoom to cursor, pan, fit / width / height / 100%, rotate and flip, pixel inspector (RGB / HEX / α under the cursor, click to copy), brightness / contrast / saturation filters, grayscale and invert, rule-of-thirds grid, checker / dark / light backgrounds and a smoothing toggle; info bar with dimensions, size, MIME, zoom and rotation |
-| Code & text viewer | Custom syntax highlighter for ~20 languages, line numbers, active line, in-file search (Ctrl+F: previous / next, match count, case sensitivity, regex), **go to line (Ctrl+G)**, word wrap, font size, copy all and an info bar (language, lines, characters, encoding, truncation) |
+| Image viewer | Canvas-based: zoom to cursor, pan, fit / width / height / 100%, rotate and flip, pixel inspector (RGB / HEX / α under the cursor, click to copy), brightness / contrast / saturation filters, grayscale and invert, rule-of-thirds grid, checker / dark / light backgrounds and a smoothing toggle; **metadata panel** (JPEG EXIF — camera, exposure, ISO, GPS… — and PNG text chunks / image info); info bar with dimensions, size, MIME, zoom and rotation |
+| Code & text viewer | Custom syntax highlighter for ~20 languages, line numbers, active line, in-file search (Ctrl+F: previous / next, match count, case sensitivity, regex), **go to line (Ctrl+G)**, **code outline dropdown** (functions / classes / types with click-to-jump), **clickable relative imports** (resolve and open the imported file), word wrap, font size, copy all and an info bar (language, lines, characters, encoding, truncation) |
 | Markdown viewer | Rendered with `marked` + `DOMPurify`: GFM tables, task lists, strikethrough; rendered / source toggle, table of contents, relative images loaded from disk, highlighted code blocks and smart link handling (anchors, external links, relative files) |
-| Binary viewer | Hex dump with offsets and an ASCII pane, strings view (printable sequences), byte search, type detection by magic signature (PNG, JPEG, ZIP, ELF, PE, PDF, SQLite, MP4, …), Shannon entropy as an encryption / packing hint and chunked loading up to 4 MiB |
-| JSON viewer | Collapsible tree with expand / collapse-all and copy; invalid JSON falls back to the raw highlighted text |
+| Binary viewer | Hex dump with offsets and an ASCII pane, strings view (printable sequences), **structure view** (PNG chunks with text payloads, ELF headers / program headers / sections with names), byte search, type detection by magic signature (PNG, JPEG, ZIP, ELF, PE, PDF, SQLite, MP4, …), Shannon entropy as an encryption / packing hint and chunked loading up to 4 MiB |
+| JSON viewer | Collapsible tree with expand / collapse-all and copy, **in-tree search** (matches highlighted, ancestors auto-expanded, match count) and **copy node path** (JSONPath-style `$.a.b[0]`) per row; invalid JSON falls back to the raw highlighted text |
 | Office viewer | Best-effort preview of docx / pptx / xlsx (unzipped in the browser): document paragraphs, slide texts and spreadsheet grids with a sheet selector — no formatting |
 | Font viewer | Renders the sample text in the font itself (FontFace API), with adjustable size and a custom sample |
 | Archive viewer | Lists ZIP-family archives (zip, jar, war, apk) straight from the central directory: name, sizes, method and date; ZIP64 supported |
-| Table viewer | CSV / TSV with a sticky header, automatic or manual delimiter, quote-aware parsing and cell-click copy |
+| Table viewer | CSV / TSV with a sticky header, automatic or manual delimiter, quote-aware parsing, cell-click copy, **column sorting** (numeric-aware, asc → desc → off) and **numeric statistics** for the sorted column (min / max / mean / count) |
 | Media viewer | Native audio and video players with info (duration, dimensions); embedded PDF / HTML frame (HTML rendered without scripts) |
 | Commands & shortcuts | Command palette: *toggle Explorer panel* (`Ctrl+Shift+E`), *toggle Git panel* (`Ctrl+Shift+G`), *quick open file…* (`Ctrl+Shift+O`), *search in files…* (`Ctrl+Shift+F`), *open a file in the viewer…* (system file picker, multi-select) and *reveal project in file manager*; the panel «+» menu repeats them; shortcuts are reassignable in Settings › Shortcuts |
 | Settings | Own page (*Personal Tools*): show change counts, external editor app, home folder, viewer font size and word wrap |
@@ -142,8 +142,11 @@ All dependencies are free and open source.
 
 `test/smoke.cjs` loads the built bundle against a mocked GUI host and verifies the registration surface: exports (plugin, i18n en / ca), preferences store, style registration, the two side panels and their tab lists, the six commands, the five menu items, the settings page, the RPC subscription, the `openFile` → viewer routing and the command behaviours.
 
+`test/parse-fase3.ts` covers the pure parsing modules (code outline, PNG/JPEG metadata, PNG/ELF structure) against handcrafted fixtures; it runs directly on Node with type stripping (Node ≥ 23.6).
+
 ```sh
 node test/smoke.cjs
+node test/parse-fase3.ts
 ```
 
 ## 7. Notes and limitations

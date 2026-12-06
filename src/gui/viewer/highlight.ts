@@ -342,6 +342,15 @@ export interface RenderSegment {
   text: string
   cls?: string
   mark?: number
+  /** Especificador d'import (ruta relativa) si el segment hi pertany. */
+  link?: string
+}
+
+/** Rang d'un import cliclable dins del text absolut del fitxer. */
+export interface ImportLink {
+  start: number
+  end: number
+  spec: string
 }
 
 /**
@@ -354,6 +363,7 @@ export function mergeLineSegments(
   lineEnd: number,
   tokens: Token[],
   matches?: Array<{ start: number; end: number; index: number }>,
+  links?: ImportLink[],
 ): RenderSegment[] {
   const cuts = new Set<number>([lineStart, lineEnd])
   const lineTokens: Array<{ start: number; end: number; cls: string }> = []
@@ -377,6 +387,12 @@ export function mergeLineSegments(
     cuts.add(Math.min(match.end, lineEnd))
   }
 
+  const lineLinks = (links ?? []).filter((link) => link.start < lineEnd && link.end > lineStart)
+  for (const link of lineLinks) {
+    cuts.add(Math.max(link.start, lineStart))
+    cuts.add(Math.min(link.end, lineEnd))
+  }
+
   const boundaries = [...cuts].sort((a, b) => a - b)
   const segments: RenderSegment[] = []
   for (let index = 0; index < boundaries.length - 1; index += 1) {
@@ -385,7 +401,8 @@ export function mergeLineSegments(
     if (end <= start) continue
     const cls = lineTokens.find((token) => token.start <= start && token.end >= end)?.cls
     const match = lineMatches.find((item) => item.start <= start && item.end >= end)
-    segments.push({ text: text.slice(start, end), cls, mark: match?.index })
+    const link = lineLinks.find((item) => item.start <= start && item.end >= end)
+    segments.push({ text: text.slice(start, end), cls, mark: match?.index, link: link?.spec })
   }
   return segments
 }

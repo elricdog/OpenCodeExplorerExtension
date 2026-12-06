@@ -21,12 +21,12 @@ Legend: `[x]` done · `[ ]` planned.
 
 ## Phase 3 — Examination depth
 
-- [ ] **3.1 Code outline**: per-language symbol dropdown (functions, classes, definitions) with click-to-jump.
-- [ ] **3.2 Image metadata**: JPEG EXIF + PNG `tEXt`/`iTXt` chunks panel in the image viewer.
-- [ ] **3.3 CSV**: column sorting (numeric-aware) + numeric statistics (min/max/mean/count).
-- [ ] **3.4 JSON**: search inside the tree + copy node path (JSONPath-style).
-- [ ] **3.5 Clickable imports**: import path strings in the code viewer open the resolved file on click.
-- [ ] **3.6 Binary structure**: PNG chunks / ELF sections views on top of the hex dump.
+- [x] **3.1 Code outline**: per-language symbol dropdown (functions, classes, definitions) with click-to-jump.
+- [x] **3.2 Image metadata**: JPEG EXIF + PNG `tEXt`/`iTXt` chunks panel in the image viewer.
+- [x] **3.3 CSV**: column sorting (numeric-aware) + numeric statistics (min/max/mean/count).
+- [x] **3.4 JSON**: search inside the tree + copy node path (JSONPath-style).
+- [x] **3.5 Clickable imports**: import path strings in the code viewer open the resolved file on click.
+- [x] **3.6 Binary structure**: PNG chunks / ELF sections views on top of the hex dump.
 
 ## Phase 4 — Polish & performance
 

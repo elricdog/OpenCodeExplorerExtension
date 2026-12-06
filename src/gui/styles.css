@@ -1539,3 +1539,181 @@ mark.pt-mark {
   text-align: center;
 }
 
+/* --- Fase 3: esquema, imports, metadades, ordenació, cerca JSON, estructura. --- */
+
+/* Imports clicables al visualitzador de codi. */
+
+.pt-import {
+  cursor: pointer;
+  text-decoration: underline dotted rgba(128, 128, 128, 0.6);
+  text-underline-offset: 2px;
+}
+
+.pt-import:hover {
+  text-decoration-style: solid;
+  background: rgba(128, 128, 128, 0.18);
+  border-radius: 3px;
+}
+
+/* Desplegable de l'esquema del codi. */
+
+.pt-outline-menu {
+  min-width: 240px;
+  max-width: 380px;
+  max-height: 380px;
+}
+
+/* Panell de metadades d'imatge. */
+
+.pt-image-meta {
+  flex: none;
+  max-height: 220px;
+  overflow: auto;
+  padding: 6px 10px;
+  border-bottom: 1px solid rgba(128, 128, 128, 0.25);
+  font-size: 11.5px;
+}
+
+.pt-meta-group {
+  margin-bottom: 8px;
+}
+
+.pt-meta-group-title {
+  font-weight: 700;
+  opacity: 0.8;
+  padding: 2px 0;
+  border-bottom: 1px solid rgba(128, 128, 128, 0.25);
+  margin-bottom: 2px;
+}
+
+.pt-meta-row {
+  display: flex;
+  gap: 8px;
+  padding: 1px 0;
+}
+
+.pt-meta-key {
+  flex: none;
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.7;
+}
+
+.pt-meta-value {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-family-mono, ui-monospace, monospace);
+}
+
+/* Ordenació i estadístiques de la taula CSV/TSV. */
+
+.pt-th-sortable {
+  cursor: pointer;
+  user-select: none;
+}
+
+.pt-th-sortable:hover {
+  background: rgba(128, 128, 128, 0.18);
+}
+
+.pt-th-arrow {
+  margin-left: 4px;
+  opacity: 0.7;
+}
+
+.pt-table-stats {
+  font-family: var(--font-family-mono, ui-monospace, monospace);
+}
+
+/* Cerca i còpia de ruta al visualitzador JSON. */
+
+.pt-json-search {
+  flex: 1;
+  min-width: 80px;
+  max-width: 260px;
+}
+
+.pt-json-line.pt-json-hit {
+  background: rgba(250, 200, 50, 0.3);
+  border-radius: 3px;
+}
+
+.pt-json-copy {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  margin-left: 6px;
+  padding: 1px 3px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.pt-json-line:hover .pt-json-copy {
+  opacity: 0.6;
+}
+
+.pt-json-copy:hover {
+  opacity: 1 !important;
+  background: rgba(128, 128, 128, 0.25);
+}
+
+/* Vista d'estructura de binaris (PNG chunks, ELF seccions). */
+
+.pt-structure {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 6px 0;
+  font-family: var(--font-family-mono, ui-monospace, monospace);
+  font-size: 11.5px;
+}
+
+.pt-structure-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0 10px 6px;
+}
+
+.pt-structure-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.pt-structure-table td {
+  padding: 1px 8px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 0;
+}
+
+.pt-structure-offset {
+  width: 1%;
+  opacity: 0.5;
+  user-select: none;
+}
+
+.pt-structure-label {
+  width: 30%;
+  font-weight: 600;
+}
+
+.pt-structure-detail {
+  width: auto;
+  opacity: 0.85;
+}
+
+.pt-structure-emphasis {
+  background: rgba(128, 128, 128, 0.12);
+}
+

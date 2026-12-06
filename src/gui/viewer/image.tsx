@@ -1,7 +1,8 @@
-import { Show, createEffect, createMemo, createSignal, onCleanup, onMount } from "solid-js"
+import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount } from "solid-js"
 import { usePlugin } from "@opencode/plugin/gui"
 import { formatBytes } from "../opener.js"
 import { definition } from "../definition.js"
+import { parseImageMetadata, type ImageMetadata } from "./metadata.js"
 
 interface Pixel {
   x: number
@@ -50,6 +51,48 @@ export function ImageViewer(props: { url: string; name: string; size: number; mi
   const [pixel, setPixel] = createSignal<Pixel | undefined>()
   const [panning, setPanning] = createSignal(false)
   const [loadFailed, setLoadFailed] = createSignal(false)
+  const [showMeta, setShowMeta] = createSignal(false)
+  const [metaState, setMetaState] = createSignal<{
+    loading: boolean
+    error?: string
+    result?: ImageMetadata
+  }>({ loading: false })
+
+  // Les metadades es llegeixen del blob URL en obrir el panell (una sola vegada).
+  let metaLoaded = false
+  const toggleMeta = async () => {
+    const next = !showMeta()
+    setShowMeta(next)
+    if (!next || metaLoaded) return
+    metaLoaded = true
+    setMetaState({ loading: true })
+    try {
+      const response = await fetch(props.url)
+      const buffer = await response.arrayBuffer()
+      const result = parseImageMetadata(new Uint8Array(buffer), props.mime)
+      setMetaState({ loading: false, result })
+    } catch (cause) {
+      setMetaState({ loading: false, error: cause instanceof Error ? cause.message : String(cause) })
+    }
+  }
+
+  // Grups d'entrades en ordre d'aparició.
+  const metaGroups = createMemo(() => {
+    const result = metaState().result
+    if (!result) return []
+    const groups: Array<{ name: string; entries: ImageMetadata["entries"] }> = []
+    const byName = new Map<string, ImageMetadata["entries"]>()
+    for (const entry of result.entries) {
+      let list = byName.get(entry.group)
+      if (!list) {
+        list = []
+        byName.set(entry.group, list)
+        groups.push({ name: entry.group, entries: list })
+      }
+      list.push(entry)
+    }
+    return groups
+  })
 
   const image = new Image()
   let hidden: HTMLCanvasElement | undefined
@@ -406,6 +449,14 @@ export function ImageViewer(props: { url: string; name: string; size: number; mi
           />
         </ui.Tooltip>
         <span class="pt-gap" />
+        <ui.Tooltip value={ctx.t("image.metadata")}>
+          <ui.IconButton
+            icon="info"
+            label={ctx.t("image.metadata")}
+            pressed={showMeta()}
+            onClick={() => void toggleMeta()}
+          />
+        </ui.Tooltip>
         <ui.Tooltip value={ctx.t("image.options")}>
           <ui.IconButton
             icon="sliders"
@@ -481,6 +532,36 @@ export function ImageViewer(props: { url: string; name: string; size: number; mi
           >
             {ctx.t("image.invert")}
           </ui.Button>
+        </div>
+      </Show>
+      <Show when={showMeta()}>
+        <div class="pt-image-meta">
+          <Show when={metaState().loading}>
+            <div class="pt-history-status">{ctx.t("image.metadataLoading")}</div>
+          </Show>
+          <Show when={!metaState().loading && metaState().error}>
+            <div class="pt-history-status">{metaState().error}</div>
+          </Show>
+          <Show when={!metaState().loading && !metaState().error && metaGroups().length === 0}>
+            <div class="pt-history-status">{ctx.t("image.metadataNone")}</div>
+          </Show>
+          <For each={metaGroups()}>
+            {(group) => (
+              <div class="pt-meta-group">
+                <div class="pt-meta-group-title">{group.name}</div>
+                <For each={group.entries}>
+                  {(entry) => (
+                    <div class="pt-meta-row">
+                      <span class="pt-meta-key">{entry.key}</span>
+                      <span class="pt-meta-value" title={entry.value}>
+                        {entry.value}
+                      </span>
+                    </div>
+                  )}
+                </For>
+              </div>
+            )}
+          </For>
         </div>
       </Show>
       <Show

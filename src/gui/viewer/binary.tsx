@@ -4,6 +4,7 @@ import { formatBytes } from "../opener.js"
 import { definition } from "../definition.js"
 import { detectMagic, entropyOf } from "./kind.js"
 import { base64ToBytes, toolsRpc } from "./load.js"
+import { parseBinaryStructure } from "./structure.js"
 
 const CHUNK_BYTES = 256 * 1024
 const MAX_TOTAL_BYTES = 4 * 1024 * 1024
@@ -32,7 +33,7 @@ export function BinaryViewer(props: { path: string; size: number; mtimeMs?: numb
   const [bytes, setBytes] = createSignal<Uint8Array | undefined>()
   const [loading, setLoading] = createSignal(false)
   const [error, setError] = createSignal<string | undefined>()
-  const [mode, setMode] = createSignal<"hex" | "strings">("hex")
+  const [mode, setMode] = createSignal<"hex" | "strings" | "structure">("hex")
   const [rowCap, setRowCap] = createSignal(ROW_CAP_STEP)
   const [findOpen, setFindOpen] = createSignal(false)
   const [findQuery, setFindQuery] = createSignal("")
@@ -156,6 +157,7 @@ export function BinaryViewer(props: { path: string; size: number; mtimeMs?: numb
   })
 
   const jumpToMatch = (delta: number) => {
+    if (mode() === "structure") return
     const list = findMatches()
     if (list.length === 0) return
     const next = (findIndex() + delta + list.length) % list.length
@@ -194,6 +196,14 @@ export function BinaryViewer(props: { path: string; size: number; mtimeMs?: numb
     return detectMagic(data.subarray(0, Math.min(data.length, 32)))
   })
 
+  const structureAvailable = createMemo(() => magic() === "PNG" || magic() === "ELF")
+
+  const structure = createMemo(() => {
+    const data = bytes()
+    if (!data || !structureAvailable()) return undefined
+    return parseBinaryStructure(data, magic(), props.size)
+  })
+
   const entropy = createMemo(() => {
     const data = bytes()
     if (!data) return undefined
@@ -221,6 +231,16 @@ export function BinaryViewer(props: { path: string; size: number; mtimeMs?: numb
         <ui.Tooltip value={ctx.t("bin.strings")}>
           <ui.IconButton icon="outline-text" label={ctx.t("bin.strings")} pressed={mode() === "strings"} onClick={() => setMode("strings")} />
         </ui.Tooltip>
+        <Show when={structureAvailable()}>
+          <ui.Tooltip value={ctx.t("bin.structure")}>
+            <ui.IconButton
+              icon="cube"
+              label={ctx.t("bin.structure")}
+              pressed={mode() === "structure"}
+              onClick={() => setMode("structure")}
+            />
+          </ui.Tooltip>
+        </Show>
         <span class="pt-gap" />
         <ui.Tooltip value={ctx.t("bin.find")}>
           <ui.IconButton
@@ -276,36 +296,70 @@ export function BinaryViewer(props: { path: string; size: number; mtimeMs?: numb
       <Show when={error()}>
         <div class="pt-viewer-error">{error()}</div>
       </Show>
-      <div class="pt-hex-scroll" ref={scrollRef}>
-        <Show
-          when={mode() === "hex"}
-          fallback={
-            <For each={strings()}>
-              {(entry, index) => (
-                <div class="pt-hex-row" data-string={index()}>
-                  <span class="pt-hex-offset">{entry.offset.toString(16).padStart(8, "0")}</span>
-                  <span class="pt-hex-ascii">{entry.text}</span>
+      <Show when={mode() === "structure"}>
+        <div class="pt-structure" ref={scrollRef}>
+          <div class="pt-structure-header">
+            <For each={structure()?.header ?? []}>
+              {(item) => <span class="pt-viewer-meta">{item}</span>}
+            </For>
+          </div>
+          <Show when={structure()?.partial}>
+            <div class="pt-note">{ctx.t("bin.structurePartial")}</div>
+          </Show>
+          <table class="pt-structure-table">
+            <tbody>
+              <For each={structure()?.entries ?? []}>
+                {(entry) => (
+                  <tr classList={{ "pt-structure-emphasis": !!entry.emphasis }}>
+                    <td class="pt-structure-offset">{entry.offset.toString(16).padStart(8, "0")}</td>
+                    <td class="pt-structure-label" title={entry.label}>
+                      {entry.label}
+                    </td>
+                    <td class="pt-structure-detail" title={entry.detail}>
+                      {entry.detail}
+                    </td>
+                  </tr>
+                )}
+              </For>
+            </tbody>
+          </table>
+          <Show when={(structure()?.entries.length ?? 0) === 0}>
+            <div class="pt-empty">{ctx.t("bin.structureNone")}</div>
+          </Show>
+        </div>
+      </Show>
+      <Show when={mode() !== "structure"}>
+        <div class="pt-hex-scroll" ref={scrollRef}>
+          <Show
+            when={mode() === "hex"}
+            fallback={
+              <For each={strings()}>
+                {(entry, index) => (
+                  <div class="pt-hex-row" data-string={index()}>
+                    <span class="pt-hex-offset">{entry.offset.toString(16).padStart(8, "0")}</span>
+                    <span class="pt-hex-ascii">{entry.text}</span>
+                  </div>
+                )}
+              </For>
+            }
+          >
+            <For each={visibleRows()}>
+              {(row, index) => (
+                <div class="pt-hex-row" data-row={index()}>
+                  <span class="pt-hex-offset">{row.offset.toString(16).padStart(8, "0")}</span>
+                  <span class="pt-hex-bytes">{row.hex}</span>
+                  <span class="pt-hex-ascii">{row.ascii}</span>
                 </div>
               )}
             </For>
-          }
-        >
-          <For each={visibleRows()}>
-            {(row, index) => (
-              <div class="pt-hex-row" data-row={index()}>
-                <span class="pt-hex-offset">{row.offset.toString(16).padStart(8, "0")}</span>
-                <span class="pt-hex-bytes">{row.hex}</span>
-                <span class="pt-hex-ascii">{row.ascii}</span>
-              </div>
-            )}
-          </For>
-          <Show when={rowCount() > rowCap()}>
-            <button class="pt-code-more" onClick={() => setRowCap((cap) => cap + ROW_CAP_STEP)}>
-              {ctx.t("bin.moreRows")}
-            </button>
+            <Show when={rowCount() > rowCap()}>
+              <button class="pt-code-more" onClick={() => setRowCap((cap) => cap + ROW_CAP_STEP)}>
+                {ctx.t("bin.moreRows")}
+              </button>
+            </Show>
           </Show>
-        </Show>
-      </div>
+        </div>
+      </Show>
       <div class="pt-viewer-info">
         <Show when={magic()}>
           <span>{ctx.t("bin.type")}: {magic()}</span>

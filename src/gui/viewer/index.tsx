@@ -693,7 +693,7 @@ function ViewerContent(props: {
       return <CsvViewer text={result.text} path={props.path} />
     }
     if (props.kind === "json") {
-      return <JsonViewer text={result.text} path={props.path} />
+      return <JsonViewer text={result.text} path={props.path} session={props.session} />
     }
     return (
       <CodeViewer
@@ -703,6 +703,7 @@ function ViewerContent(props: {
         encoding={result.encoding}
         size={result.size}
         truncated={result.truncated}
+        session={props.session}
         focusTarget={props.focusTarget}
       />
     )

@@ -1,7 +1,10 @@
-import { For, Show, createEffect, createMemo, createSignal } from "solid-js"
-import { usePlugin } from "@opencode/plugin/gui"
+import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount } from "solid-js"
+import { usePlugin, type MountedSession } from "@opencode/plugin/gui"
 import { definition } from "../definition.js"
-import { mergeLineSegments, tokenize } from "./highlight.js"
+import { dirnameOf, openInViewer, toSlash } from "../opener.js"
+import { mergeLineSegments, tokenize, type ImportLink } from "./highlight.js"
+import { extractOutline } from "./outline.js"
+import { toolsRpc } from "./load.js"
 
 const LINE_CAP_STEP = 3000
 const MATCH_LIMIT = 5000
@@ -12,6 +15,29 @@ interface CodeMatch {
   line: number
 }
 
+/** Extensions provades en resoldre imports relatius (per ordre de probabilitat). */
+const IMPORT_EXTENSIONS = [
+  "",
+  ".ts",
+  ".tsx",
+  ".js",
+  ".jsx",
+  ".mjs",
+  ".cjs",
+  ".json",
+  ".py",
+  ".go",
+  ".rs",
+  ".vue",
+  ".svelte",
+  ".css",
+  ".scss",
+  ".md",
+]
+
+/** Cadena entre cometes que és un import relative (./ ../). */
+const IMPORT_SPEC_RE = /^(["'])(\.{1,2}\/[^"'\n]*)\1$/
+
 export function CodeViewer(props: {
   text: string
   path: string
@@ -19,10 +45,12 @@ export function CodeViewer(props: {
   encoding: string
   size: number
   truncated: boolean
+  session: MountedSession
   focusTarget?: { line: number; nonce: number }
 }) {
   const ctx = usePlugin<typeof definition>()
   const ui = ctx.ui
+  const rpc = toolsRpc(ctx.client)
   const prefs = () => ctx.stores.prefs.value
 
   let scrollRef: HTMLDivElement | undefined
@@ -54,6 +82,77 @@ export function CodeViewer(props: {
   })
 
   const tokens = createMemo(() => tokenize(props.text, props.language))
+
+  const [outlineOpen, setOutlineOpen] = createSignal(false)
+  const outline = createMemo(() => extractOutline(props.text, props.language))
+
+  // Imports relatius clicables: tokens de cadena amb especificador ./ o ../.
+  const importLinks = createMemo<ImportLink[]>(() => {
+    const result: ImportLink[] = []
+    for (const token of tokens()) {
+      if (token.cls !== "string" || token.end - token.start < 3) continue
+      const raw = props.text.slice(token.start, token.end)
+      const match = IMPORT_SPEC_RE.exec(raw)
+      if (!match) continue
+      result.push({ start: token.start + 1, end: token.end - 1, spec: match[2] })
+    }
+    return result
+  })
+
+  const resolveCache = new Map<string, string | undefined>()
+
+  /** Resol un especificador d'import relatiu contra el directori del fitxer. */
+  const resolveImport = async (spec: string): Promise<string | undefined> => {
+    const cached = resolveCache.get(spec)
+    if (cached !== undefined) return cached
+    const normalizedBase = toSlash(dirnameOf(props.path))
+    const absolute = normalizedBase.startsWith("/")
+    const segments = normalizedBase.split("/").filter((part) => part !== "")
+    for (const part of spec.split("/")) {
+      if (part === "" || part === ".") continue
+      if (part === "..") segments.pop()
+      else segments.push(part)
+    }
+    const base = (absolute ? "/" : "") + segments.join("/")
+    const candidates: string[] = []
+    for (const extension of IMPORT_EXTENSIONS) candidates.push(base + extension)
+    for (const extension of IMPORT_EXTENSIONS) {
+      if (extension !== "") candidates.push(`${base}/index${extension}`)
+    }
+    const results = await Promise.all(
+      candidates.map(async (candidate): Promise<string | undefined> => {
+        try {
+          const stats = await rpc.fsStat({ path: candidate })
+          return stats.isFile && !stats.error ? candidate : undefined
+        } catch {
+          return undefined
+        }
+      }),
+    )
+    const found = results.find((item) => item !== undefined)
+    resolveCache.set(spec, found)
+    return found
+  }
+
+  const openImport = async (spec: string) => {
+    const resolved = await resolveImport(spec)
+    if (!resolved) {
+      ctx.toast.show({ title: ctx.t("code.importNotFound"), description: spec })
+      return
+    }
+    openInViewer(ctx, resolved, props.session)
+  }
+
+  // Tanca el desplegable de l'esquema en clics exteriors.
+  onMount(() => {
+    const onDocumentClick = (event: Event) => {
+      const target = event.target as HTMLElement | null
+      if (target && typeof target.closest === "function" && target.closest(".pt-outline-wrap")) return
+      setOutlineOpen(false)
+    }
+    document.addEventListener("click", onDocumentClick)
+    onCleanup(() => document.removeEventListener("click", onDocumentClick))
+  })
 
   const matches = createMemo<CodeMatch[]>(() => {
     const query = findQuery()
@@ -190,7 +289,7 @@ export function CodeViewer(props: {
   const segmentsFor = (lineIndex: number) => {
     const start = lineOffsets()[lineIndex]
     const end = start + lines()[lineIndex].length
-    return mergeLineSegments(props.text, start, end, tokens(), matchesByLine().get(lineIndex))
+    return mergeLineSegments(props.text, start, end, tokens(), matchesByLine().get(lineIndex), importLinks())
   }
 
   const onLineClick = (event: MouseEvent) => {
@@ -260,6 +359,50 @@ export function CodeViewer(props: {
             onClick={() => setFindOpen((v) => !v)}
           />
         </ui.Tooltip>
+        <div class="pt-fav-wrap pt-switcher-wrap pt-outline-wrap">
+          <ui.Tooltip value={ctx.t("code.outline")}>
+            <ui.IconButton
+              icon="file-tree"
+              label={ctx.t("code.outline")}
+              pressed={outlineOpen()}
+              onClick={() => setOutlineOpen((value) => !value)}
+            />
+          </ui.Tooltip>
+          <Show when={outlineOpen()}>
+            <div class="pt-fav-menu pt-switcher-menu pt-outline-menu">
+              <Show when={outline().length === 0}>
+                <div class="pt-history-status">{ctx.t("code.outlineEmpty")}</div>
+              </Show>
+              <For each={outline()}>
+                {(symbol) => (
+                  <button
+                    class="pt-menu-item"
+                    title={`${symbol.name} · ${symbol.line + 1}`}
+                    onClick={() => {
+                      setOutlineOpen(false)
+                      scrollToLine(symbol.line + 1)
+                    }}
+                  >
+                    <ui.Icon
+                      name={
+                        symbol.kind === "function"
+                          ? "code"
+                          : symbol.kind === "class"
+                            ? "cube"
+                            : symbol.kind === "type"
+                              ? "outline-code-brackets"
+                              : "bullet-list"
+                      }
+                      size="small"
+                    />
+                    <span class="pt-fav-name">{symbol.name}</span>
+                    <span class="pt-history-date">{symbol.line + 1}</span>
+                  </button>
+                )}
+              </For>
+            </div>
+          </Show>
+        </div>
         <ui.Tooltip value={ctx.t("code.wrap")}>
           <ui.IconButton icon="text-wrap" label={ctx.t("code.wrap")} pressed={wrap()} onClick={() => ctx.stores.prefs.update((draft) => { draft.viewerWrap = !draft.viewerWrap })} />
         </ui.Tooltip>
@@ -345,7 +488,18 @@ export function CodeViewer(props: {
               <span class="pt-line-content">
                 <For each={segmentsFor(index)}>
                   {(segment) =>
-                    segment.mark !== undefined ? (
+                    segment.link !== undefined ? (
+                      <span
+                        class="pt-import"
+                        title={ctx.t("code.importOpen")}
+                        onClick={(event) => {
+                          event.stopPropagation()
+                          void openImport(segment.link!)
+                        }}
+                      >
+                        {segment.text}
+                      </span>
+                    ) : segment.mark !== undefined ? (
                       <mark class="pt-mark">
                         <span class={segment.cls ? `tok-${segment.cls}` : undefined}>{segment.text}</span>
                       </mark>

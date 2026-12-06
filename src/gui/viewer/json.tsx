@@ -1,9 +1,25 @@
 import { For, Show, createEffect, createMemo, createSignal } from "solid-js"
-import { usePlugin } from "@opencode/plugin/gui"
+import { usePlugin, type MountedSession } from "@opencode/plugin/gui"
 import { definition } from "../definition.js"
 import { CodeViewer } from "./code.js"
 
 const MAX_COLLAPSE_KEYS = 5000
+
+interface PathSegment {
+  key: string
+  isIndex: boolean
+}
+
+/** Construeix una ruta JSONPath estil $.a.b[0]. */
+function jsonPathOf(segments: PathSegment[]): string {
+  let path = "$"
+  for (const segment of segments) {
+    if (segment.isIndex) path += `[${segment.key}]`
+    else if (/^[A-Za-z_$][\w$]*$/.test(segment.key)) path += `.${segment.key}`
+    else path += `["${segment.key.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"]`
+  }
+  return path
+}
 
 function containerEntries(value: unknown): Array<[string, unknown]> {
   if (Array.isArray(value)) return value.map((item, index) => [String(index), item] as [string, unknown])
@@ -33,7 +49,7 @@ function primitiveText(value: unknown): string {
 }
 
 /** Visualitzador JSON: arbre plegable amb expandir/plegar tot i còpia; si no és vàlid, codi font. */
-export function JsonViewer(props: { text: string; path: string }) {
+export function JsonViewer(props: { text: string; path: string; session: MountedSession }) {
   const ctx = usePlugin<typeof definition>()
   const ui = ctx.ui
 
@@ -54,10 +70,45 @@ export function JsonViewer(props: { text: string; path: string }) {
   })
 
   const [collapsed, setCollapsed] = createSignal<Set<string>>(initialCollapsed())
+  const [searchQuery, setSearchQuery] = createSignal("")
 
   createEffect(() => {
     props.text
     setCollapsed(initialCollapsed())
+  })
+
+  // Cerca a l'arbre: nodes coincidents (clau o valor) i ancestres a expandir.
+  const searchInfo = createMemo(() => {
+    const query = searchQuery().trim().toLowerCase()
+    const result = parsed()
+    if (query === "" || result.error !== undefined) return undefined
+    const matched = new Set<string>()
+    const expand = new Set<string>()
+    let count = 0
+    const walk = (value: unknown, pathKey: string, name: string | undefined): boolean => {
+      const selfMatch =
+        (name !== undefined && name.toLowerCase().includes(query)) ||
+        ((value === null || typeof value !== "object") && primitiveText(value).toLowerCase().includes(query))
+      if (value !== null && typeof value === "object") {
+        let childMatch = false
+        for (const [key, child] of containerEntries(value)) {
+          if (walk(child, `${pathKey}/${key}`, key)) childMatch = true
+        }
+        if (childMatch) expand.add(pathKey)
+        if (selfMatch) {
+          matched.add(pathKey)
+          count += 1
+        }
+        return childMatch || selfMatch
+      }
+      if (selfMatch) {
+        matched.add(pathKey)
+        count += 1
+      }
+      return selfMatch
+    }
+    walk(result.value, "", undefined)
+    return { matched, expand, count }
   })
 
   const toggle = (key: string) => {
@@ -87,17 +138,30 @@ export function JsonViewer(props: { text: string; path: string }) {
     })
   }
 
-  function JsonNode(nodeProps: { name?: string; value: unknown; pathKey: string; depth: number }) {
+  function JsonNode(nodeProps: { name?: string; value: unknown; pathKey: string; depth: number; segments: PathSegment[] }) {
     const value = nodeProps.value
     const isContainer = value !== null && typeof value === "object"
     const isArray = Array.isArray(value)
-    const isCollapsed = () => collapsed().has(nodeProps.pathKey)
+    const info = () => searchInfo()
+    const isCollapsed = () => {
+      const base = collapsed().has(nodeProps.pathKey)
+      const current = info()
+      if (!current) return base
+      return current.expand.has(nodeProps.pathKey) ? false : base
+    }
+    const isHit = () => info()?.matched.has(nodeProps.pathKey) ?? false
     const keyLabel = nodeProps.name !== undefined ? `"${nodeProps.name}": ` : ""
     const indent = { "padding-left": `${nodeProps.depth * 14 + 6}px` }
 
+    const copyPath = () => {
+      void ctx.system.copy(jsonPathOf(nodeProps.segments)).then(() => {
+        ctx.toast.show({ title: ctx.t("json.pathCopied"), description: jsonPathOf(nodeProps.segments) })
+      })
+    }
+
     return (
       <>
-        <div class="pt-json-line" style={indent}>
+        <div class="pt-json-line" classList={{ "pt-json-hit": isHit() }} style={indent}>
           <Show
             when={isContainer}
             fallback={
@@ -119,6 +183,9 @@ export function JsonViewer(props: { text: string; path: string }) {
               <span class="pt-json-brace">{isArray ? "]" : "}"}</span>
             </Show>
           </Show>
+          <button class="pt-json-copy" title={ctx.t("json.copyPath")} onClick={copyPath}>
+            <ui.Icon name="outline-copy" size="small" />
+          </button>
         </div>
         <Show when={isContainer && !isCollapsed()}>
           <For each={containerEntries(value)}>
@@ -128,6 +195,7 @@ export function JsonViewer(props: { text: string; path: string }) {
                 value={entry[1]}
                 pathKey={`${nodeProps.pathKey}/${entry[0]}`}
                 depth={nodeProps.depth + 1}
+                segments={[...nodeProps.segments, { key: entry[0], isIndex: isArray }]}
               />
             )}
           </For>
@@ -152,6 +220,17 @@ export function JsonViewer(props: { text: string; path: string }) {
           <ui.Tooltip value={ctx.t("json.copy")}>
             <ui.IconButton icon="copy" label={ctx.t("json.copy")} size="small" onClick={copyJson} />
           </ui.Tooltip>
+          <input
+            class="pt-find-input pt-json-search"
+            type="text"
+            placeholder={ctx.t("json.search")}
+            value={searchQuery()}
+            onInput={(event) => setSearchQuery((event.currentTarget as HTMLInputElement).value)}
+            spellcheck={false}
+          />
+          <Show when={searchQuery().trim() !== ""}>
+            <span class="pt-find-count">{searchInfo()?.count ?? 0}</span>
+          </Show>
         </Show>
         <Show when={parsed().error}>
           <span class="pt-viewer-warning">
@@ -167,11 +246,12 @@ export function JsonViewer(props: { text: string; path: string }) {
           encoding="utf-8"
           size={props.text.length}
           truncated={false}
+          session={props.session}
         />
       </Show>
       <Show when={!parsed().error}>
         <div class="pt-json-scroll">
-          <JsonNode value={parsed().value} pathKey="" depth={0} />
+          <JsonNode value={parsed().value} pathKey="" depth={0} segments={[]} />
         </div>
       </Show>
     </div>

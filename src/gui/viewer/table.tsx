@@ -1,4 +1,4 @@
-import { For, Show, createMemo, createSignal } from "solid-js"
+import { For, Show, createEffect, createMemo, createSignal } from "solid-js"
 import { usePlugin } from "@opencode/plugin/gui"
 import { definition } from "../definition.js"
 
@@ -121,6 +121,7 @@ export function CsvViewer(props: { text: string; path: string }) {
 
   const [delimiterChoice, setDelimiterChoice] = createSignal("auto")
   const [headerRow, setHeaderRow] = createSignal(true)
+  const [sortState, setSortState] = createSignal<{ column: number; direction: "asc" | "desc" } | undefined>()
 
   const parsed = createMemo(() => {
     const delimiter = delimiterChoice() === "auto" ? detectDelimiter(props.text) : delimiterChoice()
@@ -130,6 +131,74 @@ export function CsvViewer(props: { text: string; path: string }) {
   const header = createMemo(() => (headerRow() ? (parsed().rows[0] ?? []) : []))
   const body = createMemo(() => (headerRow() ? parsed().rows.slice(1) : parsed().rows))
   const columns = createMemo(() => Math.max(header().length, parsed().columns))
+
+  // L'ordenació es reinicia en canviar el delimitador o la capçalera.
+  createEffect(() => {
+    delimiterChoice()
+    headerRow()
+    setSortState(undefined)
+  })
+
+  /** Nombre vàlid d'una cel·la, o null si no ho és (buida o no numèrica). */
+  const parseNumber = (value: string): number | null => {
+    const trimmed = value.trim()
+    if (trimmed === "") return null
+    const parsed = Number(trimmed)
+    return Number.isFinite(parsed) ? parsed : null
+  }
+
+  const sortedBody = createMemo(() => {
+    const state = sortState()
+    const source = body()
+    if (!state || state.column < 0) return source
+    const factor = state.direction === "asc" ? 1 : -1
+    const compare = (a: string, b: string): number => {
+      const na = parseNumber(a)
+      const nb = parseNumber(b)
+      if (na !== null && nb !== null) return (na - nb) * factor
+      if (na !== null) return factor
+      if (nb !== null) return -factor
+      const emptyA = a.trim() === ""
+      const emptyB = b.trim() === ""
+      if (emptyA && !emptyB) return 1
+      if (!emptyA && emptyB) return -1
+      return a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" }) * factor
+    }
+    return [...source].sort((rowA, rowB) => compare(rowA[state.column] ?? "", rowB[state.column] ?? ""))
+  })
+
+  /** Estadístiques numèriques de la columna ordenada (si n'és numèrica). */
+  const columnStats = createMemo(() => {
+    const state = sortState()
+    if (!state) return undefined
+    let count = 0
+    let min = Number.POSITIVE_INFINITY
+    let max = Number.NEGATIVE_INFINITY
+    let sum = 0
+    for (const row of body()) {
+      const value = parseNumber(row[state.column] ?? "")
+      if (value === null) continue
+      count += 1
+      sum += value
+      if (value < min) min = value
+      if (value > max) max = value
+    }
+    if (count === 0) return undefined
+    return { count, min, max, mean: sum / count }
+  })
+
+  const formatStat = (value: number): string => {
+    if (Number.isInteger(value)) return String(value)
+    return value.toFixed(4).replace(/0+$/, "").replace(/\.$/, "")
+  }
+
+  const cycleSort = (column: number) => {
+    setSortState((current) => {
+      if (!current || current.column !== column) return { column, direction: "asc" }
+      if (current.direction === "asc") return { column, direction: "desc" }
+      return undefined
+    })
+  }
 
   const delimiterLabel = (value: string) => (value === "\t" ? "tab" : value)
 
@@ -163,6 +232,14 @@ export function CsvViewer(props: { text: string; path: string }) {
           />
         </ui.Tooltip>
         <span class="pt-gap" />
+        <Show when={columnStats()}>
+          {(stats) => (
+            <span class="pt-viewer-meta pt-table-stats">
+              {ctx.t("table.statsMin")}: {formatStat(stats().min)} · {ctx.t("table.statsMax")}: {formatStat(stats().max)} ·{" "}
+              {ctx.t("table.statsMean")}: {formatStat(stats().mean)} · {ctx.t("table.statsCount")}: {stats().count}
+            </span>
+          )}
+        </Show>
         <span class="pt-viewer-meta">
           {ctx.t("table.rows", { count: parsed().total })} · {ctx.t("table.columns", { count: columns() })}
         </span>
@@ -177,8 +254,16 @@ export function CsvViewer(props: { text: string; path: string }) {
               <tr>
                 <For each={Array.from({ length: columns() }, (_, index) => index)}>
                   {(index) => (
-                    <th scope="col" onClick={() => copyCell(header()[index] ?? "")}>
+                    <th
+                      scope="col"
+                      class="pt-th-sortable"
+                      title={ctx.t("table.sortHint")}
+                      onClick={() => cycleSort(index)}
+                    >
                       {header()[index] ?? ""}
+                      <Show when={sortState()?.column === index}>
+                        <span class="pt-th-arrow">{sortState()?.direction === "asc" ? "↑" : "↓"}</span>
+                      </Show>
                     </th>
                   )}
                 </For>
@@ -186,7 +271,7 @@ export function CsvViewer(props: { text: string; path: string }) {
             </thead>
           </Show>
           <tbody>
-            <For each={body()}>
+            <For each={sortedBody()}>
               {(row) => (
                 <tr>
                   <For each={Array.from({ length: columns() }, (_, index) => index)}>

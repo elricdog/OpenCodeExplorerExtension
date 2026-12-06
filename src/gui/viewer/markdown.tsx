@@ -209,6 +209,7 @@ export function MarkdownViewer(props: { text: string; path: string; session: Mou
             encoding="utf-8"
             size={props.text.length}
             truncated={false}
+            session={props.session}
           />
         </Show>
       </div>
