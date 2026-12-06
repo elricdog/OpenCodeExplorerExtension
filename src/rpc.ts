@@ -33,6 +33,26 @@ export interface FsStatResult {
   error?: string
 }
 
+/** Detalls d'una entrada (resultat del mètode `fsDetails`). */
+export interface FsDetailsEntry {
+  path: string
+  size: number
+  /** Última modificació, en ms des de l'època. */
+  mtimeMs: number
+  /** Creació, en ms des de l'època. */
+  birthtimeMs: number
+  /** Cert quan els bits d'escriptura són desactivats (Windows: atribut de només lectura). */
+  readonly: boolean
+  isFile: boolean
+  isDirectory: boolean
+  error?: string
+}
+
+/** Resultat del mètode RPC `fsDetails`. */
+export interface FsDetailsResult {
+  entries: FsDetailsEntry[]
+}
+
 /** Resultat del mètode RPC `fsReadText`. */
 export interface FsReadTextResult {
   text: string
@@ -72,6 +92,8 @@ export interface FsReadBytesResult {
  *   disc, per a l'explorador general del sistema de fitxers.
  * - `fsStat`, `fsReadText`, `fsReadBytes` (mètodes): informació i contingut
  *   de fitxers qualsevol del disc, per als visualitzadors del panell.
+ * - `fsDetails` (mètode): metadades de diversos camins (mida, dates, atributs),
+ *   per a la vista de detalls de l'explorador.
  */
 export const PersonalTools = Rpc.define({
   id: "personal-tools",
@@ -131,6 +153,45 @@ export const PersonalTools = Rpc.define({
           error: { type: "string" },
         },
         required: ["size", "mtimeMs", "isFile", "isDirectory"],
+        additionalProperties: false,
+      },
+    },
+    fsDetails: {
+      input: {
+        type: "object",
+        properties: {
+          /** Rutes absolutes a estatitzar (fins a 2000). */
+          paths: {
+            type: "array",
+            items: { type: "string" },
+          },
+        },
+        required: ["paths"],
+        additionalProperties: false,
+      },
+      output: {
+        type: "object",
+        properties: {
+          entries: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                path: { type: "string" },
+                size: { type: "number" },
+                mtimeMs: { type: "number" },
+                birthtimeMs: { type: "number" },
+                readonly: { type: "boolean" },
+                isFile: { type: "boolean" },
+                isDirectory: { type: "boolean" },
+                error: { type: "string" },
+              },
+              required: ["path", "size", "mtimeMs", "birthtimeMs", "readonly", "isFile", "isDirectory"],
+              additionalProperties: false,
+            },
+          },
+        },
+        required: ["entries"],
         additionalProperties: false,
       },
     },

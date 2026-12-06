@@ -25,6 +25,8 @@ export const PrefsSchema = Schema.Struct({
   viewerWrap: Schema.Boolean,
   /** Explorer listing style: rows or a gallery of tiles with previews. */
   explorerView: Schema.Literals(["list", "gallery"]),
+  /** Shows a details line (size, dates, attributes) under each entry in list view. */
+  explorerDetails: Schema.Boolean,
   /** Folder used by the explorer's «Home» button; empty means the session's project folder. */
   homePath: Schema.String,
   /** Folders marked as favorite, in display order. */
@@ -90,6 +92,12 @@ export const definition = Plugin.define({
       "nav.favorites": "Favorites",
       "view.list": "List view",
       "view.gallery": "Gallery view",
+      "details.toggle": "Details",
+      "details.size": "Size",
+      "details.modified": "Modified",
+      "details.created": "Created",
+      "details.readonly": "Read-only",
+      "details.folder": "Folder",
       "fav.none": "No favorites yet",
       "fav.manage": "Manage favorites…",
       "fav.menuAdd": "Add to favorites",
@@ -264,6 +272,12 @@ export const definition = Plugin.define({
       "nav.favorites": "Favorits",
       "view.list": "Vista de llista",
       "view.gallery": "Vista de galeria",
+      "details.toggle": "Detalls",
+      "details.size": "Mida",
+      "details.modified": "Modificat",
+      "details.created": "Creat",
+      "details.readonly": "Només lectura",
+      "details.folder": "Carpeta",
       "fav.none": "Encara no hi ha favorits",
       "fav.manage": "Gestiona els favorits…",
       "fav.menuAdd": "Afegeix als favorits",
@@ -393,6 +407,7 @@ export const definition = Plugin.define({
       viewerFontSize: 13,
       viewerWrap: false,
       explorerView: "list",
+      explorerDetails: false,
       homePath: "",
       favorites: [],
     }),

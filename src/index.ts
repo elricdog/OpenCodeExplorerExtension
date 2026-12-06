@@ -6,6 +6,8 @@ import path from "node:path"
 import { promisify } from "node:util"
 import {
   PersonalTools,
+  type FsDetailsEntry,
+  type FsDetailsResult,
   type FsEntry,
   type FsListResult,
   type FsReadBytesResult,
@@ -290,6 +292,51 @@ async function statFile(requested: string): Promise<FsStatResult> {
   }
 }
 
+const MAX_DETAILS_PATHS = 2000
+const DETAILS_CONCURRENCY = 16
+
+/**
+ * Estatitza un lot de camins amb concurrència limitada (vista de detalls de
+ * l'explorador). Retorna una entrada per camí, en ordre de finalització;
+ * mai no llança.
+ */
+async function detailsForPaths(requested: string[]): Promise<FsDetailsResult> {
+  const paths = requested.slice(0, MAX_DETAILS_PATHS)
+  const entries: FsDetailsEntry[] = []
+  let next = 0
+  const worker = async (): Promise<void> => {
+    while (next < paths.length) {
+      const target = paths[next]
+      next += 1
+      const base: FsDetailsEntry = {
+        path: target,
+        size: 0,
+        mtimeMs: 0,
+        birthtimeMs: 0,
+        readonly: false,
+        isFile: false,
+        isDirectory: false,
+      }
+      try {
+        const stats = await fs.stat(target)
+        entries.push({
+          ...base,
+          size: stats.size,
+          mtimeMs: stats.mtimeMs,
+          birthtimeMs: stats.birthtimeMs,
+          readonly: (stats.mode & 0o222) === 0,
+          isFile: stats.isFile(),
+          isDirectory: stats.isDirectory(),
+        })
+      } catch (error) {
+        entries.push({ ...base, error: fsErrorMessage(error) })
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(DETAILS_CONCURRENCY, paths.length) }, () => worker()))
+  return { entries }
+}
+
 /**
  * Llegeix un fitxer com a text: detecta BOM i codificació (UTF-8 estricte amb
  * reserva windows-1252), marca els fitxers amb NUL com a "binary" i talla per
@@ -380,7 +427,7 @@ export default Plugin.define({
   async setup(ctx) {
     // RPC registration: the GUI listens to `openFile` and opens the file in its side panel;
     // `fsList` powers the general file-system explorer; `fsStat`/`fsReadText`/`fsReadBytes`
-    // feed the plugin's own file viewers.
+    // feed the plugin's own file viewers; `fsDetails` feeds the explorer's details rows.
     const registration = await ctx.rpc.register(PersonalTools, {
       fsList: async (input) => {
         const { path: requested } = (input ?? {}) as { path?: string }
@@ -389,6 +436,10 @@ export default Plugin.define({
       fsStat: async (input) => {
         const { path: requested } = (input ?? {}) as { path?: string }
         return statFile(requested ?? "")
+      },
+      fsDetails: async (input) => {
+        const { paths } = (input ?? {}) as { paths?: string[] }
+        return detailsForPaths(Array.isArray(paths) ? paths : [])
       },
       fsReadText: async (input) => {
         const { path: requested, maxBytes } = (input ?? {}) as { path?: string; maxBytes?: number }

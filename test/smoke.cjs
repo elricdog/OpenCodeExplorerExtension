@@ -226,6 +226,7 @@ const ctx = {
         viewerFontSize: 13,
         viewerWrap: false,
         explorerView: "list",
+        explorerDetails: false,
         homePath: "",
         favorites: [],
       },

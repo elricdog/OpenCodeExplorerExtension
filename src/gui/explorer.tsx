@@ -8,8 +8,16 @@ import {
 } from "@opencode/plugin/gui"
 import { Changes } from "@opencode/plugin/gui/review"
 import { OpenInApp } from "@opencode/plugin/gui/file"
-import { PersonalTools, type FsEntry, type FsListResult, type FsReadBytesResult, type FsStatResult } from "../rpc.js"
-import { basenameOf, joinPath, openInViewer, toSlash } from "./opener.js"
+import {
+  PersonalTools,
+  type FsDetailsEntry,
+  type FsDetailsResult,
+  type FsEntry,
+  type FsListResult,
+  type FsReadBytesResult,
+  type FsStatResult,
+} from "../rpc.js"
+import { basenameOf, formatBytes, joinPath, openInViewer, toSlash } from "./opener.js"
 import { definition, type Favorite } from "./definition.js"
 import { kindOf, mimeOf } from "./viewer/kind.js"
 import { base64ToBytes } from "./viewer/load.js"
@@ -70,6 +78,22 @@ function extOf(name: string): string {
 function rootOfPath(value: string): string {
   const match = /^([A-Za-z]):/.exec(toSlash(value))
   return match ? `${match[1]}:/` : "/"
+}
+
+function pad2(value: number): string {
+  return String(value).padStart(2, "0")
+}
+
+function formatDate(ms: number): string {
+  if (!ms) return "—"
+  const date = new Date(ms)
+  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`
+}
+
+function formatDateTime(ms: number): string {
+  if (!ms) return "—"
+  const date = new Date(ms)
+  return `${formatDate(ms)} ${pad2(date.getHours())}:${pad2(date.getMinutes())}`
 }
 
 export function ExplorerView(props: { session: MountedSession; screen: SessionScreen }) {
@@ -302,6 +326,68 @@ export function ExplorerView(props: { session: MountedSession; screen: SessionSc
   const showRoot = () => {
     const current = computerPath()
     return current !== "" && normPath(rootTarget()) !== normPath(current)
+  }
+
+  // --- Details line (list mode): size, dates and attributes per entry. ---
+  const detailsOn = () => prefs().explorerDetails
+  const [details, setDetails] = createSignal<Map<string, FsDetailsEntry> | undefined>(undefined)
+  let detailsGen = 0
+
+  const toggleDetails = () => {
+    ctx.stores.prefs.update((draft) => {
+      draft.explorerDetails = !draft.explorerDetails
+    })
+  }
+
+  // Fetch the metadata whenever the listing changes with details enabled.
+  createEffect(() => {
+    const active = mode() === "computer" && view() === "list" && detailsOn()
+    const list = entries()
+    if (!active || list === undefined) return
+    const current = ++detailsGen
+    setDetails(undefined)
+    if (list.length === 0) return
+    void (async () => {
+      try {
+        const result = (await ctx.client.rpc(PersonalTools).fsDetails({
+          paths: list.map((entry) => entry.path),
+        })) as FsDetailsResult
+        if (current !== detailsGen) return
+        const map = new Map<string, FsDetailsEntry>()
+        for (const item of result.entries ?? []) map.set(item.path, item)
+        setDetails(map)
+      } catch {
+        if (current !== detailsGen) return
+        setDetails(new Map())
+      }
+    })()
+  })
+
+  const detailsMeta = (entry: FsEntry): string => {
+    const info = details()?.get(entry.path)
+    if (!info) return "…"
+    if (info.error) return info.error
+    const parts: string[] = []
+    if (info.isFile) parts.push(formatBytes(info.size, ctx.locale.locale()))
+    parts.push(formatDate(info.mtimeMs))
+    parts.push(formatDate(info.birthtimeMs))
+    if (info.readonly) parts.push("RO")
+    return parts.join(" · ")
+  }
+
+  const detailsTitle = (entry: FsEntry): string => {
+    const info = details()?.get(entry.path)
+    if (!info || info.error) return entry.path
+    const lines: string[] = []
+    lines.push(
+      info.isFile
+        ? `${ctx.t("details.size")}: ${formatBytes(info.size, ctx.locale.locale())}`
+        : ctx.t("details.folder"),
+    )
+    lines.push(`${ctx.t("details.modified")}: ${formatDateTime(info.mtimeMs)}`)
+    lines.push(`${ctx.t("details.created")}: ${formatDateTime(info.birthtimeMs)}`)
+    if (info.readonly) lines.push(ctx.t("details.readonly"))
+    return lines.join(" · ")
   }
 
   // --- Favorites: folders marked for quick access, stored in the prefs. ---
@@ -590,6 +676,16 @@ export function ExplorerView(props: { session: MountedSession; screen: SessionSc
               onClick={() => setViewMode(view() === "gallery" ? "list" : "gallery")}
             />
           </ui.Tooltip>
+          <Show when={view() === "list"}>
+            <ui.Tooltip value={ctx.t("details.toggle")}>
+              <ui.IconButton
+                icon="info"
+                label={ctx.t("details.toggle")}
+                pressed={detailsOn()}
+                onClick={toggleDetails}
+              />
+            </ui.Tooltip>
+          </Show>
           <ui.Tooltip value={ctx.t("nav.hidden")}>
             <ui.IconButton
               icon={prefs().showHidden ? "eye" : "outline-eye-slash"}
@@ -665,6 +761,7 @@ export function ExplorerView(props: { session: MountedSession; screen: SessionSc
                               class="pt-row"
                               classList={{
                                 "pt-dir": entry.type === "directory",
+                                "pt-row-col": detailsOn(),
                               }}
                               style={{ "padding-left": "12px" }}
                               onClick={() => {
@@ -679,13 +776,18 @@ export function ExplorerView(props: { session: MountedSession; screen: SessionSc
                                   entry: { name: entry.name, absolute: entry.path, type: entry.type },
                                 })
                               }}
-                              title={entry.path}
+                              title={detailsOn() ? detailsTitle(entry) : entry.path}
                             >
-                              <span class="pt-chevron" />
-                              <span class="pt-icon">
-                                <ui.Icon name={entryIconName(entry.name, entry.type)} size="small" />
-                              </span>
-                              <span class="pt-name">{entry.name}</span>
+                              <div class="pt-row-main">
+                                <span class="pt-chevron" />
+                                <span class="pt-icon">
+                                  <ui.Icon name={entryIconName(entry.name, entry.type)} size="small" />
+                                </span>
+                                <span class="pt-name">{entry.name}</span>
+                              </div>
+                              <Show when={detailsOn()}>
+                                <span class="pt-row-meta">{detailsMeta(entry)}</span>
+                              </Show>
                             </div>
                           )}
                         </For>
