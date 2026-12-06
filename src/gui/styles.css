@@ -1,6 +1,7 @@
 /* opencode-personal-tools — styles for the Explorer and Git panels. */
 
 .pt-panel {
+  position: relative;
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -251,6 +252,159 @@
   height: 1px;
   margin: 4px 6px;
   background: rgba(128, 128, 128, 0.3);
+}
+
+/* Favorits (explorador). */
+
+.pt-fav-wrap {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
+
+.pt-fav-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 900;
+  min-width: 210px;
+  max-width: 340px;
+  max-height: 320px;
+  overflow: auto;
+  padding: 4px;
+  border-radius: 8px;
+  border: 1px solid rgba(0, 0, 0, 0.2);
+  background: #ffffff;
+  color: #1c1c22;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+}
+
+.pt-fav-menu.pt-menu-dark {
+  border-color: rgba(255, 255, 255, 0.14);
+  background: #26262b;
+  color: #e8e8ec;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+}
+
+.pt-fav-empty {
+  padding: 8px 10px;
+  font-size: 12px;
+  opacity: 0.65;
+}
+
+.pt-fav-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pt-fav-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 950;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  background: rgba(0, 0, 0, 0.35);
+}
+
+.pt-fav-dialog {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 480px;
+  max-height: 100%;
+  min-height: 0;
+  border-radius: 10px;
+  border: 1px solid rgba(0, 0, 0, 0.2);
+  background: #ffffff;
+  color: #1c1c22;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+}
+
+.pt-fav-dialog.pt-dark {
+  border-color: rgba(255, 255, 255, 0.14);
+  background: #26262b;
+  color: #e8e8ec;
+}
+
+.pt-fav-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-bottom: 1px solid rgba(128, 128, 128, 0.25);
+}
+
+.pt-fav-title {
+  font-weight: 650;
+}
+
+.pt-fav-list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 6px 8px;
+}
+
+.pt-fav-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 2px;
+  border-bottom: 1px solid rgba(128, 128, 128, 0.15);
+}
+
+.pt-fav-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.pt-fav-name-input {
+  height: 24px;
+  font-size: 12px;
+}
+
+.pt-fav-path {
+  font-size: 11px;
+  opacity: 0.65;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pt-fav-actions {
+  flex: none;
+  display: flex;
+  gap: 2px;
+}
+
+.pt-fav-foot {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border-top: 1px solid rgba(128, 128, 128, 0.25);
+}
+
+.pt-fav-foot .pt-search {
+  flex: 1 1 140px;
+}
+
+.pt-fav-error {
+  flex-basis: 100%;
+  color: #f85149;
+  font-size: 12px;
 }
 
 /* ---------------------------------------------------------------------------

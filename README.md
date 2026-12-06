@@ -32,8 +32,8 @@ OpenCodeExplorerExtension is free and open source. If you enjoy it and want to s
 | Area | What it does |
 | --- | --- |
 | Explorer — Project | Tree of the project directory with per-directory lazy loading, git change markers and debounced file search |
-| Explorer — Computer | General-purpose explorer of the whole system: drive list on Windows (PowerShell `DriveInfo`, with a stat-based fallback), `/` root elsewhere, «up» / «Home» navigation, editable path bar, hidden-files toggle and refresh; up to 2000 entries per directory with a truncation warning |
-| Explorer integration | A single click on a file opens it in the Viewer; the context menu offers: open in viewer, open in the native viewer, attach to prompt, open with the default app, open in the editor, copy path and reveal in the file manager |
+| Explorer — Computer | General-purpose explorer of the whole system: drive list on Windows (PowerShell `DriveInfo`, with a stat-based fallback), `/` root elsewhere, «up» navigation, editable path bar, hidden-files toggle and refresh; up to 2000 entries per directory with a truncation warning. The «Home» button opens the configured home folder (Settings › Personal Tools) or, by default, the current session's project folder. Favorite folders live in a dropdown (pin button) next to «Home», with a full management dialog: add by path or the current folder, rename, reorder and remove |
+| Explorer integration | A single click on a file opens it in the Viewer; the context menu offers: open in viewer, open in the native viewer, attach to prompt, open with the default app, open in the editor, copy path and reveal in the file manager. Folders can be marked/unmarked as favorites from the context menu, and the explorer remembers the current folder even when a file opens in the viewer |
 | Git panel | List of the session's changed files with states (added / modified / deleted), +/− counts and a button to open the native review |
 | Image viewer | Canvas-based: zoom to cursor, pan, fit / width / height / 100%, rotate and flip, pixel inspector (RGB / HEX / α under the cursor, click to copy), brightness / contrast / saturation filters, grayscale and invert, rule-of-thirds grid, checker / dark / light backgrounds and a smoothing toggle; info bar with dimensions, size, MIME, zoom and rotation |
 | Code & text viewer | Custom syntax highlighter for ~20 languages, line numbers, active line, in-file search (Ctrl+F: previous / next, match count, case sensitivity, regex), word wrap, font size, copy all and an info bar (language, lines, characters, encoding, truncation) |
@@ -42,7 +42,7 @@ OpenCodeExplorerExtension is free and open source. If you enjoy it and want to s
 | Table viewer | CSV / TSV with a sticky header, automatic or manual delimiter, quote-aware parsing and cell-click copy |
 | Media viewer | Native audio and video players with info (duration, dimensions); embedded PDF / HTML frame (HTML rendered without scripts) |
 | Commands & shortcuts | Command palette: *toggle Explorer panel* (`Ctrl+Shift+E`), *toggle Git panel* (`Ctrl+Shift+G`), *open a file in the viewer…* (system file picker, multi-select) and *reveal project in file manager*; the panel «+» menu repeats the first three; shortcuts are reassignable in Settings › Shortcuts |
-| Settings | Own page (*Personal Tools*): show change counts, external editor app, viewer font size and word wrap |
+| Settings | Own page (*Personal Tools*): show change counts, external editor app, home folder, viewer font size and word wrap |
 | Agent tools | `project_tree`: compact project tree (folders first, common noise omitted, configurable depth). `open_file`: opens a project file in the Viewer panel through an RPC event |
 
 The plugin registers under the ID `personal-tools` (visible in Settings › Extensions › Plugins) and its UI is available in English and Catalan.

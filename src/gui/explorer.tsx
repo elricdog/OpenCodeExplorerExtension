@@ -8,9 +8,9 @@ import {
 } from "@opencode/plugin/gui"
 import { Changes } from "@opencode/plugin/gui/review"
 import { OpenInApp } from "@opencode/plugin/gui/file"
-import { PersonalTools, type FsEntry, type FsListResult } from "../rpc.js"
-import { joinPath, openInViewer } from "./opener.js"
-import { definition } from "./definition.js"
+import { PersonalTools, type FsEntry, type FsListResult, type FsStatResult } from "../rpc.js"
+import { basenameOf, joinPath, openInViewer, toSlash } from "./opener.js"
+import { definition, type Favorite } from "./definition.js"
 import { DirNode, entryIconName, type TreeHandlers } from "./tree.js"
 
 interface MenuEntry {
@@ -30,9 +30,26 @@ interface MenuState {
 const MENU_WIDTH = 230
 
 function menuHeight(entry: MenuEntry): number {
-  if (entry.type !== "file") return 90
+  // Directory menus carry the favorites item plus a separator (30 + 9 px).
+  if (entry.type !== "file") return 129
   return entry.workspacePath ? 305 : 180
 }
+
+interface ComputerCache {
+  path: string
+  entries: FsEntry[] | undefined
+  parent: string
+  home: string
+  truncated: boolean
+  error: string | undefined
+}
+
+/**
+ * Computer-mode navigation per session, kept outside the component: opening a
+ * file in the viewer can unmount the explorer tab, and the current path must
+ * survive that remount instead of falling back to the drive list.
+ */
+const computerCache = new Map<string, ComputerCache>()
 
 export function ExplorerView(props: { session: MountedSession; screen: SessionScreen }) {
   const ctx = usePlugin<typeof definition>()
@@ -45,15 +62,28 @@ export function ExplorerView(props: { session: MountedSession; screen: SessionSc
   const [query, setQuery] = createSignal("")
   const [results, setResults] = createSignal<string[] | undefined>(undefined)
 
-  // Computer mode state.
-  const [computerPath, setComputerPath] = createSignal("")
-  const [pathDraft, setPathDraft] = createSignal("")
-  const [entries, setEntries] = createSignal<FsEntry[] | undefined>(undefined)
-  const [parent, setParent] = createSignal("")
-  const [home, setHome] = createSignal("")
-  const [truncated, setTruncated] = createSignal(false)
+  // Computer mode state, restored from the per-session cache when the view remounts.
+  const sessionId = props.session.id
+  const cached = computerCache.get(sessionId)
+  const [computerPath, setComputerPath] = createSignal(cached?.path ?? "")
+  const [pathDraft, setPathDraft] = createSignal(cached?.path ?? "")
+  const [entries, setEntries] = createSignal<FsEntry[] | undefined>(cached?.entries)
+  const [parent, setParent] = createSignal(cached?.parent ?? "")
+  const [home, setHome] = createSignal(cached?.home ?? "")
+  const [truncated, setTruncated] = createSignal(cached?.truncated ?? false)
   const [loading, setLoading] = createSignal(false)
-  const [fsError, setFsError] = createSignal<string | undefined>(undefined)
+  const [fsError, setFsError] = createSignal<string | undefined>(cached?.error)
+
+  const remember = () => {
+    computerCache.set(sessionId, {
+      path: computerPath(),
+      entries: entries(),
+      parent: parent(),
+      home: home(),
+      truncated: truncated(),
+      error: fsError(),
+    })
+  }
 
   const [menu, setMenu] = createSignal<MenuState | null>(null)
 
@@ -133,12 +163,14 @@ export function ExplorerView(props: { session: MountedSession; screen: SessionSc
       setFsError(error instanceof Error ? error.message : String(error))
     } finally {
       setLoading(false)
+      remember()
     }
   }
 
-  // First time the computer mode shows, list the drives.
+  // First time the computer mode shows (or after a remount without cached
+  // entries), list the drives — or the remembered folder when there is one.
   createEffect(() => {
-    if (mode() === "computer" && entries() === undefined && !loading()) void navigate("")
+    if (mode() === "computer" && entries() === undefined && !loading()) void navigate(computerPath() || "")
   })
 
   const visibleEntries = createMemo(() => {
@@ -162,6 +194,107 @@ export function ExplorerView(props: { session: MountedSession; screen: SessionSc
     if (event.key === "Enter") {
       const value = pathDraft().trim()
       if (value) void navigate(value)
+    }
+  }
+
+  // --- «Home» button target: the configured folder, else the session's project folder. ---
+  const homeTarget = () => {
+    const custom = prefs().homePath.trim()
+    if (custom) return custom
+    const root = props.screen.file.root
+    if (root) return root
+    return home()
+  }
+
+  // --- Favorites: folders marked for quick access, stored in the prefs. ---
+  const [favMenuOpen, setFavMenuOpen] = createSignal(false)
+  const [favDialogOpen, setFavDialogOpen] = createSignal(false)
+  const [newFavPath, setNewFavPath] = createSignal("")
+  const [newFavName, setNewFavName] = createSignal("")
+  const [favFormError, setFavFormError] = createSignal<string | undefined>(undefined)
+
+  const favorites = (): readonly Favorite[] => prefs().favorites
+
+  const normPath = (value: string) => {
+    const slash = toSlash(value).replace(/\/+$/, "")
+    return ctx.desktop?.os === "windows" ? slash.toLowerCase() : slash
+  }
+
+  const isFavorite = (absolute: string) => favorites().some((fav) => normPath(fav.path) === normPath(absolute))
+
+  const updateFavorites = (fn: (list: Favorite[]) => Favorite[]) => {
+    ctx.stores.prefs.update((draft) => {
+      draft.favorites = fn([...draft.favorites])
+    })
+  }
+
+  const addFavorite = async (rawPath: string, rawName?: string): Promise<boolean> => {
+    const path = rawPath.trim()
+    if (!path) return false
+    setFavFormError(undefined)
+    try {
+      const stat = (await ctx.client.rpc(PersonalTools).fsStat({ path })) as FsStatResult
+      if (stat.error || !stat.isDirectory) {
+        setFavFormError(ctx.t("fav.invalidPath"))
+        return false
+      }
+    } catch {
+      setFavFormError(ctx.t("fav.invalidPath"))
+      return false
+    }
+    const clean = toSlash(path).replace(/\/+$/, "") || path
+    if (isFavorite(clean)) {
+      setFavFormError(ctx.t("fav.duplicate"))
+      return false
+    }
+    const name = (rawName ?? "").trim() || basenameOf(clean)
+    const id =
+      typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+        ? crypto.randomUUID()
+        : `fav-${Date.now()}-${Math.random().toString(36).slice(2)}`
+    updateFavorites((list) => [...list, { id, name, path: clean }])
+    ctx.toast.show({ title: ctx.t("fav.added") })
+    return true
+  }
+
+  const removeFavorite = (id: string) => {
+    updateFavorites((list) => list.filter((fav) => fav.id !== id))
+    ctx.toast.show({ title: ctx.t("fav.removed") })
+  }
+
+  const renameFavorite = (id: string, name: string) => {
+    const clean = name.trim()
+    if (!clean) return
+    updateFavorites((list) => list.map((fav) => (fav.id === id ? { ...fav, name: clean } : fav)))
+  }
+
+  const moveFavorite = (id: string, delta: number) => {
+    updateFavorites((list) => {
+      const index = list.findIndex((fav) => fav.id === id)
+      const target = index + delta
+      if (index < 0 || target < 0 || target >= list.length) return list
+      const next = [...list]
+      const [item] = next.splice(index, 1)
+      next.splice(target, 0, item)
+      return next
+    })
+  }
+
+  const toggleFavoriteDir = (entry: MenuEntry) => {
+    if (entry.type !== "directory") return
+    if (isFavorite(entry.absolute)) {
+      const found = favorites().find((fav) => normPath(fav.path) === normPath(entry.absolute))
+      if (found) removeFavorite(found.id)
+    } else {
+      void addFavorite(entry.absolute)
+    }
+  }
+
+  const submitNewFavorite = async () => {
+    const ok = await addFavorite(newFavPath(), newFavName())
+    if (ok) {
+      setNewFavPath("")
+      setNewFavName("")
     }
   }
 
@@ -226,10 +359,15 @@ export function ExplorerView(props: { session: MountedSession; screen: SessionSc
     },
   }
 
-  // --- Context menu. ---
+  // --- Context menu & favorites dropdown. ---
   const closeMenu = () => setMenu(null)
   onMount(() => {
-    const onDocumentClick = () => closeMenu()
+    const onDocumentClick = (event: Event) => {
+      closeMenu()
+      const target = event.target as HTMLElement | null
+      if (target && typeof target.closest === "function" && target.closest(".pt-fav-wrap")) return
+      setFavMenuOpen(false)
+    }
     document.addEventListener("click", onDocumentClick)
     onCleanup(() => document.removeEventListener("click", onDocumentClick))
   })
@@ -294,9 +432,59 @@ export function ExplorerView(props: { session: MountedSession; screen: SessionSc
               onClick={() => void navigate(parent())}
             />
           </ui.Tooltip>
-          <ui.Button size="small" onClick={() => home() && void navigate(home())}>
+          <ui.Button
+            size="small"
+            onClick={() => {
+              const target = homeTarget()
+              if (target) void navigate(target)
+            }}
+          >
             {ctx.t("nav.home")}
           </ui.Button>
+          <div class="pt-fav-wrap">
+            <ui.Tooltip value={ctx.t("nav.favorites")}>
+              <ui.IconButton
+                icon="pin"
+                label={ctx.t("nav.favorites")}
+                pressed={favMenuOpen()}
+                onClick={() => setFavMenuOpen((value) => !value)}
+              />
+            </ui.Tooltip>
+            <Show when={favMenuOpen()}>
+              <div class="pt-fav-menu" classList={{ "pt-menu-dark": ctx.appearance.mode() === "dark" }}>
+                <Show
+                  when={favorites().length > 0}
+                  fallback={<div class="pt-fav-empty">{ctx.t("fav.none")}</div>}
+                >
+                  <For each={favorites()}>
+                    {(fav) => (
+                      <button
+                        class="pt-menu-item"
+                        title={fav.path}
+                        onClick={() => {
+                          setFavMenuOpen(false)
+                          void navigate(fav.path)
+                        }}
+                      >
+                        <ui.Icon name="folder" size="small" />
+                        <span class="pt-fav-name">{fav.name}</span>
+                      </button>
+                    )}
+                  </For>
+                </Show>
+                <div class="pt-menu-separator" />
+                <button
+                  class="pt-menu-item"
+                  onClick={() => {
+                    setFavMenuOpen(false)
+                    setFavDialogOpen(true)
+                  }}
+                >
+                  <ui.Icon name="sliders" size="small" /> {ctx.t("fav.manage")}
+                </button>
+              </div>
+            </Show>
+          </div>
           <ui.Tooltip value={ctx.t("nav.hidden")}>
             <ui.IconButton
               icon={prefs().showHidden ? "eye" : "outline-eye-slash"}
@@ -470,6 +658,19 @@ export function ExplorerView(props: { session: MountedSession; screen: SessionSc
               </button>
               <div class="pt-menu-separator" />
             </Show>
+            <Show when={state.entry.type === "directory"}>
+              <button
+                class="pt-menu-item"
+                onClick={() => {
+                  toggleFavoriteDir(state.entry)
+                  closeMenu()
+                }}
+              >
+                <ui.Icon name={isFavorite(state.entry.absolute) ? "xmark-small" : "pin"} size="small" />
+                {isFavorite(state.entry.absolute) ? ctx.t("fav.menuRemove") : ctx.t("fav.menuAdd")}
+              </button>
+              <div class="pt-menu-separator" />
+            </Show>
             <button
               class="pt-menu-item"
               onClick={() => {
@@ -490,6 +691,106 @@ export function ExplorerView(props: { session: MountedSession; screen: SessionSc
             </button>
           </div>
         )}
+      </Show>
+      <Show when={favDialogOpen()}>
+        <div
+          class="pt-fav-overlay"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) setFavDialogOpen(false)
+          }}
+        >
+          <div class="pt-fav-dialog" classList={{ "pt-dark": ctx.appearance.mode() === "dark" }}>
+            <div class="pt-fav-head">
+              <span class="pt-fav-title">{ctx.t("fav.dialogTitle")}</span>
+              <ui.IconButton icon="xmark-small" label={ctx.t("fav.close")} onClick={() => setFavDialogOpen(false)} />
+            </div>
+            <div class="pt-fav-list">
+              <Show when={favorites().length > 0} fallback={<div class="pt-note">{ctx.t("fav.none")}</div>}>
+                <For each={favorites()}>
+                  {(fav, index) => (
+                    <div class="pt-fav-row">
+                      <div class="pt-fav-main">
+                        <input
+                          class="pt-search pt-fav-name-input"
+                          value={fav.name}
+                          spellcheck={false}
+                          onBlur={(event) => renameFavorite(fav.id, event.currentTarget.value)}
+                          onKeyDown={(event) => {
+                            if (event.key === "Enter") renameFavorite(fav.id, event.currentTarget.value)
+                          }}
+                        />
+                        <span class="pt-fav-path" title={fav.path}>
+                          {fav.path}
+                        </span>
+                      </div>
+                      <div class="pt-fav-actions">
+                        <ui.Tooltip value={ctx.t("fav.up")}>
+                          <ui.IconButton
+                            icon="arrow-up"
+                            label={ctx.t("fav.up")}
+                            size="small"
+                            disabled={index() === 0}
+                            onClick={() => moveFavorite(fav.id, -1)}
+                          />
+                        </ui.Tooltip>
+                        <ui.Tooltip value={ctx.t("fav.down")}>
+                          <ui.IconButton
+                            icon="chevron-down"
+                            label={ctx.t("fav.down")}
+                            size="small"
+                            disabled={index() === favorites().length - 1}
+                            onClick={() => moveFavorite(fav.id, 1)}
+                          />
+                        </ui.Tooltip>
+                        <ui.Tooltip value={ctx.t("fav.remove")}>
+                          <ui.IconButton
+                            icon="xmark-small"
+                            label={ctx.t("fav.remove")}
+                            size="small"
+                            onClick={() => removeFavorite(fav.id)}
+                          />
+                        </ui.Tooltip>
+                      </div>
+                    </div>
+                  )}
+                </For>
+              </Show>
+            </div>
+            <div class="pt-fav-foot">
+              <input
+                class="pt-search"
+                placeholder={ctx.t("fav.pathPlaceholder")}
+                value={newFavPath()}
+                onInput={(event) => setNewFavPath((event.currentTarget as HTMLInputElement).value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") void submitNewFavorite()
+                }}
+                spellcheck={false}
+              />
+              <input
+                class="pt-search pt-fav-name-input"
+                placeholder={ctx.t("fav.namePlaceholder")}
+                value={newFavName()}
+                onInput={(event) => setNewFavName((event.currentTarget as HTMLInputElement).value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") void submitNewFavorite()
+                }}
+                spellcheck={false}
+              />
+              <ui.Button size="small" onClick={() => void submitNewFavorite()}>
+                {ctx.t("fav.add")}
+              </ui.Button>
+              <Show when={computerPath()}>
+                <ui.Button size="small" onClick={() => void addFavorite(computerPath())}>
+                  {ctx.t("fav.addCurrent")}
+                </ui.Button>
+              </Show>
+              <Show when={favFormError()}>
+                {(message) => <span class="pt-fav-error">{message()}</span>}
+              </Show>
+            </div>
+          </div>
+        </div>
       </Show>
     </div>
   )

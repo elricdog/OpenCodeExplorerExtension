@@ -1,6 +1,15 @@
 import { Plugin, Store } from "@opencode/plugin/gui"
 import { Schema } from "effect"
 
+/** A folder marked as favorite in the explorer, for quick access. */
+export const FavoriteSchema = Schema.Struct({
+  id: Schema.String,
+  name: Schema.String,
+  path: Schema.String,
+})
+
+export type Favorite = typeof FavoriteSchema.Type
+
 export const PrefsSchema = Schema.Struct({
   /** Shows +/− counts next to files in the Git tab. */
   showGitCounts: Schema.Boolean,
@@ -14,6 +23,10 @@ export const PrefsSchema = Schema.Struct({
   viewerFontSize: Schema.Number,
   /** Word wrap in the code viewer. */
   viewerWrap: Schema.Boolean,
+  /** Folder used by the explorer's «Home» button; empty means the session's project folder. */
+  homePath: Schema.String,
+  /** Folders marked as favorite, in display order. */
+  favorites: Schema.Array(FavoriteSchema),
 })
 
 export type Prefs = typeof PrefsSchema.Type
@@ -38,6 +51,8 @@ export const definition = Plugin.define({
       "settings.gitCounts.description": "Show +/− counts next to files in the Git tab.",
       "settings.editorApp": "External editor",
       "settings.editorApp.description": "App name used by “Open in editor”, for example: code.",
+      "settings.homePath": "Home folder",
+      "settings.homePath.description": "Folder used by the «Home» button in the Explorer. Leave empty to use the session's project folder.",
       "settings.viewerFontSize": "Viewer font size",
       "settings.viewerFontSize.description": "Default font size (px) of the code viewer.",
       "settings.viewerWrap": "Word wrap",
@@ -70,6 +85,24 @@ export const definition = Plugin.define({
       "nav.home": "Home",
       "nav.path": "Path…",
       "nav.hidden": "Hidden files",
+      "nav.favorites": "Favorites",
+      "fav.none": "No favorites yet",
+      "fav.manage": "Manage favorites…",
+      "fav.menuAdd": "Add to favorites",
+      "fav.menuRemove": "Remove from favorites",
+      "fav.added": "Folder added to favorites",
+      "fav.removed": "Folder removed from favorites",
+      "fav.dialogTitle": "Manage favorites",
+      "fav.close": "Close",
+      "fav.pathPlaceholder": "Folder path…",
+      "fav.namePlaceholder": "Name (optional)",
+      "fav.add": "Add",
+      "fav.addCurrent": "Add current folder",
+      "fav.invalidPath": "That path is not an existing folder",
+      "fav.duplicate": "That folder is already in favorites",
+      "fav.up": "Move up",
+      "fav.down": "Move down",
+      "fav.remove": "Remove",
       "fs.truncated": "List too long: showing the first {{count}} entries",
       "menu.openPanel": "Open in panel",
       "viewer.loading": "Loading…",
@@ -165,6 +198,8 @@ export const definition = Plugin.define({
       "settings.gitCounts.description": "Mostra +/− al costat dels fitxers a la pestanya Git.",
       "settings.editorApp": "Editor extern",
       "settings.editorApp.description": "Nom de l'app que fa servir «Obre a l'editor», per exemple: code.",
+      "settings.homePath": "Carpeta d'inici",
+      "settings.homePath.description": "Carpeta que fa servir el botó «Inici» de l'Explorador. Deixeu-ho buit per fer servir la carpeta del projecte de la sessió.",
       "settings.viewerFontSize": "Mida de lletra del visualitzador",
       "settings.viewerFontSize.description": "Mida de lletra (px) per defecte del visualitzador de codi.",
       "settings.viewerWrap": "Ajust de línia",
@@ -197,6 +232,24 @@ export const definition = Plugin.define({
       "nav.home": "Inici",
       "nav.path": "Ruta…",
       "nav.hidden": "Fitxers amagats",
+      "nav.favorites": "Favorits",
+      "fav.none": "Encara no hi ha favorits",
+      "fav.manage": "Gestiona els favorits…",
+      "fav.menuAdd": "Afegeix als favorits",
+      "fav.menuRemove": "Elimina dels favorits",
+      "fav.added": "Carpeta afegida als favorits",
+      "fav.removed": "Carpeta eliminada dels favorits",
+      "fav.dialogTitle": "Gestiona els favorits",
+      "fav.close": "Tanca",
+      "fav.pathPlaceholder": "Ruta de la carpeta…",
+      "fav.namePlaceholder": "Nom (opcional)",
+      "fav.add": "Afegeix",
+      "fav.addCurrent": "Afegeix la carpeta actual",
+      "fav.invalidPath": "Aquesta ruta no és una carpeta existent",
+      "fav.duplicate": "Aquesta carpeta ja és als favorits",
+      "fav.up": "Puja",
+      "fav.down": "Baixa",
+      "fav.remove": "Elimina",
       "fs.truncated": "Llista molt llarga: es mostren les primeres {{count}} entrades",
       "menu.openPanel": "Obre al panell",
       "viewer.loading": "Carregant…",
@@ -283,6 +336,8 @@ export const definition = Plugin.define({
       showHidden: false,
       viewerFontSize: 13,
       viewerWrap: false,
+      homePath: "",
+      favorites: [],
     }),
   },
 })

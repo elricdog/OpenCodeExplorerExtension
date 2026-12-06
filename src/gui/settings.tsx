@@ -31,6 +31,17 @@ export function SettingsView() {
             onInput={(value) => ctx.stores.prefs.update((draft) => { draft.editorApp = value })}
           />
         </ui.SettingsRow>
+        <ui.SettingsRow
+          id="home-path"
+          title={ctx.t("settings.homePath")}
+          description={ctx.t("settings.homePath.description")}
+        >
+          <ui.TextInput
+            label={ctx.t("settings.homePath")}
+            value={prefs().homePath}
+            onInput={(value) => ctx.stores.prefs.update((draft) => { draft.homePath = value })}
+          />
+        </ui.SettingsRow>
       </ui.SettingsSection>
       <ui.SettingsSection title={ctx.t("settings.section.viewer")}>
         <ui.SettingsRow
