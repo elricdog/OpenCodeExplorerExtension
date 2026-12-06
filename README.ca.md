@@ -32,13 +32,17 @@ OpenCodeExplorerExtension és lliure i de codi obert. Si t'agrada i vols donar s
 | Àrea | Què fa |
 | --- | --- |
 | Explorador — Projecte | Arbre del directori del projecte amb càrrega per directori, marcadors de canvis git i cerca de fitxers (debounced) |
-| Explorador — Ordinador | Explorador general de tot el sistema: llista d'unitats a Windows (PowerShell `DriveInfo`, amb reserva per stat), arrel `/` a la resta de sistemes, navegació «puja un nivell», barra de ruta escripturable, commutador de fitxers amagats i refresc; fins a 2000 entrades per directori amb avís de truncament. Les llistes alternen entre vista de llista clàssica i **vista de galeria** amb miniatures per a imatges (i SVG) i icones grans del tipus de fitxer amb distintor d'extensió per a la resta. El botó «Inici» obre la carpeta d'inici configurada (Settings › Personal Tools) o, per defecte, la carpeta del projecte de la sessió actual. Les carpetes favorites viuen en un desplegable (botó pin) al costat d'«Inici», amb un diàleg de gestió complet: afegir per ruta o la carpeta actual, reanomenar, reordenar i eliminar |
+| Explorador — Ordinador | Explorador general de tot el sistema: llista d'unitats a Windows (PowerShell `DriveInfo`, amb reserva per stat), arrel `/` a la resta de sistemes, navegació «puja un nivell», entrades «..» (pare) i drecera a l'arrel al capdamunt de cada llista, barra de ruta escripturable, commutador de fitxers amagats i refresc; fins a 2000 entrades per directori amb avís de truncament. Les llistes alternen entre vista de llista clàssica i **vista de galeria** amb miniatures per a imatges (i SVG) i icones grans del tipus de fitxer amb distintor d'extensió per a la resta. El botó «Inici» obre la carpeta d'inici configurada (Settings › Personal Tools) o, per defecte, la carpeta del projecte de la sessió actual. Les carpetes favorites viuen en un desplegable (botó pin) al costat d'«Inici», amb un diàleg de gestió complet: afegir per ruta o la carpeta actual, reanomenar, reordenar i eliminar |
 | Integració amb l'explorador | Un clic en un fitxer l'obre al Visualitzador; el menú contextual ofereix: obre al visualitzador, obre al visor natiu, adjunta al prompt, obre amb l'app predeterminada, obre a l'editor, copia la ruta i mostra al gestor de fitxers. Les carpetes es poden marcar/desmarcar com a favorites des del menú contextual, i l'explorador recorda la carpeta actual encara que s'obri un fitxer al visualitzador |
 | Panell Git | Llista de fitxers canviats de la sessió amb estats (afegit / modificat / eliminat), recomptes +/− i un botó per obrir la revisió nativa |
 | Visualitzador d'imatges | Basat en canvas: zoom cap al cursor, pan, ajusta / amplada / alçada / 100%, rotació i volts, inspector de píxels (RGB / HEX / α sota el cursor, clic per copiar), filtres de brillantor / contrast / saturació, grisos i inversions, graella de terços, fons (escacs / fosc / clar) i suavitzat; barra d'informació amb dimensions, mida, MIME, zoom i rotació |
 | Visualitzador de codi i text | Ressaltat sintàctic propi per a ~20 llenguatges, números de línia, línia activa, cerca dins el fitxer (Ctrl+F: anterior / següent, recompte, majúscules, expressions regulars), ajust de línia, mida de lletra, copia-ho tot i barra d'informació (llenguatge, línies, caràcters, codificació, truncament) |
 | Visualitzador Markdown | Renderitzat amb `marked` + `DOMPurify`: taules GFM, llistes de tasques, ratllat; vista renderitzat / codi font, índex de continguts, imatges relatives carregades del disc, blocs de codi amb ressaltat i gestió intel·ligent d'enllaços (àncores, externs, relatius) |
 | Visualitzador binari | Volcat hexadecimal amb offsets i panell ASCII, vista de cadenes (seqüències imprimibles), cerca de bytes, detecció de tipus per signatura màgica (PNG, JPEG, ZIP, ELF, PE, PDF, SQLite, MP4, …), entropia de Shannon com a pista de xifrat / empaquetat i càrrega per trams fins a 4 MiB |
+| Visualitzador JSON | Arbre plegable amb expandir / plegar-ho tot i còpia; si el JSON no és vàlid, mostra el text cru amb ressaltat |
+| Visualitzador Office | Previsualització aproximada de docx / pptx / xlsx (descomprimits al navegador): paràgrafs del document, text de les diapositives i graella de fulls de càlcul amb selector de full — sense format |
+| Visualitzador de fonts | Renderitza el text d'exemple amb el propre tipus de lletra (API FontFace), amb mida ajustable i exemple personalitzable |
+| Visualitzador d'arxius | Llistat d'arxius ZIP (zip, jar, war, apk) directament des del directori central: nom, mides, mètode i data; ZIP64 suportat |
 | Visualitzador de taules | CSV / TSV amb capçalera fixa, delimitador automanual o manual, anàlisi conscient de cometes i còpia de cel·la amb un clic |
 | Visualitzador multimèdia | Reproductors natius d'àudio i vídeo amb informació (durada, dimensions); marc integrat per a PDF / HTML (l'HTML es renderitza sense scripts) |
 | Ordres i dreceres | Paleta d'ordres: *mostra/amaga l'Explorador* (`Ctrl+Shift+E`), *mostra/amaga el panell Git* (`Ctrl+Shift+G`), *obre un fitxer al visualitzador…* (selector de fitxers del sistema, selecció múltiple) i *mostra el projecte al gestor de fitxers*; el menú «+» del panell repeteix les tres primeres; les dreceres es poden reassignar a Settings › Shortcuts |
@@ -81,7 +85,8 @@ OpenCodeExplorerExtension/
 │       ├── git.tsx           # vista Git
 │       ├── settings.tsx      # pàgina de settings
 │       ├── viewer/           # els visualitzadors: index, kind, load, highlight,
-│       │                     # image, code, markdown, binary, table, media
+│       │                     # image, code, markdown, binary, table, media,
+│       │                     # json, font, office, zip
 │       └── styles.css        # estils, injectats pel registre Style
 └── test/
     └── smoke.cjs             # smoke test del bundle compilat amb mocks
@@ -120,6 +125,7 @@ Totes les dependències són lliures i de codi obert.
 | `@opencode/plugin` | 2.4.5 (fixada) | MIT |
 | `marked` | 18.4 | MIT |
 | `DOMPurify` | 3.5 | MPL-2.0 OR Apache-2.0 |
+| `fflate` | 0.8 | MIT |
 | `solid-js` (el host el proveeix en temps d'execució) | 1.9 | MIT |
 | `vite` + `vite-plugin-solid` (dev) | 8.4 / 2.11 | MIT |
 | `typescript` (dev) | 5.6 | Apache-2.0 |

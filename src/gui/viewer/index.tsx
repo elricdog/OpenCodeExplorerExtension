@@ -12,10 +12,16 @@ import { MarkdownViewer } from "./markdown.js"
 import { BinaryViewer } from "./binary.js"
 import { CsvViewer } from "./table.js"
 import { MediaViewer, type MediaKind } from "./media.js"
+import { JsonViewer } from "./json.js"
+import { FontViewer } from "./font.js"
+import { OfficeViewer } from "./office.js"
+import { ZipViewer } from "./zip.js"
 
 const MAX_IMAGE_BYTES = 16 * 1024 * 1024
 const MAX_MEDIA_BYTES = 16 * 1024 * 1024
 const MAX_TEXT_BYTES = 4 * 1024 * 1024
+const MAX_FONT_BYTES = 8 * 1024 * 1024
+const MAX_OFFICE_BYTES = 16 * 1024 * 1024
 
 type LoadedContent =
   | { kind: "bytes"; url: string; mime: string }
@@ -32,6 +38,10 @@ function kindIcon(kind: ViewerKind): IconName {
     case "html": return "globe"
     case "markdown": return "outline-text"
     case "csv": return "grid-plus"
+    case "json": return "code-lines"
+    case "font": return "text-wrap"
+    case "office": return "file-document"
+    case "zip": return "archive"
     case "code": return "code"
     case "binary": return "cube"
     default: return "file-document"
@@ -96,14 +106,21 @@ export function ViewerView(props: { path: string; session: MountedSession; scree
       setStat(stats)
 
       const target = kind()
-      if (target === "binary") {
+      if (target === "binary" || target === "zip") {
         setContent({ kind: "binary" })
         setLoading(false)
         return
       }
 
-      if (target === "image" || target === "svg" || mediaKindOf(target)) {
-        const limit = target === "image" || target === "svg" ? MAX_IMAGE_BYTES : MAX_MEDIA_BYTES
+      if (target === "image" || target === "svg" || target === "font" || target === "office" || mediaKindOf(target)) {
+        const limit =
+          target === "image" || target === "svg"
+            ? MAX_IMAGE_BYTES
+            : target === "font"
+              ? MAX_FONT_BYTES
+              : target === "office"
+                ? MAX_OFFICE_BYTES
+                : MAX_MEDIA_BYTES
         if (stats.size > limit) {
           setLoadError(ctx.t("viewer.tooLarge", { size: formatBytes(limit, ctx.locale.locale()) }))
           setLoading(false)
@@ -270,6 +287,10 @@ function ViewerContent(props: {
 }) {
   const content = props.content
 
+  if (props.kind === "zip") {
+    return <ZipViewer path={props.path} size={props.size} mtimeMs={props.mtimeMs} />
+  }
+
   if (content.kind === "binary") {
     return <BinaryViewer path={props.path} size={props.size} mtimeMs={props.mtimeMs} />
   }
@@ -282,6 +303,9 @@ function ViewerContent(props: {
     if (props.kind === "csv") {
       return <CsvViewer text={result.text} path={props.path} />
     }
+    if (props.kind === "json") {
+      return <JsonViewer text={result.text} path={props.path} />
+    }
     return (
       <CodeViewer
         text={result.text}
@@ -292,6 +316,14 @@ function ViewerContent(props: {
         truncated={result.truncated}
       />
     )
+  }
+
+  if (props.kind === "font") {
+    return <FontViewer url={content.url} name={basenameOf(props.path)} size={props.size} />
+  }
+
+  if (props.kind === "office") {
+    return <OfficeViewer url={content.url} name={basenameOf(props.path)} />
   }
 
   if (props.kind === "image" || props.kind === "svg") {

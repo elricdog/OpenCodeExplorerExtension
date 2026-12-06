@@ -66,6 +66,12 @@ function extOf(name: string): string {
   return ext.length <= 4 ? ext.toUpperCase() : ""
 }
 
+/** Root of a path: drive root on Windows (X:/), "/" elsewhere. */
+function rootOfPath(value: string): string {
+  const match = /^([A-Za-z]):/.exec(toSlash(value))
+  return match ? `${match[1]}:/` : "/"
+}
+
 export function ExplorerView(props: { session: MountedSession; screen: SessionScreen }) {
   const ctx = usePlugin<typeof definition>()
   const ui = ctx.ui
@@ -288,6 +294,14 @@ export function ExplorerView(props: { session: MountedSession; screen: SessionSc
     const root = props.screen.file.root
     if (root) return root
     return home()
+  }
+
+  // --- Quick navigation entries shown at the top of the listing. ---
+  const showParent = () => parent() !== ""
+  const rootTarget = () => rootOfPath(computerPath())
+  const showRoot = () => {
+    const current = computerPath()
+    return current !== "" && normPath(rootTarget()) !== normPath(current)
   }
 
   // --- Favorites: folders marked for quick access, stored in the prefs. ---
@@ -614,9 +628,37 @@ export function ExplorerView(props: { session: MountedSession; screen: SessionSc
                     when={view() === "gallery"}
                     fallback={
                       <Show
-                        when={visibleEntries().length > 0}
+                        when={showParent() || showRoot() || visibleEntries().length > 0}
                         fallback={<div class="pt-empty">{ctx.t("tree.empty")}</div>}
                       >
+                        <Show when={showParent()}>
+                          <div
+                            class="pt-row"
+                            style={{ "padding-left": "12px" }}
+                            onClick={() => void navigate(parent())}
+                            title={parent()}
+                          >
+                            <span class="pt-chevron" />
+                            <span class="pt-icon">
+                              <ui.Icon name="folder" size="small" />
+                            </span>
+                            <span class="pt-name">..</span>
+                          </div>
+                        </Show>
+                        <Show when={showRoot()}>
+                          <div
+                            class="pt-row"
+                            style={{ "padding-left": "12px" }}
+                            onClick={() => void navigate(rootTarget())}
+                            title={rootTarget()}
+                          >
+                            <span class="pt-chevron" />
+                            <span class="pt-icon">
+                              <ui.Icon name="folder" size="small" />
+                            </span>
+                            <span class="pt-name">{rootTarget()}</span>
+                          </div>
+                        </Show>
                         <For each={visibleEntries()}>
                           {(entry) => (
                             <div
@@ -654,10 +696,26 @@ export function ExplorerView(props: { session: MountedSession; screen: SessionSc
                     }
                   >
                     <Show
-                      when={visibleEntries().length > 0}
+                      when={showParent() || showRoot() || visibleEntries().length > 0}
                       fallback={<div class="pt-empty">{ctx.t("tree.empty")}</div>}
                     >
                       <div class="pt-gallery">
+                        <Show when={showParent()}>
+                          <div class="pt-tile" title={parent()} onClick={() => void navigate(parent())}>
+                            <span class="pt-tile-icon">
+                              <ui.Icon name="folder" size="large" />
+                            </span>
+                            <span class="pt-tile-name">..</span>
+                          </div>
+                        </Show>
+                        <Show when={showRoot()}>
+                          <div class="pt-tile" title={rootTarget()} onClick={() => void navigate(rootTarget())}>
+                            <span class="pt-tile-icon">
+                              <ui.Icon name="folder" size="large" />
+                            </span>
+                            <span class="pt-tile-name">{rootTarget()}</span>
+                          </div>
+                        </Show>
                         <For each={visibleEntries()}>
                           {(entry) => (
                             <div

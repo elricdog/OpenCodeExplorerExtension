@@ -32,13 +32,17 @@ OpenCodeExplorerExtension is free and open source. If you enjoy it and want to s
 | Area | What it does |
 | --- | --- |
 | Explorer — Project | Tree of the project directory with per-directory lazy loading, git change markers and debounced file search |
-| Explorer — Computer | General-purpose explorer of the whole system: drive list on Windows (PowerShell `DriveInfo`, with a stat-based fallback), `/` root elsewhere, «up» navigation, editable path bar, hidden-files toggle and refresh; up to 2000 entries per directory with a truncation warning. Listings switch between a classic list and a **gallery view** with mini thumbnails for images (and SVG) and large type icons with an extension badge for everything else. The «Home» button opens the configured home folder (Settings › Personal Tools) or, by default, the current session's project folder. Favorite folders live in a dropdown (pin button) next to «Home», with a full management dialog: add by path or the current folder, rename, reorder and remove |
+| Explorer — Computer | General-purpose explorer of the whole system: drive list on Windows (PowerShell `DriveInfo`, with a stat-based fallback), `/` root elsewhere, «up» navigation, «..» (parent) and root shortcut entries at the top of every listing, editable path bar, hidden-files toggle and refresh; up to 2000 entries per directory with a truncation warning. Listings switch between a classic list and a **gallery view** with mini thumbnails for images (and SVG) and large type icons with an extension badge for everything else. The «Home» button opens the configured home folder (Settings › Personal Tools) or, by default, the current session's project folder. Favorite folders live in a dropdown (pin button) next to «Home», with a full management dialog: add by path or the current folder, rename, reorder and remove |
 | Explorer integration | A single click on a file opens it in the Viewer; the context menu offers: open in viewer, open in the native viewer, attach to prompt, open with the default app, open in the editor, copy path and reveal in the file manager. Folders can be marked/unmarked as favorites from the context menu, and the explorer remembers the current folder even when a file opens in the viewer |
 | Git panel | List of the session's changed files with states (added / modified / deleted), +/− counts and a button to open the native review |
 | Image viewer | Canvas-based: zoom to cursor, pan, fit / width / height / 100%, rotate and flip, pixel inspector (RGB / HEX / α under the cursor, click to copy), brightness / contrast / saturation filters, grayscale and invert, rule-of-thirds grid, checker / dark / light backgrounds and a smoothing toggle; info bar with dimensions, size, MIME, zoom and rotation |
 | Code & text viewer | Custom syntax highlighter for ~20 languages, line numbers, active line, in-file search (Ctrl+F: previous / next, match count, case sensitivity, regex), word wrap, font size, copy all and an info bar (language, lines, characters, encoding, truncation) |
 | Markdown viewer | Rendered with `marked` + `DOMPurify`: GFM tables, task lists, strikethrough; rendered / source toggle, table of contents, relative images loaded from disk, highlighted code blocks and smart link handling (anchors, external links, relative files) |
 | Binary viewer | Hex dump with offsets and an ASCII pane, strings view (printable sequences), byte search, type detection by magic signature (PNG, JPEG, ZIP, ELF, PE, PDF, SQLite, MP4, …), Shannon entropy as an encryption / packing hint and chunked loading up to 4 MiB |
+| JSON viewer | Collapsible tree with expand / collapse-all and copy; invalid JSON falls back to the raw highlighted text |
+| Office viewer | Best-effort preview of docx / pptx / xlsx (unzipped in the browser): document paragraphs, slide texts and spreadsheet grids with a sheet selector — no formatting |
+| Font viewer | Renders the sample text in the font itself (FontFace API), with adjustable size and a custom sample |
+| Archive viewer | Lists ZIP-family archives (zip, jar, war, apk) straight from the central directory: name, sizes, method and date; ZIP64 supported |
 | Table viewer | CSV / TSV with a sticky header, automatic or manual delimiter, quote-aware parsing and cell-click copy |
 | Media viewer | Native audio and video players with info (duration, dimensions); embedded PDF / HTML frame (HTML rendered without scripts) |
 | Commands & shortcuts | Command palette: *toggle Explorer panel* (`Ctrl+Shift+E`), *toggle Git panel* (`Ctrl+Shift+G`), *open a file in the viewer…* (system file picker, multi-select) and *reveal project in file manager*; the panel «+» menu repeats the first three; shortcuts are reassignable in Settings › Shortcuts |
@@ -81,7 +85,8 @@ OpenCodeExplorerExtension/
 │       ├── git.tsx           # Git view
 │       ├── settings.tsx      # settings page
 │       ├── viewer/           # the viewers: index, kind, load, highlight,
-│       │                     # image, code, markdown, binary, table, media
+│       │                     # image, code, markdown, binary, table, media,
+│       │                     # json, font, office, zip
 │       └── styles.css        # styles, injected through the Style registry
 └── test/
     └── smoke.cjs             # mock-based smoke test of the built bundle
@@ -120,6 +125,7 @@ All dependencies are free and open source.
 | `@opencode/plugin` | 2.4.5 (pinned) | MIT |
 | `marked` | 18.4 | MIT |
 | `DOMPurify` | 3.5 | MPL-2.0 OR Apache-2.0 |
+| `fflate` | 0.8 | MIT |
 | `solid-js` (provided by the host at runtime) | 1.9 | MIT |
 | `vite` + `vite-plugin-solid` (dev) | 8.4 / 2.11 | MIT |
 | `typescript` (dev) | 5.6 | Apache-2.0 |

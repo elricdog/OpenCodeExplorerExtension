@@ -10,7 +10,11 @@ export type ViewerKind =
   | "html"
   | "markdown"
   | "csv"
+  | "json"
   | "code"
+  | "font"
+  | "office"
+  | "zip"
   | "binary"
   | "unknown"
 
@@ -21,12 +25,15 @@ const MARKDOWN_EXTENSIONS = new Set(["md", "markdown", "mdown", "mkd", "mkdn"])
 const CSV_EXTENSIONS = new Set(["csv", "tsv"])
 const HTML_EXTENSIONS = new Set(["html", "htm", "xhtml"])
 const FONT_EXTENSIONS = new Set(["ttf", "otf", "woff", "woff2", "eot"])
+const JSON_EXTENSIONS = new Set(["json", "map"])
+const OFFICE_EXTENSIONS = new Set(["docx", "docm", "xlsm", "xlsx", "pptx", "pptm"])
+const ZIP_EXTENSIONS = new Set(["zip", "jar", "war", "apk", "aab"])
 
 const BINARY_EXTENSIONS = new Set([
-  "exe", "dll", "so", "dylib", "bin", "dat", "o", "obj", "lib", "a", "class", "jar", "war", "pyc", "pyo", "beam",
-  "zip", "gz", "tar", "7z", "rar", "xz", "bz2", "zst", "lz", "lz4", "cab", "iso", "dmg", "pkg", "deb", "rpm",
+  "exe", "dll", "so", "dylib", "bin", "dat", "o", "obj", "lib", "a", "class", "pyc", "pyo", "beam",
+  "gz", "tar", "7z", "rar", "xz", "bz2", "zst", "lz", "lz4", "cab", "iso", "dmg", "pkg", "deb", "rpm",
   "wasm", "sqlite", "sqlite3", "db", "mdb", "accdb", "pdb", "dbf", "pak", "wpk", "bundle",
-  "elf", "sys", "drv", "vxd", "msi", "app", "apk", "aab", "xap", "dump", "core",
+  "elf", "sys", "drv", "vxd", "msi", "app", "xap", "dump", "core",
 ])
 
 const CODE_EXTENSIONS = new Set([
@@ -58,6 +65,8 @@ const MIME_TYPES: Record<string, string> = {
   pdf: "application/pdf", html: "text/html", htm: "text/html", xhtml: "application/xhtml+xml",
   md: "text/markdown", markdown: "text/markdown", csv: "text/csv", tsv: "text/tab-separated-values",
   json: "application/json", txt: "text/plain", xml: "application/xml",
+  ttf: "font/ttf", otf: "font/otf", woff: "font/woff", woff2: "font/woff2",
+  eot: "application/vnd.ms-fontobject", zip: "application/zip", jar: "application/java-archive",
 }
 
 /** Extensió en minúscules d'una ruta ("", si no n'té). */
@@ -81,7 +90,10 @@ export function kindOf(value: string): ViewerKind {
   if (HTML_EXTENSIONS.has(extension)) return "html"
   if (MARKDOWN_EXTENSIONS.has(extension)) return "markdown"
   if (CSV_EXTENSIONS.has(extension)) return "csv"
-  if (FONT_EXTENSIONS.has(extension)) return "binary"
+  if (JSON_EXTENSIONS.has(extension)) return "json"
+  if (FONT_EXTENSIONS.has(extension)) return "font"
+  if (OFFICE_EXTENSIONS.has(extension)) return "office"
+  if (ZIP_EXTENSIONS.has(extension)) return "zip"
   if (BINARY_EXTENSIONS.has(extension)) return "binary"
   if (CODE_EXTENSIONS.has(extension)) return "code"
   return "unknown"
@@ -98,6 +110,10 @@ export function kindLabel(kind: ViewerKind): string {
     case "html": return "html"
     case "markdown": return "markdown"
     case "csv": return "table"
+    case "json": return "json"
+    case "font": return "font"
+    case "office": return "document"
+    case "zip": return "archive"
     case "code": return "code"
     case "binary": return "binary"
     default: return "text"

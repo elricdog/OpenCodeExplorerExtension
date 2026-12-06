@@ -493,6 +493,114 @@
   word-break: break-word;
 }
 
+/* Visualitzador de fonts. */
+
+.pt-font-preview {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 16px;
+  line-height: 1.45;
+  overflow-wrap: break-word;
+}
+
+/* Visualitzador JSON. */
+
+.pt-json-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  font-family: var(--font-family-mono, ui-monospace, monospace);
+  font-size: 12px;
+  line-height: 1.55;
+  padding: 4px 0;
+}
+
+.pt-json-line {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  white-space: nowrap;
+}
+
+.pt-json-toggle {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 1px solid rgba(128, 128, 128, 0.35);
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 11px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.pt-json-toggle:hover {
+  background: rgba(128, 128, 128, 0.2);
+}
+
+.pt-json-key {
+  opacity: 0.95;
+}
+
+.pt-json-brace {
+  opacity: 0.8;
+}
+
+.pt-json-summary {
+  opacity: 0.55;
+  font-size: 10px;
+}
+
+/* Visualitzador Office. */
+
+.pt-office-note {
+  flex: none;
+  padding: 6px 10px;
+  font-size: 11px;
+  opacity: 0.75;
+  border-bottom: 1px solid rgba(128, 128, 128, 0.2);
+}
+
+.pt-office-toolbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-bottom: 1px solid rgba(128, 128, 128, 0.25);
+}
+
+.pt-office-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 12px 16px;
+}
+
+.pt-office-doc p {
+  margin: 0.55em 0;
+  line-height: 1.6;
+}
+
+.pt-office-slide {
+  margin-bottom: 14px;
+}
+
+.pt-office-slide h4 {
+  margin: 0.4em 0;
+  font-size: 1.05em;
+  opacity: 0.85;
+}
+
+.pt-office-slide p {
+  margin: 0.3em 0;
+  line-height: 1.5;
+}
+
 /* ---------------------------------------------------------------------------
    Visualitzador (panell "viewer")
    --------------------------------------------------------------------------- */
@@ -587,7 +695,11 @@
 .pt-markdown,
 .pt-binary,
 .pt-table,
-.pt-media {
+.pt-media,
+.pt-zip,
+.pt-office,
+.pt-font,
+.pt-json {
   flex: 1;
   min-height: 0;
   display: flex;
