@@ -19,6 +19,7 @@ export function CodeViewer(props: {
   encoding: string
   size: number
   truncated: boolean
+  focusTarget?: { line: number; nonce: number }
 }) {
   const ctx = usePlugin<typeof definition>()
   const ui = ctx.ui
@@ -26,9 +27,12 @@ export function CodeViewer(props: {
 
   let scrollRef: HTMLDivElement | undefined
   let findInputRef: HTMLInputElement | undefined
+  let lineInputRef: HTMLInputElement | undefined
   let activeElement: HTMLElement | undefined
 
   const [lineCap, setLineCap] = createSignal(LINE_CAP_STEP)
+  const [lineOpen, setLineOpen] = createSignal(false)
+  const [lineDraft, setLineDraft] = createSignal("")
   const [findOpen, setFindOpen] = createSignal(false)
   const [findQuery, setFindQuery] = createSignal("")
   const [caseSensitive, setCaseSensitive] = createSignal(false)
@@ -132,6 +136,54 @@ export function CodeViewer(props: {
     if (findOpen()) queueMicrotask(() => findInputRef?.select())
   })
 
+  // En obrir l'entrada de línia, foc al camp.
+  createEffect(() => {
+    if (lineOpen()) queueMicrotask(() => lineInputRef?.select())
+  })
+
+  /** Scrolls to a 1-based line, flashes it and marks it active. */
+  const scrollToLine = (line: number) => {
+    const total = lines().length
+    if (line < 1 || line > total) return
+    if (line > lineCap()) setLineCap(Math.ceil(line / LINE_CAP_STEP) * LINE_CAP_STEP)
+    queueMicrotask(() => {
+      const element = scrollRef?.querySelector(`[data-line="${line - 1}"]`) as HTMLElement | undefined
+      if (!element) return
+      element.scrollIntoView({ block: "center", inline: "nearest" })
+      element.classList.add("pt-code-flash")
+      setTimeout(() => element.classList.remove("pt-code-flash"), 1600)
+      activeElement?.classList.remove("pt-code-active")
+      element.classList.add("pt-code-active")
+      activeElement = element
+    })
+  }
+
+  // Focus demanat des del visualitzador (esdeveniments open_file, cerca…).
+  createEffect(() => {
+    const target = props.focusTarget
+    if (!target) return
+    scrollToLine(target.line)
+  })
+
+  const gotoLine = () => {
+    const parsed = Number.parseInt(lineDraft(), 10)
+    if (!Number.isFinite(parsed) || parsed < 1 || parsed > lines().length) {
+      ctx.toast.show({ title: ctx.t("goto.invalid"), variant: "error" })
+      return
+    }
+    scrollToLine(parsed)
+    setLineOpen(false)
+  }
+
+  const onLineKeyDown = (event: KeyboardEvent) => {
+    if (event.key === "Enter") {
+      event.preventDefault()
+      gotoLine()
+    } else if (event.key === "Escape") {
+      setLineOpen(false)
+    }
+  }
+
   const visibleCount = createMemo(() => Math.min(lines().length, lineCap()))
   const lineIndexes = createMemo(() => Array.from({ length: visibleCount() }, (_, index) => index))
 
@@ -167,8 +219,13 @@ export function CodeViewer(props: {
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "f") {
       event.preventDefault()
       setFindOpen(true)
+    } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "g") {
+      event.preventDefault()
+      setLineOpen(true)
     } else if (event.key === "Escape" && findOpen()) {
       setFindOpen(false)
+    } else if (event.key === "Escape" && lineOpen()) {
+      setLineOpen(false)
     }
   }
 
@@ -187,6 +244,14 @@ export function CodeViewer(props: {
   return (
     <div class="pt-code" classList={{ "pt-code-wrap": wrap() }}>
       <div class="pt-toolbar pt-toolbar-sub">
+        <ui.Tooltip value={ctx.t("goto.line")}>
+          <ui.IconButton
+            icon="enter"
+            label={ctx.t("goto.line")}
+            pressed={lineOpen()}
+            onClick={() => setLineOpen((value) => !value)}
+          />
+        </ui.Tooltip>
         <ui.Tooltip value={ctx.t("code.find")}>
           <ui.IconButton
             icon="magnifying-glass"
@@ -249,6 +314,26 @@ export function CodeViewer(props: {
           </ui.Tooltip>
           <ui.Tooltip value={ctx.t("code.closeFind")}>
             <ui.IconButton icon="xmark-small" label={ctx.t("code.closeFind")} onClick={() => setFindOpen(false)} />
+          </ui.Tooltip>
+        </div>
+      </Show>
+      <Show when={lineOpen()}>
+        <div class="pt-find">
+          <input
+            ref={lineInputRef}
+            class="pt-find-input"
+            type="text"
+            placeholder={ctx.t("goto.placeholder")}
+            value={lineDraft()}
+            onInput={(event) => setLineDraft((event.currentTarget as HTMLInputElement).value)}
+            onKeyDown={onLineKeyDown}
+            spellcheck={false}
+          />
+          <ui.Tooltip value={ctx.t("goto.line")}>
+            <ui.IconButton icon="enter" label={ctx.t("goto.line")} onClick={gotoLine} />
+          </ui.Tooltip>
+          <ui.Tooltip value={ctx.t("goto.close")}>
+            <ui.IconButton icon="xmark-small" label={ctx.t("goto.close")} onClick={() => setLineOpen(false)} />
           </ui.Tooltip>
         </div>
       </Show>

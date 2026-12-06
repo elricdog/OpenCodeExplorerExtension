@@ -1,4 +1,4 @@
-import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount } from "solid-js"
+import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount, untrack } from "solid-js"
 import {
   createKeyed,
   usePlugin,
@@ -19,6 +19,7 @@ import {
 } from "../rpc.js"
 import { basenameOf, formatBytes, joinPath, openInViewer, toSlash } from "./opener.js"
 import { definition, type Favorite } from "./definition.js"
+import { explorerGoto } from "./bus.js"
 import { kindOf, mimeOf } from "./viewer/kind.js"
 import { base64ToBytes } from "./viewer/load.js"
 import { DirNode, entryIconName, type TreeHandlers } from "./tree.js"
@@ -42,7 +43,8 @@ const MENU_WIDTH = 230
 function menuHeight(entry: MenuEntry): number {
   // Directory menus carry the favorites item plus a separator (30 + 9 px).
   if (entry.type !== "file") return 129
-  return entry.workspacePath ? 305 : 180
+  // File menus carry the pin item (30 px).
+  return entry.workspacePath ? 335 : 210
 }
 
 interface ComputerCache {
@@ -287,6 +289,17 @@ export function ExplorerView(props: { session: MountedSession; screen: SessionSc
     if (mode() === "computer" && entries() === undefined && !loading()) void navigate(computerPath() || "")
   })
 
+  // Breadcrumb requests from the viewer (bus): jump to the folder.
+  createEffect(() => {
+    const request = explorerGoto()
+    if (!request) return
+    if (request.sessionID !== undefined && request.sessionID !== props.session.id) return
+    untrack(() => {
+      if (mode() !== "computer") ctx.stores.prefs.update((draft) => { draft.explorerMode = "computer" })
+    })
+    void navigate(request.path)
+  })
+
   const visibleEntries = createMemo(() => {
     const list = entries() ?? []
     return prefs().showHidden ? list : list.filter((entry) => !entry.hidden)
@@ -461,6 +474,16 @@ export function ExplorerView(props: { session: MountedSession; screen: SessionSc
       const [item] = next.splice(index, 1)
       next.splice(target, 0, item)
       return next
+    })
+  }
+
+  const isPinnedFile = (path: string) => prefs().pinnedFiles.includes(path)
+
+  const togglePinFile = (entry: MenuEntry) => {
+    ctx.stores.prefs.update((draft) => {
+      draft.pinnedFiles = isPinnedFile(entry.absolute)
+        ? draft.pinnedFiles.filter((path) => path !== entry.absolute)
+        : [...draft.pinnedFiles, entry.absolute]
     })
   }
 
@@ -962,6 +985,16 @@ export function ExplorerView(props: { session: MountedSession; screen: SessionSc
                 }}
               >
                 <ui.Icon name="code" size="small" /> {ctx.t("menu.openEditor")}
+              </button>
+              <button
+                class="pt-menu-item"
+                onClick={() => {
+                  togglePinFile(state.entry)
+                  closeMenu()
+                }}
+              >
+                <ui.Icon name={isPinnedFile(state.entry.absolute) ? "xmark-small" : "pin"} size="small" />
+                {isPinnedFile(state.entry.absolute) ? ctx.t("pin.remove") : ctx.t("pin.add")}
               </button>
               <div class="pt-menu-separator" />
             </Show>

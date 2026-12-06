@@ -1,7 +1,16 @@
-import { Show, createEffect, createMemo, createSignal, onCleanup } from "solid-js"
+import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount } from "solid-js"
 import { usePlugin, type IconName, type MountedSession, type PanelTab, type SessionScreen } from "@opencode/plugin/gui"
 import { type FsReadTextResult, type FsStatResult } from "../../rpc.js"
-import { basenameOf, formatBytes, pathFromViewerTabId, relativeToRoot } from "../opener.js"
+import {
+  basenameOf,
+  formatBytes,
+  openInViewer,
+  pathFromViewerTabId,
+  relativeToRoot,
+  toSlash,
+  type ViewerLayout,
+} from "../opener.js"
+import { consumeLine, pendingLine, requestExplorerPath } from "../bus.js"
 import { definition } from "../definition.js"
 import { kindLabel, kindOf, mimeOf, type ViewerKind } from "./kind.js"
 import { base64ToBytes, bytesToBlobUrl, toolsRpc } from "./load.js"
@@ -72,6 +81,10 @@ export function ViewerView(props: { path: string; session: MountedSession; scree
   const [loadError, setLoadError] = createSignal<string | undefined>()
   const [content, setContent] = createSignal<LoadedContent | undefined>()
   const [refreshTick, setRefreshTick] = createSignal(0)
+  const [focusTarget, setFocusTarget] = createSignal<{ line: number; nonce: number } | undefined>()
+  const [switcherOpen, setSwitcherOpen] = createSignal(false)
+
+  const prefs = () => ctx.stores.prefs.value
 
   const kind = createMemo(() => kindOf(props.path))
   const name = createMemo(() => basenameOf(props.path))
@@ -85,6 +98,13 @@ export function ViewerView(props: { path: string; session: MountedSession; scree
 
   let blobUrl: string | undefined
   let generation = 0
+
+  const rememberRecent = (path: string) => {
+    ctx.stores.prefs.update((draft) => {
+      const next = [path, ...draft.recentFiles.filter((entry) => entry !== path)]
+      draft.recentFiles = next.slice(0, 20)
+    })
+  }
 
   const load = async () => {
     const current = ++generation
@@ -104,6 +124,7 @@ export function ViewerView(props: { path: string; session: MountedSession; scree
         return
       }
       setStat(stats)
+      rememberRecent(props.path)
 
       const target = kind()
       if (target === "binary" || target === "zip") {
@@ -170,9 +191,92 @@ export function ViewerView(props: { path: string; session: MountedSession; scree
     void load()
   })
 
+  // Line-focus requests (open_file events, search results…).
+  createEffect(() => {
+    pendingLine()
+    const line = consumeLine(props.path)
+    if (line !== undefined) setFocusTarget({ line, nonce: Date.now() })
+  })
+
   onCleanup(() => {
     generation += 1
     if (blobUrl) URL.revokeObjectURL(blobUrl)
+  })
+
+  // --- Breadcrumbs, tab switcher and pins. ---
+  const viewerCtx = () => ctx as unknown as { id: string; layout: ViewerLayout }
+
+  const gotoFolder = (folder: string) => {
+    requestExplorerPath(folder, props.session.id)
+    ctx.layout.open(`${ctx.id}:explorer`, props.session, { tab: "select", background: true })
+  }
+
+  const breadcrumbSegments = createMemo(() => {
+    const normalized = toSlash(props.path)
+    const segments: Array<{ label: string; path: string; last: boolean }> = []
+    const driveMatch = /^([A-Za-z]):/.exec(normalized)
+    let rest = normalized
+    let current = ""
+    if (driveMatch) {
+      segments.push({ label: `${driveMatch[1]}:`, path: `${driveMatch[1]}:/`, last: false })
+      rest = normalized.slice(driveMatch[0].length)
+      current = `${driveMatch[1]}:/`
+    } else if (normalized.startsWith("/")) {
+      segments.push({ label: "/", path: "/", last: false })
+      rest = normalized.slice(1)
+      current = "/"
+    }
+    const parts = rest.split("/").filter((part) => part !== "")
+    parts.forEach((part, index) => {
+      current = current.endsWith("/") ? `${current}${part}` : `${current}/${part}`
+      segments.push({ label: part, path: current, last: index === parts.length - 1 })
+    })
+    if (parts.length === 0 && segments.length > 0) {
+      segments[segments.length - 1].last = true
+    }
+    if (segments.length === 0) segments.push({ label: normalized, path: normalized, last: true })
+    return segments
+  })
+
+  const openViewerTabs = createMemo(() => {
+    const stored = ctx.layout.stored(props.session) ?? []
+    const prefix = `${ctx.id}:`
+    return stored
+      .map((key) => (key.startsWith(prefix) ? key.slice(prefix.length) : key))
+      .filter((id) => id.startsWith("view:"))
+      .map((id) => ({ id, path: pathFromViewerTabId(id) ?? "" }))
+      .filter((tab) => tab.path !== "")
+  })
+
+  const currentTabIndex = createMemo(() => openViewerTabs().findIndex((tab) => tab.path === props.path))
+
+  const switchTab = (delta: number) => {
+    const list = openViewerTabs()
+    const index = currentTabIndex()
+    if (list.length < 2 || index < 0) return
+    const next = list[(index + delta + list.length) % list.length]
+    openInViewer(viewerCtx(), next.path, props.session, { tab: "select" })
+  }
+
+  const isPinned = () => prefs().pinnedFiles.includes(props.path)
+
+  const togglePin = () => {
+    ctx.stores.prefs.update((draft) => {
+      draft.pinnedFiles = isPinned()
+        ? draft.pinnedFiles.filter((entry) => entry !== props.path)
+        : [...draft.pinnedFiles, props.path]
+    })
+  }
+
+  // Close the switcher dropdown on outside clicks.
+  onMount(() => {
+    const onDocumentClick = (event: Event) => {
+      const target = event.target as HTMLElement | null
+      if (target && typeof target.closest === "function" && target.closest(".pt-switcher-wrap")) return
+      setSwitcherOpen(false)
+    }
+    document.addEventListener("click", onDocumentClick)
+    onCleanup(() => document.removeEventListener("click", onDocumentClick))
   })
 
   const openNative = () => {
@@ -222,6 +326,52 @@ export function ViewerView(props: { path: string; session: MountedSession; scree
           <span class="pt-viewer-meta">{metaText()}</span>
         </Show>
         <span class="pt-gap" />
+        <ui.Tooltip value={ctx.t("viewer.previousTab")}>
+          <ui.IconButton
+            icon="outline-arrow-left"
+            label={ctx.t("viewer.previousTab")}
+            disabled={openViewerTabs().length < 2}
+            onClick={() => switchTab(-1)}
+          />
+        </ui.Tooltip>
+        <div class="pt-fav-wrap pt-switcher-wrap">
+          <ui.Tooltip value={ctx.t("viewer.switcher")}>
+            <ui.IconButton
+              icon="bullet-list"
+              label={ctx.t("viewer.switcher")}
+              pressed={switcherOpen()}
+              onClick={() => setSwitcherOpen((value) => !value)}
+            />
+          </ui.Tooltip>
+          <Show when={switcherOpen()}>
+            <div class="pt-fav-menu pt-switcher-menu" classList={{ "pt-menu-dark": ctx.appearance.mode() === "dark" }}>
+              <For each={openViewerTabs()}>
+                {(tab) => (
+                  <button
+                    class="pt-menu-item"
+                    classList={{ "pt-selected": tab.path === props.path }}
+                    title={tab.path}
+                    onClick={() => {
+                      setSwitcherOpen(false)
+                      openInViewer(viewerCtx(), tab.path, props.session, { tab: "select" })
+                    }}
+                  >
+                    <ui.Icon name="file-document" size="small" />
+                    <span class="pt-fav-name">{basenameOf(tab.path)}</span>
+                  </button>
+                )}
+              </For>
+            </div>
+          </Show>
+        </div>
+        <ui.Tooltip value={ctx.t("viewer.nextTab")}>
+          <ui.IconButton
+            icon="outline-arrow-right"
+            label={ctx.t("viewer.nextTab")}
+            disabled={openViewerTabs().length < 2}
+            onClick={() => switchTab(1)}
+          />
+        </ui.Tooltip>
         <ui.Tooltip value={ctx.t("refresh")}>
           <ui.IconButton icon="refresh" label={ctx.t("refresh")} onClick={() => setRefreshTick((tick) => tick + 1)} />
         </ui.Tooltip>
@@ -242,6 +392,37 @@ export function ViewerView(props: { path: string; session: MountedSession; scree
         <ui.Tooltip value={ctx.t("menu.copyPath")}>
           <ui.IconButton icon="copy" label={ctx.t("menu.copyPath")} onClick={copyPath} />
         </ui.Tooltip>
+        <ui.Tooltip value={ctx.t(isPinned() ? "pin.remove" : "pin.add")}>
+          <ui.IconButton
+            icon="pin"
+            label={ctx.t(isPinned() ? "pin.remove" : "pin.add")}
+            pressed={isPinned()}
+            onClick={togglePin}
+          />
+        </ui.Tooltip>
+      </div>
+      <div class="pt-breadcrumbs">
+        <For each={breadcrumbSegments()}>
+          {(segment, index) => (
+            <>
+              <Show when={index() > 0}>
+                <span class="pt-crumb-sep">/</span>
+              </Show>
+              <Show
+                when={segment.last}
+                fallback={
+                  <button class="pt-crumb" title={segment.path} onClick={() => gotoFolder(segment.path)}>
+                    {segment.label}
+                  </button>
+                }
+              >
+                <span class="pt-crumb pt-crumb-current" title={segment.path}>
+                  {segment.label}
+                </span>
+              </Show>
+            </>
+          )}
+        </For>
       </div>
       <div class="pt-viewer-body">
         <Show when={loading()}>
@@ -270,6 +451,7 @@ export function ViewerView(props: { path: string; session: MountedSession; scree
             size={stat()?.size ?? 0}
             mtimeMs={stat()?.mtimeMs}
             session={props.session}
+            focusTarget={focusTarget()}
           />
         </Show>
       </div>
@@ -284,6 +466,7 @@ function ViewerContent(props: {
   size: number
   mtimeMs?: number
   session: MountedSession
+  focusTarget?: { line: number; nonce: number }
 }) {
   const content = props.content
 
@@ -314,6 +497,7 @@ function ViewerContent(props: {
         encoding={result.encoding}
         size={result.size}
         truncated={result.truncated}
+        focusTarget={props.focusTarget}
       />
     )
   }

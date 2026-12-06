@@ -111,6 +111,17 @@ const solidStub = new Proxy(
     get(_target, prop) {
       if (prop === "onCleanup") return () => {}
       if (prop === "createMemo") return (fn) => fn()
+      if (prop === "createSignal")
+        return (initial) => {
+          // Stub mínim fidel: el bundle fa servir tuples [getter, setter].
+          let value = initial
+          const getter = () => value
+          const setter = (next) => {
+            value = typeof next === "function" ? next(value) : next
+            return value
+          }
+          return [getter, setter]
+        }
       return lenient(`solid-js.${String(prop)}`)
     },
   },
@@ -227,6 +238,8 @@ const ctx = {
         viewerWrap: false,
         explorerView: "list",
         explorerDetails: false,
+        recentFiles: [],
+        pinnedFiles: [],
         homePath: "",
         favorites: [],
       },
@@ -289,18 +302,21 @@ check(
 )
 check("la pestanya del visualitzador marca el fitxer relative al workspace", viewerTabs[0]?.file === "a.txt")
 
+const quickTabs = panels[0] ? panels[0].list({ session: mockSession, screen: {}, open: ["quickopen"] }) : []
+check("list del panell inclou la pestanya quickopen", quickTabs.length === 1 && quickTabs[0].id === "quickopen")
+
 const commands = byRegistry("Command")
 const commandIds = commands.map((command) => command.id).sort()
-check("quatre ordres registrades", commands.length === 4)
+check("cinc ordres registrades", commands.length === 5)
 check(
-  "ordres explorer/git/open-file/reveal-project",
-  JSON.stringify(commandIds) === JSON.stringify(["explorer", "git", "open-file", "reveal-project"]),
+  "ordres explorer/git/open-file/quick-open/reveal-project",
+  JSON.stringify(commandIds) === JSON.stringify(["explorer", "git", "open-file", "quick-open", "reveal-project"]),
 )
 const explorerCommand = commands.find((command) => command.id === "explorer")
 check("ordre explorer amb drecera mod+shift+e", explorerCommand && explorerCommand.bind === "mod+shift+e")
 
 const menuItems = byRegistry("MenuItem")
-check("tres items al menú + del panell", menuItems.length === 3)
+check("quatre items al menú + del panell", menuItems.length === 4)
 check(
   "items del menú amb menu session.panel",
   menuItems.every((item) => item.menu === "session.panel" && typeof item.run === "function"),

@@ -506,7 +506,8 @@ export default Plugin.define({
         description:
           "Obre un fitxer del projecte al panell lateral d'OpenCode Desktop de l'usuari (codi, imatges, PDF, Markdown...). " +
           "Fes-la servir quan vulguis mostrar-li un fitxer concret o quan l'usuari demani obrir/veure un fitxer. " +
-          "La ruta és relativa a l'arrel del projecte. No modifica res: només demana obrir el fitxer a la interfície.",
+          "La ruta és relativa a l'arrel del projecte. Pots passar una línia (base 1) per focusar-s'hi. " +
+          "No modifica res: només demana obrir el fitxer a la interfície.",
         input: {
           type: "object",
           properties: {
@@ -514,13 +515,17 @@ export default Plugin.define({
               type: "string",
               description: "Ruta del fitxer relativa a l'arrel del projecte (també s'accepten barres invertides).",
             },
+            line: {
+              type: "number",
+              description: "Línia (base 1) on focusar el fitxer; opcional.",
+            },
           },
           required: ["path"],
           additionalProperties: false,
         },
         options: { codemode: true },
         execute: async (input, context) => {
-          const { path: relativePath } = input as { path: string }
+          const { path: relativePath, line } = input as { path: string; line?: number }
           let root: string = ctx.location.directory
           try {
             const session = await ctx.session.get({ sessionID: context.sessionID })
@@ -542,8 +547,18 @@ export default Plugin.define({
             return { content: `Error: no s'ha trobat el fitxer ${normalized}.` }
           }
 
-          await registration.events.emit("openFile", { path: normalized, directory: root, sessionID: context.sessionID })
-          return { content: `Demanat obrir ${normalized} al panell de l'escriptori de l'usuari.` }
+          const focusLine = typeof line === "number" && Number.isFinite(line) && line >= 1 ? Math.trunc(line) : undefined
+          await registration.events.emit("openFile", {
+            path: normalized,
+            directory: root,
+            sessionID: context.sessionID,
+            ...(focusLine !== undefined ? { line: focusLine } : {}),
+          })
+          return {
+            content: focusLine !== undefined
+              ? `Demanat obrir ${normalized} (línia ${focusLine}) al panell de l'escriptori de l'usuari.`
+              : `Demanat obrir ${normalized} al panell de l'escriptori de l'usuari.`,
+          }
         },
       })
     })

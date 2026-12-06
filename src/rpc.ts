@@ -258,6 +258,8 @@ export const PersonalTools = Rpc.define({
           directory: { type: "string" },
           /** Id de la sessió que va demanar l'obertura. */
           sessionID: { type: "string" },
+          /** Línia (base 1) on focusar en obrir el fitxer; opcional. */
+          line: { type: "number" },
         },
         required: ["path", "directory", "sessionID"],
         additionalProperties: false,
