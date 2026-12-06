@@ -24,7 +24,7 @@ export interface ToolsRpc {
     caseSensitive?: boolean
     maxResults?: number
   }): Promise<SearchInFilesResult>
-  gitDiff(input: { path: string; base?: string; maxBytes?: number }): Promise<GitDiffResult>
+  gitDiff(input: { path: string; base?: string; otherPath?: string; maxBytes?: number }): Promise<GitDiffResult>
   gitFileHistory(input: { path: string; maxCount?: number }): Promise<GitFileHistoryResult>
 }
 

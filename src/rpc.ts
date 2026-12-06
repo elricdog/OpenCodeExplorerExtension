@@ -356,6 +356,8 @@ export const PersonalTools = Rpc.define({
           path: { type: "string" },
           /** Base del diff: hash d'un commit (per defecte, HEAD: arbre de treball vs HEAD). */
           base: { type: "string" },
+          /** Segon fitxer per comparar (`git diff --no-index`; ignora la base i el repositori). */
+          otherPath: { type: "string" },
           /** Límit de bytes del diff (per defecte i màxim 2 MiB). */
           maxBytes: { type: "number" },
         },

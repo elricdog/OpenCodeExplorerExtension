@@ -68,6 +68,34 @@ const THUMB_MAX_BYTES = 4 * 1024 * 1024
 const THUMB_MAX_COUNT = 60
 const THUMB_CONCURRENCY = 6
 
+/**
+ * Caché LRU de miniatures: URL de blob compartides entre llistes, clau
+ * path+mida+mtime. Les URL pertanyen a la caché (es revocen en desallotjar),
+ * no al component, per tant navegar endavant/endarrere no torna a descarregar.
+ */
+const THUMB_CACHE_LIMIT = 120
+const thumbCache = new Map<string, { url: string; lastUsed: number }>()
+
+function thumbCacheGet(key: string): string | undefined {
+  const entry = thumbCache.get(key)
+  if (!entry) return undefined
+  thumbCache.delete(key)
+  entry.lastUsed = Date.now()
+  thumbCache.set(key, entry)
+  return entry.url
+}
+
+function thumbCacheSet(key: string, url: string): void {
+  thumbCache.set(key, { url, lastUsed: Date.now() })
+  while (thumbCache.size > THUMB_CACHE_LIMIT) {
+    const oldest = thumbCache.keys().next()
+    if (oldest.done) break
+    const evicted = thumbCache.get(oldest.value)
+    thumbCache.delete(oldest.value)
+    if (evicted) URL.revokeObjectURL(evicted.url)
+  }
+}
+
 /** Uppercase extension badge for a file name ("" when there is none or it is too long). */
 function extOf(name: string): string {
   const dot = name.lastIndexOf(".")
@@ -142,12 +170,9 @@ export function ExplorerView(props: { session: MountedSession; screen: SessionSc
 
   const [thumbs, setThumbs] = createSignal<Map<string, string>>(new Map())
   let thumbGen = 0
-  let thumbUrls: string[] = []
 
   const clearThumbs = () => {
     thumbGen += 1
-    for (const url of thumbUrls) URL.revokeObjectURL(url)
-    thumbUrls = []
     setThumbs(new Map())
   }
 
@@ -157,13 +182,23 @@ export function ExplorerView(props: { session: MountedSession; screen: SessionSc
       const stat = (await rpc.fsStat({ path: entry.path })) as FsStatResult
       if (generation !== thumbGen) return
       if (stat.error || stat.size === 0 || stat.size > THUMB_MAX_BYTES) return
+      const key = `${entry.path}|${stat.size}|${stat.mtimeMs}`
+      const cachedUrl = thumbCacheGet(key)
+      if (cachedUrl) {
+        setThumbs((previous) => {
+          const next = new Map(previous)
+          next.set(entry.path, cachedUrl)
+          return next
+        })
+        return
+      }
       const result = (await rpc.fsReadBytes({ path: entry.path, maxBytes: stat.size })) as FsReadBytesResult
       if (generation !== thumbGen) return
       if (result.error || result.truncated || !result.data) return
       const bytes = base64ToBytes(result.data)
       const blob = new Blob([bytes.buffer as ArrayBuffer], { type: mimeOf(entry.path, kindOf(entry.path)) })
       const url = URL.createObjectURL(blob)
-      thumbUrls.push(url)
+      thumbCacheSet(key, url)
       setThumbs((previous) => {
         const next = new Map(previous)
         next.set(entry.path, url)
@@ -340,6 +375,114 @@ export function ExplorerView(props: { session: MountedSession; screen: SessionSc
     const current = computerPath()
     return current !== "" && normPath(rootTarget()) !== normPath(current)
   }
+
+  // --- Navegació de teclat (mode Ordinador, vista de llista). ---
+  const [focusedIndex, setFocusedIndex] = createSignal(-1)
+  let typeAheadBuffer = ""
+  let typeAheadTimer: ReturnType<typeof setTimeout> | undefined
+  let listBodyRef: HTMLDivElement | undefined
+
+  const navItems = createMemo(() => {
+    const items: Array<{ kind: "parent" | "root" | "entry"; entry?: FsEntry }> = []
+    if (showParent()) items.push({ kind: "parent" })
+    if (showRoot()) items.push({ kind: "root" })
+    for (const entry of visibleEntries()) items.push({ kind: "entry", entry })
+    return items
+  })
+
+  const navMeta = createMemo(() => {
+    const byPath = new Map<string, number>()
+    let parentIndex = -1
+    let rootIndex = -1
+    navItems().forEach((item, index) => {
+      if (item.kind === "parent") parentIndex = index
+      else if (item.kind === "root") rootIndex = index
+      else if (item.entry) byPath.set(item.entry.path, index)
+    })
+    return { parentIndex, rootIndex, byPath }
+  })
+
+  // El focus es reinicia quan canvia la llista.
+  createEffect(() => {
+    entries()
+    setFocusedIndex(-1)
+  })
+
+  // Manté la fila focada dins la viewport.
+  createEffect(() => {
+    const index = focusedIndex()
+    if (index < 0) return
+    queueMicrotask(() => {
+      listBodyRef?.querySelector(`[data-nav="${index}"]`)?.scrollIntoView({ block: "nearest" })
+    })
+  })
+
+  const activateItem = (item: { kind: "parent" | "root" | "entry"; entry?: FsEntry } | undefined) => {
+    if (!item) return
+    if (item.kind === "parent") void navigate(parent())
+    else if (item.kind === "root") void navigate(rootTarget())
+    else if (item.entry) {
+      if (item.entry.type === "directory") void navigate(item.entry.path)
+      else openInViewer(ctx, item.entry.path, props.session)
+    }
+  }
+
+  // type-ahead: les tecles s'acumulen i salten a la primera entrada que hi coincideix.
+  const typeAheadSearch = () => {
+    clearTimeout(typeAheadTimer)
+    typeAheadTimer = setTimeout(() => {
+      typeAheadBuffer = ""
+    }, 600)
+    const items = navItems()
+    if (items.length === 0) return
+    const start = focusedIndex()
+    for (let offset = 1; offset <= items.length; offset += 1) {
+      const index = start < 0 ? offset - 1 : (start + offset) % items.length
+      const item = items[index]
+      const name = item.kind === "entry" ? (item.entry?.name ?? "") : item.kind === "parent" ? ".." : rootTarget()
+      if (name.toLowerCase().startsWith(typeAheadBuffer)) {
+        setFocusedIndex(index)
+        return
+      }
+    }
+  }
+
+  const onListKeyDown = (event: KeyboardEvent) => {
+    if (mode() !== "computer" || view() !== "list") return
+    const total = navItems().length
+    if (total === 0) return
+    if (event.key === "ArrowDown") {
+      event.preventDefault()
+      setFocusedIndex((index) => Math.min(index + 1, total - 1))
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault()
+      setFocusedIndex((index) => Math.max(index - 1, 0))
+    } else if (event.key === "Home") {
+      event.preventDefault()
+      setFocusedIndex(0)
+    } else if (event.key === "End") {
+      event.preventDefault()
+      setFocusedIndex(total - 1)
+    } else if (event.key === "Enter") {
+      event.preventDefault()
+      activateItem(navItems()[focusedIndex()])
+    } else if (event.key === "Backspace") {
+      event.preventDefault()
+      typeAheadBuffer = typeAheadBuffer.slice(0, -1)
+      typeAheadSearch()
+    } else if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      event.preventDefault()
+      typeAheadBuffer += event.key.toLowerCase()
+      typeAheadSearch()
+    }
+  }
+
+  const focusRow = (index: number) => {
+    listBodyRef?.focus()
+    setFocusedIndex(index)
+  }
+
+  onCleanup(() => clearTimeout(typeAheadTimer))
 
   // --- Details line (list mode): size, dates and attributes per entry. ---
   const detailsOn = () => prefs().explorerDetails
@@ -735,7 +878,7 @@ export function ExplorerView(props: { session: MountedSession; screen: SessionSc
           />
         </div>
       </Show>
-      <div class="pt-body">
+      <div class="pt-body" ref={listBodyRef} tabIndex={0} onKeyDown={onListKeyDown}>
         <Show when={mode() === "computer"}>
           <Show
             when={loading()}
@@ -753,8 +896,13 @@ export function ExplorerView(props: { session: MountedSession; screen: SessionSc
                         <Show when={showParent()}>
                           <div
                             class="pt-row"
+                            classList={{ "pt-row-focused": focusedIndex() === navMeta().parentIndex }}
                             style={{ "padding-left": "12px" }}
-                            onClick={() => void navigate(parent())}
+                            data-nav={navMeta().parentIndex}
+                            onClick={() => {
+                              focusRow(navMeta().parentIndex)
+                              void navigate(parent())
+                            }}
                             title={parent()}
                           >
                             <span class="pt-chevron" />
@@ -767,8 +915,13 @@ export function ExplorerView(props: { session: MountedSession; screen: SessionSc
                         <Show when={showRoot()}>
                           <div
                             class="pt-row"
+                            classList={{ "pt-row-focused": focusedIndex() === navMeta().rootIndex }}
                             style={{ "padding-left": "12px" }}
-                            onClick={() => void navigate(rootTarget())}
+                            data-nav={navMeta().rootIndex}
+                            onClick={() => {
+                              focusRow(navMeta().rootIndex)
+                              void navigate(rootTarget())
+                            }}
                             title={rootTarget()}
                           >
                             <span class="pt-chevron" />
@@ -785,9 +938,12 @@ export function ExplorerView(props: { session: MountedSession; screen: SessionSc
                               classList={{
                                 "pt-dir": entry.type === "directory",
                                 "pt-row-col": detailsOn(),
+                                "pt-row-focused": focusedIndex() === navMeta().byPath.get(entry.path),
                               }}
                               style={{ "padding-left": "12px" }}
+                              data-nav={navMeta().byPath.get(entry.path)}
                               onClick={() => {
+                                focusRow(navMeta().byPath.get(entry.path) ?? -1)
                                 if (entry.type === "directory") void navigate(entry.path)
                                 else openInViewer(ctx, entry.path, props.session)
                               }}

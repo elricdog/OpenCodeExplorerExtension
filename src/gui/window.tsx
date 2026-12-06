@@ -19,10 +19,11 @@ import {
   openInViewer,
   pathFromViewerTabId,
   relativeToRoot,
+  viewerTabId,
   type ViewerLayout,
 } from "./opener.js"
 import { definition } from "./definition.js"
-import { requestLine } from "./bus.js"
+import { requestLine, splitEnabled, splitPartner } from "./bus.js"
 import { ExplorerView } from "./explorer.js"
 import { GitView } from "./git.js"
 import { QuickOpenView } from "./quickopen.js"
@@ -126,7 +127,8 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
     ),
   })
 
-  // The viewer panel: one tab per open file, anywhere on disk.
+  // The viewer panel: one tab per open file, anywhere on disk. With the split
+  // view enabled, a second file renders side by side (the panel widens).
   const viewerTabs = new Map<string, PanelTab>()
   ctx.add(Panel, {
     id: "viewer",
@@ -134,7 +136,28 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
     width: 720,
     normalize: (input) => canonicalViewerTabId(input.id),
     list: (input) => input.open.flatMap((id) => viewerTab(input.screen, id)),
-    render: (props) => <ViewerHost tab={props.tab} session={props.session} screen={props.screen} />,
+    render: (props) => {
+      const partner = splitPartner()
+      if (splitEnabled() && partner) {
+        const partnerTab: PanelTab = {
+          id: viewerTabId(partner),
+          title: basenameOf(partner),
+          closable: "hover",
+          file: relativeToRoot(props.screen.file.root, partner),
+        }
+        return (
+          <div class="pt-viewer-split">
+            <div class="pt-viewer-split-half">
+              <ViewerHost tab={props.tab} session={props.session} screen={props.screen} />
+            </div>
+            <div class="pt-viewer-split-half">
+              <ViewerHost tab={partnerTab} session={props.session} screen={props.screen} />
+            </div>
+          </div>
+        )
+      }
+      return <ViewerHost tab={props.tab} session={props.session} screen={props.screen} />
+    },
   })
 
   function viewerTab(screen: { file: { root: string } }, id: string): PanelTab[] {

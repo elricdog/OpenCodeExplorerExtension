@@ -46,9 +46,13 @@ export function QuickOpenView(props: { session: MountedSession; screen: SessionS
     openInViewer(ctx, path, props.session)
   }
 
-  const unpin = (path: string) => {
+  const isPinnedPath = (path: string) => prefs().pinnedFiles.includes(path)
+
+  const togglePinPath = (path: string) => {
     ctx.stores.prefs.update((draft) => {
-      draft.pinnedFiles = draft.pinnedFiles.filter((entry) => entry !== path)
+      draft.pinnedFiles = isPinnedPath(path)
+        ? draft.pinnedFiles.filter((entry) => entry !== path)
+        : [...draft.pinnedFiles, path]
     })
   }
 
@@ -148,18 +152,16 @@ export function QuickOpenView(props: { session: MountedSession; screen: SessionS
                   <ui.Icon name={iconFor(item.kind)} size="small" />
                 </span>
                 <span class="pt-name">{item.label}</span>
-                <Show when={item.kind === "pinned"}>
-                  <button
-                    class="pt-quickopen-unpin"
-                    title={ctx.t("pin.remove")}
-                    onClick={(event) => {
-                      event.stopPropagation()
-                      unpin(item.path)
-                    }}
-                  >
-                    <ui.Icon name="xmark-small" size="small" />
-                  </button>
-                </Show>
+                <button
+                  class="pt-quickopen-unpin"
+                  title={isPinnedPath(item.path) ? ctx.t("pin.remove") : ctx.t("pin.add")}
+                  onClick={(event) => {
+                    event.stopPropagation()
+                    togglePinPath(item.path)
+                  }}
+                >
+                  <ui.Icon name={isPinnedPath(item.path) ? "xmark-small" : "pin"} size="small" />
+                </button>
               </div>
             )}
           </For>

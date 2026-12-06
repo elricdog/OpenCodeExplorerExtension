@@ -11,7 +11,7 @@ import {
   toSlash,
   type ViewerLayout,
 } from "../opener.js"
-import { consumeLine, pendingLine, requestExplorerPath, requestSearch } from "../bus.js"
+import { consumeLine, pendingLine, requestExplorerPath, requestSearch, setSplitEnabled, setSplitPartner, splitEnabled, splitPartner } from "../bus.js"
 import { definition } from "../definition.js"
 import { kindLabel, kindOf, mimeOf, type ViewerKind } from "./kind.js"
 import { base64ToBytes, bytesToBlobUrl, toolsRpc } from "./load.js"
@@ -33,6 +33,9 @@ const MAX_MEDIA_BYTES = 16 * 1024 * 1024
 const MAX_TEXT_BYTES = 4 * 1024 * 1024
 const MAX_FONT_BYTES = 8 * 1024 * 1024
 const MAX_OFFICE_BYTES = 16 * 1024 * 1024
+
+/** Amplada del panell lateral abans d'entrar en vista dividida (per restaurar-la). */
+let widthBeforeSplit: number | undefined
 
 type LoadedContent =
   | { kind: "bytes"; url: string; mime: string }
@@ -311,6 +314,7 @@ export function ViewerView(props: { path: string; session: MountedSession; scree
 
   const [diffMode, setDiffMode] = createSignal<"off" | "unified" | "split">("off")
   const [diffBase, setDiffBase] = createSignal<string | undefined>()
+  const [comparePath, setComparePath] = createSignal<string | undefined>()
   const [diffState, setDiffState] = createSignal<DiffViewState>({
     loading: false,
     text: "",
@@ -320,9 +324,13 @@ export function ViewerView(props: { path: string; session: MountedSession; scree
 
   const loadDiff = async () => {
     const base = diffBase()
+    const other = comparePath()
     setDiffState({ loading: true, text: "", untracked: false, truncated: false })
     try {
-      const result = await rpc.gitDiff({ path: props.path, ...(base ? { base } : {}) })
+      const result = await rpc.gitDiff({
+        path: props.path,
+        ...(other ? { otherPath: other } : base ? { base } : {}),
+      })
       setDiffState({
         loading: false,
         error: result.error,
@@ -344,6 +352,7 @@ export function ViewerView(props: { path: string; session: MountedSession; scree
   createEffect(() => {
     if (diffMode() === "off") return
     diffBase()
+    comparePath()
     props.path
     void loadDiff()
   })
@@ -375,8 +384,39 @@ export function ViewerView(props: { path: string; session: MountedSession; scree
 
   const pickCommit = (hash: string) => {
     setHistoryOpen(false)
+    setComparePath(undefined)
     setDiffBase(hash)
     setDiffMode("unified")
+  }
+
+  // --- Comparació amb un segon fitxer (git diff --no-index). ---
+  const compareWith = async () => {
+    if (!ctx.desktop) return
+    const picked = await ctx.desktop.pick({ multiple: false, title: ctx.t("viewer.compareWith") })
+    const target = picked[0]
+    if (!target || target === props.path) return
+    setComparePath(target)
+    setDiffMode("unified")
+  }
+
+  // --- Vista dividida: dos visualitzadors al costat (panell més ample). ---
+  const toggleSplit = async () => {
+    if (splitEnabled()) {
+      setSplitEnabled(false)
+      if (widthBeforeSplit !== undefined) {
+        ctx.layout.side.resize("viewer", widthBeforeSplit)
+        widthBeforeSplit = undefined
+      }
+      return
+    }
+    if (!ctx.desktop) return
+    const picked = await ctx.desktop.pick({ multiple: false, title: ctx.t("viewer.splitPick") })
+    const partner = picked[0]
+    if (!partner || partner === props.path) return
+    widthBeforeSplit = ctx.layout.side.width("viewer") ?? 720
+    setSplitPartner(partner)
+    setSplitEnabled(true)
+    ctx.layout.side.resize("viewer", Math.min(1600, Math.max(1000, widthBeforeSplit + 480)))
   }
 
   const formatCommitDate = (value: string) => {
@@ -502,11 +542,26 @@ export function ViewerView(props: { path: string; session: MountedSession; scree
               icon="review"
               label={ctx.t(diffMode() === "off" ? "viewer.diff" : "viewer.diffHide")}
               pressed={diffMode() !== "off"}
-              onClick={() => setDiffMode(diffMode() === "off" ? "unified" : "off")}
+              onClick={() => {
+                if (diffMode() === "off") {
+                  setComparePath(undefined)
+                  setDiffMode("unified")
+                } else {
+                  setDiffMode("off")
+                }
+              }}
             />
           </ui.Tooltip>
         </Show>
         <Show when={textLike()}>
+          <ui.Tooltip value={ctx.t("viewer.compareWith")}>
+            <ui.IconButton
+              icon="fork"
+              label={ctx.t("viewer.compareWith")}
+              pressed={comparePath() !== undefined}
+              onClick={() => void compareWith()}
+            />
+          </ui.Tooltip>
           <div class="pt-fav-wrap pt-switcher-wrap">
             <ui.Tooltip value={ctx.t("viewer.history")}>
               <ui.IconButton
@@ -532,9 +587,10 @@ export function ViewerView(props: { path: string; session: MountedSession; scree
                 </Show>
                 <button
                   class="pt-menu-item"
-                  classList={{ "pt-selected": diffBase() === undefined && diffMode() !== "off" }}
+                  classList={{ "pt-selected": diffBase() === undefined && comparePath() === undefined && diffMode() !== "off" }}
                   onClick={() => {
                     setHistoryOpen(false)
+                    setComparePath(undefined)
                     setDiffBase(undefined)
                     setDiffMode("unified")
                   }}
@@ -567,6 +623,14 @@ export function ViewerView(props: { path: string; session: MountedSession; scree
             />
           </ui.Tooltip>
         </Show>
+        <ui.Tooltip value={ctx.t(splitEnabled() ? "viewer.splitOff" : "viewer.splitOn")}>
+          <ui.IconButton
+            icon="layout-right"
+            label={ctx.t(splitEnabled() ? "viewer.splitOff" : "viewer.splitOn")}
+            pressed={splitEnabled()}
+            onClick={() => void toggleSplit()}
+          />
+        </ui.Tooltip>
         <ui.Tooltip value={ctx.t("refresh")}>
           <ui.IconButton icon="refresh" label={ctx.t("refresh")} onClick={() => setRefreshTick((tick) => tick + 1)} />
         </ui.Tooltip>
@@ -625,6 +689,7 @@ export function ViewerView(props: { path: string; session: MountedSession; scree
             mode={diffMode() === "split" ? "split" : "unified"}
             state={diffState()}
             base={diffBase()}
+            baseText={comparePath() ? basenameOf(comparePath()!) : undefined}
             onToggleMode={() => setDiffMode(diffMode() === "unified" ? "split" : "unified")}
             onRetry={() => void loadDiff()}
           />

@@ -674,11 +674,31 @@ async function syntheticAdditionDiff(relative: string, absolute: string): Promis
 }
 
 /** Diff unificat d'un fitxer contra `base` (per defecte HEAD); fitxers no seguit → addició pura. */
-async function gitDiffForFile(requested: string, base?: string, maxBytes?: number): Promise<GitDiffResult> {
+async function gitDiffForFile(requested: string, base?: string, maxBytes?: number, otherPath?: string): Promise<GitDiffResult> {
   const baseResult: GitDiffResult = { diff: "", untracked: false, truncated: false }
   try {
     const stats = await fs.stat(requested)
     if (!stats.isFile()) return { ...baseResult, error: "La ruta no és un fitxer." }
+
+    // Comparació directa de dos fitxers (sense repositori): git diff --no-index.
+    if (otherPath) {
+      const otherStats = await fs.stat(otherPath)
+      if (!otherStats.isFile()) return { ...baseResult, error: "L'altra ruta no és un fitxer." }
+      const { stdout, code } = await runGit(
+        ["diff", "--no-index", "--no-color", "--unified=3", "--", requested, otherPath],
+        path.dirname(requested),
+      )
+      if (code > 1) return { ...baseResult, error: "git diff ha fallat." }
+      const limit = clampBytes(maxBytes, GIT_DIFF_MAX_BYTES, GIT_DIFF_MAX_BYTES)
+      let diff = stdout
+      let truncated = false
+      if (diff.length > limit) {
+        diff = diff.slice(0, limit)
+        truncated = true
+      }
+      return { diff, untracked: false, truncated }
+    }
+
     const root = await findRepoRoot(requested)
     if (!root) return { ...baseResult, error: "El fitxer no és dins d'un repositori git." }
     const relative = toSlashPath(path.relative(root, requested))
@@ -785,8 +805,13 @@ export default Plugin.define({
         return searchInFilesImpl({ query, directory, isRegex, caseSensitive, maxResults })
       },
       gitDiff: async (input) => {
-        const { path: requested, base, maxBytes } = (input ?? {}) as { path?: string; base?: string; maxBytes?: number }
-        return gitDiffForFile(requested ?? "", base, maxBytes)
+        const { path: requested, base, otherPath, maxBytes } = (input ?? {}) as {
+          path?: string
+          base?: string
+          otherPath?: string
+          maxBytes?: number
+        }
+        return gitDiffForFile(requested ?? "", base, maxBytes, otherPath)
       },
       gitFileHistory: async (input) => {
         const { path: requested, maxCount } = (input ?? {}) as { path?: string; maxCount?: number }

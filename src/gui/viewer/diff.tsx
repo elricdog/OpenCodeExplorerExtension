@@ -117,6 +117,8 @@ export function DiffView(props: {
   mode: "unified" | "split"
   state: DiffViewState
   base?: string
+  /** Etiqueta de la base quan no és un commit (p. ex. el nom del fitxer comparat). */
+  baseText?: string
   onToggleMode: () => void
   onRetry: () => void
 }) {
@@ -125,12 +127,12 @@ export function DiffView(props: {
 
   const parsed = createMemo(() => parseUnifiedDiff(props.state.text))
   const splitRows = createMemo(() => toSplitRows(parsed()))
-  const baseLabel = () => (props.base ? props.base.slice(0, 7) : "HEAD")
+  const baseLabel = () => props.baseText ?? (props.base ? props.base.slice(0, 7) : "HEAD")
 
   return (
     <div class="pt-diff">
       <div class="pt-toolbar pt-toolbar-sub">
-        <span class="pt-diff-base" title={props.base ?? "HEAD"}>
+        <span class="pt-diff-base" title={props.baseText ?? props.base ?? "HEAD"}>
           <ui.Icon name="branch" size="small" />
           {ctx.t("diff.base", { base: baseLabel() })}
         </span>

@@ -30,11 +30,11 @@ Legend: `[x]` done · `[ ]` planned.
 
 ## Phase 4 — Polish & performance
 
-- [ ] **4.1 Thumbnail cache**: LRU cache (keyed by path+size+mtime) for gallery thumbnails.
-- [ ] **4.2 Keyboard navigation**: arrows / Enter / type-ahead in the explorer lists.
-- [ ] **4.3 Pinned files**: pin/unpin from the file context menu, the viewer toolbar and Quick Open.
-- [ ] **4.4 Compare with…**: pick a second file → diff via `git diff --no-index`.
-- [ ] **4.5 Split view**: two viewers side by side (panel widened with `layout.side.resize`).
+- [x] **4.1 Thumbnail cache**: LRU cache (keyed by path+size+mtime) for gallery thumbnails.
+- [x] **4.2 Keyboard navigation**: arrows / Enter / type-ahead in the explorer lists.
+- [x] **4.3 Pinned files**: pin/unpin from the file context menu, the viewer toolbar and Quick Open.
+- [x] **4.4 Compare with…**: pick a second file → diff via `git diff --no-index`.
+- [x] **4.5 Split view**: two viewers side by side (panel widened with `layout.side.resize`).
 
 ## Decisions
 
