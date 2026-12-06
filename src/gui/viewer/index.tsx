@@ -1,6 +1,7 @@
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount } from "solid-js"
-import { usePlugin, type IconName, type MountedSession, type PanelTab, type SessionScreen } from "@opencode/plugin/gui"
-import { type FsReadTextResult, type FsStatResult } from "../../rpc.js"
+import { createKeyed, usePlugin, type IconName, type MountedSession, type PanelTab, type SessionScreen } from "@opencode/plugin/gui"
+import { Changes } from "@opencode/plugin/gui/review"
+import { type FsReadTextResult, type FsStatResult, type GitCommit } from "../../rpc.js"
 import {
   basenameOf,
   formatBytes,
@@ -10,11 +11,12 @@ import {
   toSlash,
   type ViewerLayout,
 } from "../opener.js"
-import { consumeLine, pendingLine, requestExplorerPath } from "../bus.js"
+import { consumeLine, pendingLine, requestExplorerPath, requestSearch } from "../bus.js"
 import { definition } from "../definition.js"
 import { kindLabel, kindOf, mimeOf, type ViewerKind } from "./kind.js"
 import { base64ToBytes, bytesToBlobUrl, toolsRpc } from "./load.js"
 import { languageOf } from "./highlight.js"
+import { DiffView, type DiffViewState } from "./diff.js"
 import { ImageViewer } from "./image.js"
 import { CodeViewer } from "./code.js"
 import { MarkdownViewer } from "./markdown.js"
@@ -268,12 +270,134 @@ export function ViewerView(props: { path: string; session: MountedSession; scree
     })
   }
 
-  // Close the switcher dropdown on outside clicks.
+  // --- Diff contra HEAD / historial git / referències. ---
+  const changes = ctx.use(Changes)
+  createKeyed(changes, (live) => onCleanup(live.watch(props.screen, "tree")))
+
+  const changeKinds = createMemo(() => {
+    const live = changes()
+    return live.status === "active" ? live.value.kinds(props.session) : undefined
+  })
+
+  /** El fitxer actual té canvis sincreats? (contracte Changes; camins relatius normalitzats). */
+  const fileChanged = createMemo(() => {
+    const relative = workspacePath()
+    if (!relative) return false
+    const kinds = changeKinds()
+    if (!kinds) return false
+    if (kinds.has(relative)) return true
+    const lower = relative.toLowerCase()
+    for (const key of kinds.keys()) {
+      if (key.toLowerCase() === lower) return true
+    }
+    return false
+  })
+
+  /** Els visualitzadors basats en text tenen diff, historial i referències. */
+  const textLike = createMemo(() => {
+    const current = kind()
+    return (
+      current !== "image" &&
+      current !== "svg" &&
+      current !== "video" &&
+      current !== "audio" &&
+      current !== "pdf" &&
+      current !== "font" &&
+      current !== "office" &&
+      current !== "zip" &&
+      current !== "binary"
+    )
+  })
+
+  const [diffMode, setDiffMode] = createSignal<"off" | "unified" | "split">("off")
+  const [diffBase, setDiffBase] = createSignal<string | undefined>()
+  const [diffState, setDiffState] = createSignal<DiffViewState>({
+    loading: false,
+    text: "",
+    untracked: false,
+    truncated: false,
+  })
+
+  const loadDiff = async () => {
+    const base = diffBase()
+    setDiffState({ loading: true, text: "", untracked: false, truncated: false })
+    try {
+      const result = await rpc.gitDiff({ path: props.path, ...(base ? { base } : {}) })
+      setDiffState({
+        loading: false,
+        error: result.error,
+        text: result.diff ?? "",
+        untracked: result.untracked ?? false,
+        truncated: result.truncated ?? false,
+      })
+    } catch (cause) {
+      setDiffState({
+        loading: false,
+        error: cause instanceof Error ? cause.message : String(cause),
+        text: "",
+        untracked: false,
+        truncated: false,
+      })
+    }
+  }
+
+  createEffect(() => {
+    if (diffMode() === "off") return
+    diffBase()
+    props.path
+    void loadDiff()
+  })
+
+  const [historyOpen, setHistoryOpen] = createSignal(false)
+  const [historyState, setHistoryState] = createSignal<{
+    loading: boolean
+    error?: string
+    commits: GitCommit[]
+  }>({ loading: false, commits: [] })
+
+  const loadHistory = async () => {
+    setHistoryState({ loading: true, commits: [] })
+    try {
+      const result = await rpc.gitFileHistory({ path: props.path })
+      setHistoryState({ loading: false, error: result.error, commits: result.commits ?? [] })
+    } catch (cause) {
+      setHistoryState({ loading: false, error: cause instanceof Error ? cause.message : String(cause), commits: [] })
+    }
+  }
+
+  const toggleHistory = () => {
+    const next = !historyOpen()
+    setHistoryOpen(next)
+    if (next && !historyState().loading && historyState().commits.length === 0 && !historyState().error) {
+      void loadHistory()
+    }
+  }
+
+  const pickCommit = (hash: string) => {
+    setHistoryOpen(false)
+    setDiffBase(hash)
+    setDiffMode("unified")
+  }
+
+  const formatCommitDate = (value: string) => {
+    const date = new Date(value)
+    return Number.isNaN(date.getTime()) ? value : date.toLocaleString(ctx.locale.locale())
+  }
+
+  const findReferences = () => {
+    const stem = basenameOf(props.path).replace(/\.[^.]+$/, "")
+    if (!stem) return
+    requestSearch(stem, props.session.id)
+    ctx.layout.open(`${ctx.id}:search`, props.session, { tab: "select", background: true })
+  }
+
+  // Close the switcher/history dropdowns on outside clicks.
   onMount(() => {
     const onDocumentClick = (event: Event) => {
       const target = event.target as HTMLElement | null
       if (target && typeof target.closest === "function" && target.closest(".pt-switcher-wrap")) return
       setSwitcherOpen(false)
+      setHistoryOpen(false)
     }
     document.addEventListener("click", onDocumentClick)
     onCleanup(() => document.removeEventListener("click", onDocumentClick))
@@ -372,6 +496,77 @@ export function ViewerView(props: { path: string; session: MountedSession; scree
             onClick={() => switchTab(1)}
           />
         </ui.Tooltip>
+        <Show when={fileChanged()}>
+          <ui.Tooltip value={ctx.t(diffMode() === "off" ? "viewer.diff" : "viewer.diffHide")}>
+            <ui.IconButton
+              icon="review"
+              label={ctx.t(diffMode() === "off" ? "viewer.diff" : "viewer.diffHide")}
+              pressed={diffMode() !== "off"}
+              onClick={() => setDiffMode(diffMode() === "off" ? "unified" : "off")}
+            />
+          </ui.Tooltip>
+        </Show>
+        <Show when={textLike()}>
+          <div class="pt-fav-wrap pt-switcher-wrap">
+            <ui.Tooltip value={ctx.t("viewer.history")}>
+              <ui.IconButton
+                icon="clock"
+                label={ctx.t("viewer.history")}
+                pressed={historyOpen()}
+                onClick={toggleHistory}
+              />
+            </ui.Tooltip>
+            <Show when={historyOpen()}>
+              <div
+                class="pt-fav-menu pt-switcher-menu pt-history-menu"
+                classList={{ "pt-menu-dark": ctx.appearance.mode() === "dark" }}
+              >
+                <Show when={historyState().loading}>
+                  <div class="pt-history-status">{ctx.t("viewer.loading")}</div>
+                </Show>
+                <Show when={!historyState().loading && historyState().error}>
+                  <div class="pt-history-status">{historyState().error || ctx.t("viewer.historyLoadError")}</div>
+                </Show>
+                <Show when={!historyState().loading && !historyState().error && historyState().commits.length === 0}>
+                  <div class="pt-history-status">{ctx.t("viewer.historyEmpty")}</div>
+                </Show>
+                <button
+                  class="pt-menu-item"
+                  classList={{ "pt-selected": diffBase() === undefined && diffMode() !== "off" }}
+                  onClick={() => {
+                    setHistoryOpen(false)
+                    setDiffBase(undefined)
+                    setDiffMode("unified")
+                  }}
+                >
+                  <ui.Icon name="branch" size="small" />
+                  <span class="pt-fav-name">{ctx.t("viewer.historyHead")}</span>
+                </button>
+                <For each={historyState().commits}>
+                  {(commit) => (
+                    <button
+                      class="pt-menu-item pt-history-item"
+                      classList={{ "pt-selected": diffBase() === commit.hash }}
+                      title={`${commit.hash}\n${commit.author}\n${formatCommitDate(commit.date)}`}
+                      onClick={() => pickCommit(commit.hash)}
+                    >
+                      <span class="pt-history-hash">{commit.hash.slice(0, 7)}</span>
+                      <span class="pt-fav-name">{commit.subject}</span>
+                      <span class="pt-history-date">{formatCommitDate(commit.date)}</span>
+                    </button>
+                  )}
+                </For>
+              </div>
+            </Show>
+          </div>
+          <ui.Tooltip value={ctx.t("viewer.findReferences")}>
+            <ui.IconButton
+              icon="magnifying-glass-menu"
+              label={ctx.t("viewer.findReferences")}
+              onClick={findReferences}
+            />
+          </ui.Tooltip>
+        </Show>
         <ui.Tooltip value={ctx.t("refresh")}>
           <ui.IconButton icon="refresh" label={ctx.t("refresh")} onClick={() => setRefreshTick((tick) => tick + 1)} />
         </ui.Tooltip>
@@ -425,34 +620,45 @@ export function ViewerView(props: { path: string; session: MountedSession; scree
         </For>
       </div>
       <div class="pt-viewer-body">
-        <Show when={loading()}>
-          <div class="pt-loading">
-            <ui.Loader size="large" />
-          </div>
-        </Show>
-        <Show when={!loading() && loadError()}>
-          <div class="pt-viewer-error">
-            <span>{loadError()}</span>
-            <ui.Button size="small" onClick={() => setRefreshTick((tick) => tick + 1)}>
-              {ctx.t("viewer.retry")}
-            </ui.Button>
-            <Show when={workspacePath()}>
-              <ui.Button size="small" onClick={openNative}>
-                {ctx.t("viewer.openNative")}
-              </ui.Button>
-            </Show>
-          </div>
-        </Show>
-        <Show when={!loading() && !loadError() && content()}>
-          <ViewerContent
-            content={content()!}
-            kind={kind()}
-            path={props.path}
-            size={stat()?.size ?? 0}
-            mtimeMs={stat()?.mtimeMs}
-            session={props.session}
-            focusTarget={focusTarget()}
+        <Show when={diffMode() !== "off"}>
+          <DiffView
+            mode={diffMode() === "split" ? "split" : "unified"}
+            state={diffState()}
+            base={diffBase()}
+            onToggleMode={() => setDiffMode(diffMode() === "unified" ? "split" : "unified")}
+            onRetry={() => void loadDiff()}
           />
+        </Show>
+        <Show when={diffMode() === "off"}>
+          <Show when={loading()}>
+            <div class="pt-loading">
+              <ui.Loader size="large" />
+            </div>
+          </Show>
+          <Show when={!loading() && loadError()}>
+            <div class="pt-viewer-error">
+              <span>{loadError()}</span>
+              <ui.Button size="small" onClick={() => setRefreshTick((tick) => tick + 1)}>
+                {ctx.t("viewer.retry")}
+              </ui.Button>
+              <Show when={workspacePath()}>
+                <ui.Button size="small" onClick={openNative}>
+                  {ctx.t("viewer.openNative")}
+                </ui.Button>
+              </Show>
+            </div>
+          </Show>
+          <Show when={!loading() && !loadError() && content()}>
+            <ViewerContent
+              content={content()!}
+              kind={kind()}
+              path={props.path}
+              size={stat()?.size ?? 0}
+              mtimeMs={stat()?.mtimeMs}
+              session={props.session}
+              focusTarget={focusTarget()}
+            />
+          </Show>
         </Show>
       </div>
     </div>

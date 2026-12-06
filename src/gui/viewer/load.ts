@@ -3,6 +3,9 @@ import {
   type FsReadBytesResult,
   type FsReadTextResult,
   type FsStatResult,
+  type GitDiffResult,
+  type GitFileHistoryResult,
+  type SearchInFilesResult,
 } from "../../rpc.js"
 
 /**
@@ -14,6 +17,15 @@ export interface ToolsRpc {
   fsStat(input: { path: string }): Promise<FsStatResult>
   fsReadText(input: { path: string; maxBytes?: number }): Promise<FsReadTextResult>
   fsReadBytes(input: { path: string; offset?: number; maxBytes?: number }): Promise<FsReadBytesResult>
+  searchInFiles(input: {
+    query: string
+    directory: string
+    isRegex?: boolean
+    caseSensitive?: boolean
+    maxResults?: number
+  }): Promise<SearchInFilesResult>
+  gitDiff(input: { path: string; base?: string; maxBytes?: number }): Promise<GitDiffResult>
+  gitFileHistory(input: { path: string; maxCount?: number }): Promise<GitFileHistoryResult>
 }
 
 export function toolsRpc(client: { rpc: (definition: typeof PersonalTools) => unknown }): ToolsRpc {

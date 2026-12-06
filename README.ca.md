@@ -35,6 +35,8 @@ OpenCodeExplorerExtension és lliure i de codi obert. Si t'agrada i vols donar s
 | Explorador — Ordinador | Explorador general de tot el sistema: llista d'unitats a Windows (PowerShell `DriveInfo`, amb reserva per stat), arrel `/` a la resta de sistemes, navegació «puja un nivell», entrades «..» (pare) i drecera a l'arrel al capdamunt de cada llista, barra de ruta escripturable, commutador de fitxers amagats i refresc; fins a 2000 entrades per directori amb avís de truncament. Les llistes alternen entre vista de llista clàssica i **vista de galeria** amb miniatures per a imatges (i SVG) i icones grans del tipus de fitxer amb distintor d'extensió per a la resta. A la vista de llista, un **commutador de detalls** afegeix una segona línia per entrades amb mida, dates de modificació/creació i l'atribut de només lectura (detalls complets al tooltip). El botó «Inici» obre la carpeta d'inici configurada (Settings › Personal Tools) o, per defecte, la carpeta del projecte de la sessió actual. Les carpetes favorites viuen en un desplegable (botó pin) al costat d'«Inici», amb un diàleg de gestió complet: afegir per ruta o la carpeta actual, reanomenar, reordenar i eliminar |
 | Integració amb l'explorador | Un clic en un fitxer l'obre al Visualitzador; el menú contextual ofereix: obre al visualitzador, obre al visor natiu, adjunta al prompt, obre amb l'app predeterminada, obre a l'editor, **fixa/desfixa el fitxer**, copia la ruta i mostra al gestor de fitxers. Les carpetes es poden marcar/desmarcar com a favorites des del menú contextual, i l'explorador recorda la carpeta actual encara que s'obri un fitxer al visualitzador |
 | Obertura ràpida i recents | Una pestanya lateral **Obertura ràpida** (`Ctrl+Shift+O`): cerca fuzzy pels fitxers del workspace (la cerca pròpia de l'app, navegació ↑↓/Enter/Esc). Amb la consulta buida llista els **fitxers fixats** i els **fitxers oberts recentment** (els últims 20, registrats cada vegada que el visualitzador carrega un fitxer) |
+| Cerca de contingut | Una pestanya lateral **Cerca** (`Ctrl+Shift+F`): cerca plana o regex pels fitxers de text del projecte (els binaris s'ometen), amb commutador de majúscures i resultats agrupats per fitxer amb previsualitzacions ressaltades — clicar un resultat obre el fitxer al Visualitzador a aquesta línia |
+| Diff i historial git | Quan un fitxer té canvis sense comitejar, el Visualitzador ofereix un **diff** contra `HEAD` en vista unificada o dividida (els fitxers no seguit es renderitzen com a addicions pures); un desplegable d'**historial** llista els commits del fitxer (`git log --follow`) i compara l'arbre de treball amb qualsevol d'ells; **troba referències** preomple la cerca de contingut amb l'arrel del nom del fitxer |
 | Navegació al visualitzador | **Migolles de pa** sota la barra d'eines: cada segment obre la seva carpeta a l'Explorador (mode Ordinador). Botons de **fitxer anterior / següent** i un desplegable amb totes les pestanyes obertes del visualitzador. Els fitxers es poden fixar des de la barra d'eines; l'eina `open_file` de l'agent accepta una `line` opcional per focusar una línia |
 | Panell Git | Llista de fitxers canviats de la sessió amb estats (afegit / modificat / eliminat), recomptes +/− i un botó per obrir la revisió nativa |
 | Visualitzador d'imatges | Basat en canvas: zoom cap al cursor, pan, ajusta / amplada / alçada / 100%, rotació i volts, inspector de píxels (RGB / HEX / α sota el cursor, clic per copiar), filtres de brillantor / contrast / saturació, grisos i inversions, graella de terços, fons (escacs / fosc / clar) i suavitzat; barra d'informació amb dimensions, mida, MIME, zoom i rotació |
@@ -47,7 +49,7 @@ OpenCodeExplorerExtension és lliure i de codi obert. Si t'agrada i vols donar s
 | Visualitzador d'arxius | Llistat d'arxius ZIP (zip, jar, war, apk) directament des del directori central: nom, mides, mètode i data; ZIP64 suportat |
 | Visualitzador de taules | CSV / TSV amb capçalera fixa, delimitador automanual o manual, anàlisi conscient de cometes i còpia de cel·la amb un clic |
 | Visualitzador multimèdia | Reproductors natius d'àudio i vídeo amb informació (durada, dimensions); marc integrat per a PDF / HTML (l'HTML es renderitza sense scripts) |
-| Ordres i dreceres | Paleta d'ordres: *mostra/amaga l'Explorador* (`Ctrl+Shift+E`), *mostra/amaga el panell Git* (`Ctrl+Shift+G`), *obre un fitxer ràpid…* (`Ctrl+Shift+O`), *obre un fitxer al visualitzador…* (selector de fitxers del sistema, selecció múltiple) i *mostra el projecte al gestor de fitxers*; el menú «+» del panell les repeteix; les dreceres es poden reassignar a Settings › Shortcuts |
+| Ordres i dreceres | Paleta d'ordres: *mostra/amaga l'Explorador* (`Ctrl+Shift+E`), *mostra/amaga el panell Git* (`Ctrl+Shift+G`), *obre un fitxer ràpid…* (`Ctrl+Shift+O`), *cerca als fitxers…* (`Ctrl+Shift+F`), *obre un fitxer al visualitzador…* (selector de fitxers del sistema, selecció múltiple) i *mostra el projecte al gestor de fitxers*; el menú «+» del panell les repeteix; les dreceres es poden reassignar a Settings › Shortcuts |
 | Configuració | Pàgina pròpia (*Eines personals*): mostrar recomptes de canvis, app editora externa, carpeta d'inici, mida de lletra del visualitzador i ajust de línia |
 | Eines per a l'agent | `project_tree`: arbre compacte del projecte (carpetes primer, soroll comú omès, profunditat configurable). `open_file`: obre un fitxer del projecte al panell Visualitzador via un esdeveniment RPC; accepta una `line` opcional (base 1) per focusar una línia |
 
@@ -112,11 +114,15 @@ El repositori inclou el **bundle GUI precompilat**, així que després de `npm i
 
 | Mètode / esdeveniment | Per a què serveix | Límits |
 | --- | --- | --- |
-| `openFile` (esdeveniment) | La GUI obre un fitxer del projecte al panell Visualitzador | — |
+| `openFile` (esdeveniment) | La GUI obre un fitxer del projecte al panell Visualitzador; la `line` opcional focusat una línia | — |
 | `fsList` | Llista d'unitats o entrades d'un directori absolut | 2000 entrades per directori |
 | `fsStat` | Mida, data de modificació i tipus d'una ruta | — |
 | `fsReadText` | Text amb detecció de codificació (BOM, UTF-8 estricte, reserva windows-1252, NUL → binari) | 2 MiB per defecte, màxim 16 MiB |
 | `fsReadBytes` | Tram de bytes en base64 amb desplaçament i límit (imatges, binaris, multimèdia) | 256 KiB per defecte, màxim 16 MiB |
+| `fsDetails` | Mida, dates i atributs de molts camins (files de detalls de l'explorador) | 2000 camins per crida |
+| `searchInFiles` | Cerca de text en un directori (pla o regex, sensibilitat de majúscules); s'ometen binaris i fitxers grans | 500 resultats, 5000 fitxers, 2 MiB per fitxer |
+| `gitDiff` | Diff unificat d'un fitxer contra `HEAD` (per defecte) o un commit; fitxers no seguit com a addicions pures | 2 MiB / 4000 línies |
+| `gitFileHistory` | Historial de commits d'un fitxer (`git log --follow`) | 100 commits per crida |
 
 ## 5. Dependències de tercers i llicències
 
@@ -134,7 +140,7 @@ Totes les dependències són lliures i de codi obert.
 
 ## 6. Proves
 
-`test/smoke.cjs` carrega el bundle compilat contra un host GUI simulat i verifica la superfície de registre: exports (plugin, i18n en / ca), store de preferències, registre d'estil, els dos panells laterals i les seves llistes de pestanyes, les quatre ordres, els tres items de menú, la pàgina de settings, la subscripció RPC, l'enrutament `openFile` → visualitzador i els comportaments de les ordres.
+`test/smoke.cjs` carrega el bundle compilat contra un host GUI simulat i verifica la superfície de registre: exports (plugin, i18n en / ca), store de preferències, registre d'estil, els dos panells laterals i les seves llistes de pestanyes, les sis ordres, els cinc items de menú, la pàgina de settings, la subscripció RPC, l'enrutament `openFile` → visualitzador i els comportaments de les ordres.
 
 ```sh
 node test/smoke.cjs

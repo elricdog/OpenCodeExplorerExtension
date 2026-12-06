@@ -305,18 +305,21 @@ check("la pestanya del visualitzador marca el fitxer relative al workspace", vie
 const quickTabs = panels[0] ? panels[0].list({ session: mockSession, screen: {}, open: ["quickopen"] }) : []
 check("list del panell inclou la pestanya quickopen", quickTabs.length === 1 && quickTabs[0].id === "quickopen")
 
+const searchTabs = panels[0] ? panels[0].list({ session: mockSession, screen: {}, open: ["search"] }) : []
+check("list del panell inclou la pestanya search", searchTabs.length === 1 && searchTabs[0].id === "search")
+
 const commands = byRegistry("Command")
 const commandIds = commands.map((command) => command.id).sort()
-check("cinc ordres registrades", commands.length === 5)
+check("sis ordres registrades", commands.length === 6)
 check(
-  "ordres explorer/git/open-file/quick-open/reveal-project",
-  JSON.stringify(commandIds) === JSON.stringify(["explorer", "git", "open-file", "quick-open", "reveal-project"]),
+  "ordres explorer/git/open-file/quick-open/reveal-project/search",
+  JSON.stringify(commandIds) === JSON.stringify(["explorer", "git", "open-file", "quick-open", "reveal-project", "search"]),
 )
 const explorerCommand = commands.find((command) => command.id === "explorer")
 check("ordre explorer amb drecera mod+shift+e", explorerCommand && explorerCommand.bind === "mod+shift+e")
 
 const menuItems = byRegistry("MenuItem")
-check("quatre items al menú + del panell", menuItems.length === 4)
+check("cinc items al menú + del panell", menuItems.length === 5)
 check(
   "items del menú amb menu session.panel",
   menuItems.every((item) => item.menu === "session.panel" && typeof item.run === "function"),

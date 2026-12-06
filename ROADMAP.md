@@ -14,10 +14,10 @@ Legend: `[x]` done · `[ ]` planned.
 
 ## Phase 2 — Session & git context
 
-- [ ] **2.1 Git diff viewer**: «Diff» button in the viewer when the file has changes (from the `Changes` contract); unified/split rendering against HEAD; untracked files rendered as pure additions.
-- [ ] **2.2 Content search**: `searchInFiles` RPC (text files only, binaries skipped); «Search» panel tab (`mod+shift+f`) with grouped results and line previews → click opens the viewer at that line.
-- [ ] **2.3 File history**: `gitFileHistory` RPC; «History» button in the viewer → commit list (hash, date, subject); clicking a commit diffs the file against it.
-- [ ] **2.4 Find references**: viewer action that prefills the content search with the current file's stem.
+- [x] **2.1 Git diff viewer**: «Diff» button in the viewer when the file has changes (from the `Changes` contract); unified/split rendering against HEAD; untracked files rendered as pure additions.
+- [x] **2.2 Content search**: `searchInFiles` RPC (text files only, binaries skipped); «Search» panel tab (`mod+shift+f`) with grouped results and line previews → click opens the viewer at that line.
+- [x] **2.3 File history**: `gitFileHistory` RPC; «History» button in the viewer → commit list (hash, date, subject); clicking a commit diffs the file against it.
+- [x] **2.4 Find references**: viewer action that prefills the content search with the current file's stem.
 
 ## Phase 3 — Examination depth
 

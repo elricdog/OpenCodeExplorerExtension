@@ -13,6 +13,11 @@ import {
   type FsReadBytesResult,
   type FsReadTextResult,
   type FsStatResult,
+  type GitCommit,
+  type GitDiffResult,
+  type GitFileHistoryResult,
+  type SearchInFilesResult,
+  type SearchMatch,
 } from "./rpc.js"
 
 const execFileAsync = promisify(execFile)
@@ -422,12 +427,328 @@ async function readBytesFile(requested: string, offset?: number, maxBytes?: numb
   }
 }
 
+// --- Cerca de contingut (searchInFiles) -------------------------------------
+
+const SEARCH_RESULT_LIMIT = 500
+const SEARCH_FILE_LIMIT = 5000
+const SEARCH_MAX_FILE_BYTES = 2 * 1024 * 1024
+const SEARCH_CONCURRENCY = 8
+const SEARCH_MATCHES_PER_LINE = 20
+const SEARCH_MATCHES_PER_FILE = 200
+const SEARCH_PREVIEW_CHARS = 300
+
+interface SearchFileTask {
+  absolute: string
+  relative: string
+}
+
+/**
+ * Cerca `query` dins dels fitxers de text de `directory` (recorregut depth-first
+ * omissant IGNORED_DIRECTORIES). Els binaris (NUL) i els fitxers grans es salten.
+ * Mai no llança: els problemes es retornen com a `error` legible.
+ */
+async function searchInFilesImpl(input: {
+  query?: string
+  directory?: string
+  isRegex?: boolean
+  caseSensitive?: boolean
+  maxResults?: number
+}): Promise<SearchInFilesResult> {
+  const base: SearchInFilesResult = { results: [], scanned: 0, truncated: false }
+  const query = typeof input.query === "string" ? input.query : ""
+  const directory = typeof input.directory === "string" ? input.directory : ""
+  if (!query.trim()) return { ...base, error: "Consulta buida." }
+  if (!directory) return { ...base, error: "Directori no indicat." }
+
+  try {
+    const stats = await fs.stat(directory)
+    if (!stats.isDirectory()) return { ...base, error: "No és un directori." }
+  } catch (error) {
+    return { ...base, error: fsErrorMessage(error) }
+  }
+
+  const caseSensitive = input.caseSensitive === true
+  const isRegex = input.isRegex === true
+  let regex: RegExp | undefined
+  if (isRegex) {
+    try {
+      regex = new RegExp(query, caseSensitive ? "" : "i")
+    } catch {
+      return { ...base, error: "Expressió regular no vàlida." }
+    }
+  }
+  const needle = caseSensitive ? query : query.toLowerCase()
+  const limit =
+    input.maxResults === undefined || !Number.isFinite(input.maxResults)
+      ? SEARCH_RESULT_LIMIT
+      : Math.min(Math.max(Math.trunc(input.maxResults), 1), SEARCH_RESULT_LIMIT)
+
+  // Recull els fitxers candidats (recorregut iteratiu, amb límit).
+  const files: SearchFileTask[] = []
+  let walkTruncated = false
+  const queue: Array<{ dir: string; rel: string }> = [{ dir: directory, rel: "" }]
+  while (queue.length > 0 && !walkTruncated) {
+    const { dir, rel } = queue.shift()!
+    let dirents: DirentLike[]
+    try {
+      dirents = (await fs.readdir(dir, { withFileTypes: true })) as DirentLike[]
+    } catch {
+      continue
+    }
+    for (const dirent of dirents) {
+      if (dirent.isDirectory()) {
+        if (IGNORED_DIRECTORIES.has(dirent.name)) continue
+        queue.push({ dir: path.join(dir, dirent.name), rel: rel ? `${rel}/${dirent.name}` : dirent.name })
+      } else if (dirent.isFile()) {
+        files.push({ absolute: path.join(dir, dirent.name), relative: rel ? `${rel}/${dirent.name}` : dirent.name })
+        if (files.length >= SEARCH_FILE_LIMIT) {
+          walkTruncated = true
+          break
+        }
+      }
+    }
+  }
+
+  // Explora els fitxers amb concurrència limitada i atura-nos quan cal.
+  const results: SearchMatch[] = []
+  let scanned = 0
+  let stop = false
+  let next = 0
+  const worker = async (): Promise<void> => {
+    while (next < files.length && !stop) {
+      const task = files[next]
+      next += 1
+      scanned += 1
+      try {
+        const stats = await fs.stat(task.absolute)
+        if (!stats.isFile() || stats.size === 0 || stats.size > SEARCH_MAX_FILE_BYTES) continue
+        const handle = await fs.open(task.absolute, "r")
+        let text: string
+        try {
+          const buffer = Buffer.alloc(Math.min(stats.size, SEARCH_MAX_FILE_BYTES))
+          const { bytesRead } = await handle.read(buffer, 0, buffer.length, 0)
+          const chunk = buffer.subarray(0, bytesRead)
+          if (containsNul(chunk)) continue
+          text = new TextDecoder("utf-8", { fatal: false }).decode(chunk)
+          // El BOM inicial desplaçaria les columnes de la primera línia.
+          if (text.charCodeAt(0) === 0xfeff) text = text.slice(1)
+        } finally {
+          await handle.close()
+        }
+        const lines = text.split("\n")
+        let fileMatches = 0
+        for (let index = 0; index < lines.length && fileMatches < SEARCH_MATCHES_PER_FILE; index += 1) {
+          const raw = lines[index]
+          const line = raw.endsWith("\r") ? raw.slice(0, -1) : raw
+          const haystack = caseSensitive ? line : line.toLowerCase()
+          const spans: Array<{ start: number; end: number }> = []
+          if (regex) {
+            const global = new RegExp(regex.source, regex.flags.includes("g") ? regex.flags : `${regex.flags}g`)
+            let match: RegExpExecArray | null
+            while ((match = global.exec(line)) !== null && spans.length < SEARCH_MATCHES_PER_LINE) {
+              if (match[0].length === 0) {
+                global.lastIndex += 1
+                continue
+              }
+              spans.push({ start: match.index, end: match.index + match[0].length })
+            }
+          } else {
+            let cursor = haystack.indexOf(needle)
+            while (cursor >= 0 && spans.length < SEARCH_MATCHES_PER_LINE) {
+              spans.push({ start: cursor, end: cursor + needle.length })
+              cursor = haystack.indexOf(needle, cursor + needle.length)
+            }
+          }
+          for (const span of spans) {
+            if (results.length >= limit) {
+              stop = true
+              break
+            }
+            const preview = line.length > SEARCH_PREVIEW_CHARS ? line.slice(0, SEARCH_PREVIEW_CHARS) : line
+            results.push({
+              path: task.absolute,
+              relative: task.relative,
+              line: index + 1,
+              column: span.start + 1,
+              text: preview,
+              matchStart: Math.min(span.start, preview.length),
+              matchEnd: Math.min(span.end, preview.length),
+            })
+            fileMatches += 1
+          }
+          if (stop) break
+        }
+      } catch {
+        // Fitxer il·legit: continua amb el següent.
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(SEARCH_CONCURRENCY, files.length) }, () => worker()))
+
+  results.sort((a, b) => {
+    const byPath = a.relative.localeCompare(b.relative, undefined, { sensitivity: "base" })
+    return byPath !== 0 ? byPath : a.line - b.line || a.column - b.column
+  })
+
+  return {
+    results,
+    scanned,
+    truncated: walkTruncated || stop || next < files.length,
+  }
+}
+
+// --- Integració amb git (gitDiff, gitFileHistory) ----------------------------
+
+const GIT_TIMEOUT_MS = 15_000
+const GIT_MAX_BUFFER = 16 * 1024 * 1024
+const GIT_DIFF_MAX_BYTES = 2 * 1024 * 1024
+const GIT_DIFF_MAX_LINES = 4000
+const COMMIT_HASH_RE = /^[0-9a-fA-F]{4,40}$/
+const HISTORY_MAX_COUNT = 100
+const HISTORY_DEFAULT_COUNT = 50
+
+interface GitRunResult {
+  stdout: string
+  code: number
+}
+
+/** Executa git amb argument vector (sense shell). Mai no llança per codi de sortida. */
+async function runGit(args: string[], cwd: string): Promise<GitRunResult> {
+  try {
+    const result = await execFileAsync("git", args, {
+      cwd,
+      timeout: GIT_TIMEOUT_MS,
+      maxBuffer: GIT_MAX_BUFFER,
+      windowsHide: true,
+    })
+    return { stdout: result.stdout, code: 0 }
+  } catch (error) {
+    const failure = error as { code?: unknown; stdout?: unknown }
+    // Codi de sortida no zero amb stdout disponible: git ha funcionat (p. ex. diff amb canvis → 1).
+    if (typeof failure.code === "number" && typeof failure.stdout === "string") {
+      return { stdout: failure.stdout, code: failure.code }
+    }
+    throw error
+  }
+}
+
+/** Arrel del repositori git que conté `filePath`, o null si no n'hi ha. */
+async function findRepoRoot(filePath: string): Promise<string | null> {
+  try {
+    const { stdout, code } = await runGit(["rev-parse", "--show-toplevel"], path.dirname(filePath))
+    if (code !== 0) return null
+    return stdout.trim() || null
+  } catch {
+    return null
+  }
+}
+
+/** Construeix un diff d'addició pura per a un fitxer no seguit per git. */
+async function syntheticAdditionDiff(relative: string, absolute: string): Promise<{ diff: string; truncated: boolean }> {
+  const header = [
+    `diff --git a/${relative} b/${relative}`,
+    "new file mode 100644",
+    "--- /dev/null",
+    `+++ b/${relative}`,
+  ]
+  const stats = await fs.stat(absolute)
+  const handle = await fs.open(absolute, "r")
+  try {
+    const buffer = Buffer.alloc(Math.min(stats.size, GIT_DIFF_MAX_BYTES))
+    const { bytesRead } = await handle.read(buffer, 0, buffer.length, 0)
+    const chunk = buffer.subarray(0, bytesRead)
+    if (containsNul(chunk)) return { diff: "", truncated: false }
+    let text = new TextDecoder("utf-8", { fatal: false }).decode(chunk)
+    if (text.charCodeAt(0) === 0xfeff) text = text.slice(1)
+    const all = text.split("\n")
+    if (all.length > 0 && all[all.length - 1] === "") all.pop()
+    const shown = all.slice(0, GIT_DIFF_MAX_LINES)
+    const body = [
+      `@@ -0,0 +1,${shown.length} @@`,
+      ...shown.map((line) => `+${line.endsWith("\r") ? line.slice(0, -1) : line}`),
+    ]
+    return { diff: [...header, ...body].join("\n"), truncated: all.length > shown.length }
+  } finally {
+    await handle.close()
+  }
+}
+
+/** Diff unificat d'un fitxer contra `base` (per defecte HEAD); fitxers no seguit → addició pura. */
+async function gitDiffForFile(requested: string, base?: string, maxBytes?: number): Promise<GitDiffResult> {
+  const baseResult: GitDiffResult = { diff: "", untracked: false, truncated: false }
+  try {
+    const stats = await fs.stat(requested)
+    if (!stats.isFile()) return { ...baseResult, error: "La ruta no és un fitxer." }
+    const root = await findRepoRoot(requested)
+    if (!root) return { ...baseResult, error: "El fitxer no és dins d'un repositori git." }
+    const relative = toSlashPath(path.relative(root, requested))
+    const revision = base && COMMIT_HASH_RE.test(base) ? base : "HEAD"
+    const { stdout, code } = await runGit(["diff", "--no-color", "--unified=3", revision, "--", relative], root)
+    if (code > 1) return { ...baseResult, error: "git diff ha fallat." }
+    let diff = stdout
+    let untracked = false
+    let lineTruncated = false
+    if (!diff.trim() && revision === "HEAD") {
+      const status = await runGit(["status", "--porcelain", "--", relative], root)
+      const isUntracked = status.code === 0 && status.stdout.split("\n").some((line) => line.startsWith("??"))
+      if (isUntracked) {
+        untracked = true
+        const synthetic = await syntheticAdditionDiff(relative, requested)
+        diff = synthetic.diff
+        lineTruncated = synthetic.truncated
+      }
+    }
+    const limit = clampBytes(maxBytes, GIT_DIFF_MAX_BYTES, GIT_DIFF_MAX_BYTES)
+    let truncated = lineTruncated
+    if (diff.length > limit) {
+      diff = diff.slice(0, limit)
+      truncated = true
+    }
+    return { diff, untracked, truncated }
+  } catch (error) {
+    return { ...baseResult, error: fsErrorMessage(error) }
+  }
+}
+
+/** Historial de commits d'un fitxer (`git log --follow`). */
+async function gitFileHistoryForFile(requested: string, maxCount?: number): Promise<GitFileHistoryResult> {
+  const base: GitFileHistoryResult = { commits: [] }
+  try {
+    const stats = await fs.stat(requested)
+    if (!stats.isFile()) return { ...base, error: "La ruta no és un fitxer." }
+    const root = await findRepoRoot(requested)
+    if (!root) return { ...base, error: "El fitxer no és dins d'un repositori git." }
+    const relative = toSlashPath(path.relative(root, requested))
+    const requestedCount =
+      maxCount === undefined || !Number.isFinite(maxCount) ? HISTORY_DEFAULT_COUNT : Math.trunc(maxCount)
+    const count = Math.min(Math.max(requestedCount, 1), HISTORY_MAX_COUNT)
+    const { stdout, code } = await runGit(
+      ["log", "--follow", "--no-color", `--max-count=${count}`, "--format=%H%x1f%aI%x1f%an%x1f%s", "--", relative],
+      root,
+    )
+    if (code !== 0) return { ...base, error: "git log ha fallat." }
+    const commits: GitCommit[] = []
+    for (const line of stdout.split("\n")) {
+      if (!line.trim()) continue
+      const parts = line.split("\x1f")
+      const [hash, date, author] = parts
+      if (!hash) continue
+      commits.push({ hash, date: date ?? "", author: author ?? "", subject: parts.slice(3).join("\x1f") })
+    }
+    return { ...base, commits }
+  } catch (error) {
+    return { ...base, error: fsErrorMessage(error) }
+  }
+}
+
 export default Plugin.define({
   id: "personal-tools",
   async setup(ctx) {
     // RPC registration: the GUI listens to `openFile` and opens the file in its side panel;
     // `fsList` powers the general file-system explorer; `fsStat`/`fsReadText`/`fsReadBytes`
-    // feed the plugin's own file viewers; `fsDetails` feeds the explorer's details rows.
+    // feed the plugin's own file viewers; `fsDetails` feeds the explorer's details rows;
+    // `searchInFiles` powers the content search panel; `gitDiff`/`gitFileHistory` feed the
+    // viewer's diff and history views.
     const registration = await ctx.rpc.register(PersonalTools, {
       fsList: async (input) => {
         const { path: requested } = (input ?? {}) as { path?: string }
@@ -452,6 +773,24 @@ export default Plugin.define({
           maxBytes?: number
         }
         return readBytesFile(requested ?? "", offset, maxBytes)
+      },
+      searchInFiles: async (input) => {
+        const { query, directory, isRegex, caseSensitive, maxResults } = (input ?? {}) as {
+          query?: string
+          directory?: string
+          isRegex?: boolean
+          caseSensitive?: boolean
+          maxResults?: number
+        }
+        return searchInFilesImpl({ query, directory, isRegex, caseSensitive, maxResults })
+      },
+      gitDiff: async (input) => {
+        const { path: requested, base, maxBytes } = (input ?? {}) as { path?: string; base?: string; maxBytes?: number }
+        return gitDiffForFile(requested ?? "", base, maxBytes)
+      },
+      gitFileHistory: async (input) => {
+        const { path: requested, maxCount } = (input ?? {}) as { path?: string; maxCount?: number }
+        return gitFileHistoryForFile(requested ?? "", maxCount)
       },
     })
 

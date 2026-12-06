@@ -26,6 +26,7 @@ import { requestLine } from "./bus.js"
 import { ExplorerView } from "./explorer.js"
 import { GitView } from "./git.js"
 import { QuickOpenView } from "./quickopen.js"
+import { SearchView } from "./search.js"
 import { SettingsView } from "./settings.js"
 import { ViewerHost } from "./viewer/index.js"
 import css from "./styles.css?inline"
@@ -66,6 +67,14 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
     closable: "compact",
   }
 
+  const searchTab: PanelTab = {
+    id: "search",
+    get title() {
+      return ctx.t("tab.search")
+    },
+    closable: "compact",
+  }
+
   const toggleTab = (tab: string) => {
     const session = ctx.sessions.current()
     if (!session) {
@@ -77,23 +86,38 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
     else ctx.layout.open(key, session, { tab: "select", background: true })
   }
 
-  // The side panel: "Explorer", "Quick open" and "Git" tabs.
+  // The side panel: "Explorer", "Search", "Quick open" and "Git" tabs.
   ctx.add(Panel, {
     id: "tools",
     region: "side",
     list: (input) =>
       input.open.flatMap((id) =>
-        id === "explorer" ? [explorerTab] : id === "git" ? [gitTab] : id === "quickopen" ? [quickOpenTab] : [],
+        id === "explorer"
+          ? [explorerTab]
+          : id === "search"
+            ? [searchTab]
+            : id === "git"
+              ? [gitTab]
+              : id === "quickopen"
+                ? [quickOpenTab]
+                : [],
       ),
     render: (props) => (
       <Show
         when={props.tab.id === "explorer"}
         fallback={
           <Show
-            when={props.tab.id === "quickopen"}
-            fallback={<GitView session={props.session} screen={props.screen} />}
+            when={props.tab.id === "search"}
+            fallback={
+              <Show
+                when={props.tab.id === "quickopen"}
+                fallback={<GitView session={props.session} screen={props.screen} />}
+              >
+                <QuickOpenView session={props.session} screen={props.screen} />
+              </Show>
+            }
           >
-            <QuickOpenView session={props.session} screen={props.screen} />
+            <SearchView session={props.session} screen={props.screen} />
           </Show>
         }
       >
@@ -167,6 +191,17 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
     section: "session",
     bind: "mod+shift+o",
     run: () => toggleTab("quickopen"),
+  }))
+
+  ctx.add(Command, (): Command => ({
+    id: "search",
+    get title() {
+      return ctx.t("command.search")
+    },
+    keywords: "search find content grep text references",
+    section: "session",
+    bind: "mod+shift+f",
+    run: () => toggleTab("search"),
   }))
 
   const pickFileInViewer = async () => {
@@ -250,6 +285,19 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
       keybind: `${ctx.id}.quick-open`,
       opened: !!session && ctx.layout.state(tabKey("quickopen"), session) !== "closed",
       run: () => toggleTab("quickopen"),
+    }
+  })
+
+  ctx.add(MenuItem, (): SessionPanelMenuItem => {
+    const session = ctx.sessions.current()
+    return {
+      menu: "session.panel",
+      id: "search",
+      title: ctx.t("menu.search"),
+      icon: "magnifying-glass-menu",
+      keybind: `${ctx.id}.search`,
+      opened: !!session && ctx.layout.state(tabKey("search"), session) !== "closed",
+      run: () => toggleTab("search"),
     }
   })
 

@@ -83,6 +83,59 @@ export interface FsReadBytesResult {
   error?: string
 }
 
+/** Una coincidència trobada pel mètode `searchInFiles`. */
+export interface SearchMatch {
+  /** Ruta absoluta del fitxer. */
+  path: string
+  /** Ruta relativa a l'arrel de cerca, amb separadors "/". */
+  relative: string
+  /** Línia on es produeix la coincidència (base 1). */
+  line: number
+  /** Columna (base 1) on comença la coincidència dins la línia. */
+  column: number
+  /** Previsualització de la línia (com a màxim ~300 caràcters). */
+  text: string
+  /** Inici i fi de la coincidència dins `text` (unitats de codi UTF-16). */
+  matchStart: number
+  matchEnd: number
+}
+
+/** Resultat del mètode RPC `searchInFiles`. */
+export interface SearchInFilesResult {
+  results: SearchMatch[]
+  /** Nombre de fitxers explorats realment. */
+  scanned: number
+  /** S'ha assolit el límit de resultats o de fitxers explorats. */
+  truncated: boolean
+  error?: string
+}
+
+/** Un commit de l'historial d'un fitxer (resultat de `gitFileHistory`). */
+export interface GitCommit {
+  hash: string
+  /** Data ISO 8601 de l'autor. */
+  date: string
+  author: string
+  subject: string
+}
+
+/** Resultat del mètode RPC `gitFileHistory`. */
+export interface GitFileHistoryResult {
+  commits: GitCommit[]
+  error?: string
+}
+
+/** Resultat del mètode RPC `gitDiff`. */
+export interface GitDiffResult {
+  /** Text del diff unificat (pot ser buit: sense canvis). */
+  diff: string
+  /** El fitxer no és seguit per git: el diff el mostra com a addició pura. */
+  untracked: boolean
+  /** El diff s'ha tallat pel límit de bytes o de línies. */
+  truncated: boolean
+  error?: string
+}
+
 /**
  * Contracte RPC del plugin.
  *
@@ -94,6 +147,9 @@ export interface FsReadBytesResult {
  *   de fitxers qualsevol del disc, per als visualitzadors del panell.
  * - `fsDetails` (mètode): metadades de diversos camins (mida, dates, atributs),
  *   per a la vista de detalls de l'explorador.
+ * - `searchInFiles` (mètode): cerca de text dins dels fitxers d'un directori.
+ * - `gitDiff`, `gitFileHistory` (mètodes): diff d'un fitxer contra una base
+ *   (HEAD o un commit) i historial de commits d'un fitxer, via git.
  */
 export const PersonalTools = Rpc.define({
   id: "personal-tools",
@@ -243,6 +299,113 @@ export const PersonalTools = Rpc.define({
           error: { type: "string" },
         },
         required: ["data", "size", "start", "end", "truncated"],
+        additionalProperties: false,
+      },
+    },
+    searchInFiles: {
+      input: {
+        type: "object",
+        properties: {
+          /** Consulta de cerca (text pla o expressió regular). */
+          query: { type: "string" },
+          /** Directori arrel on cercar (ruta absoluta). */
+          directory: { type: "string" },
+          /** Interpreta la consulta com a expressió regular (per defecte, fals). */
+          isRegex: { type: "boolean" },
+          /** Distingix majúscules/minúscules (per defecte, fals). */
+          caseSensitive: { type: "boolean" },
+          /** Límit de coincidències (per defecte 500, màxim 500). */
+          maxResults: { type: "number" },
+        },
+        required: ["query", "directory"],
+        additionalProperties: false,
+      },
+      output: {
+        type: "object",
+        properties: {
+          results: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                path: { type: "string" },
+                relative: { type: "string" },
+                line: { type: "number" },
+                column: { type: "number" },
+                text: { type: "string" },
+                matchStart: { type: "number" },
+                matchEnd: { type: "number" },
+              },
+              required: ["path", "relative", "line", "column", "text", "matchStart", "matchEnd"],
+              additionalProperties: false,
+            },
+          },
+          scanned: { type: "number" },
+          truncated: { type: "boolean" },
+          error: { type: "string" },
+        },
+        required: ["results", "scanned", "truncated"],
+        additionalProperties: false,
+      },
+    },
+    gitDiff: {
+      input: {
+        type: "object",
+        properties: {
+          /** Ruta absoluta del fitxer. */
+          path: { type: "string" },
+          /** Base del diff: hash d'un commit (per defecte, HEAD: arbre de treball vs HEAD). */
+          base: { type: "string" },
+          /** Límit de bytes del diff (per defecte i màxim 2 MiB). */
+          maxBytes: { type: "number" },
+        },
+        required: ["path"],
+        additionalProperties: false,
+      },
+      output: {
+        type: "object",
+        properties: {
+          diff: { type: "string" },
+          untracked: { type: "boolean" },
+          truncated: { type: "boolean" },
+          error: { type: "string" },
+        },
+        required: ["diff", "untracked", "truncated"],
+        additionalProperties: false,
+      },
+    },
+    gitFileHistory: {
+      input: {
+        type: "object",
+        properties: {
+          /** Ruta absoluta del fitxer. */
+          path: { type: "string" },
+          /** Nombre màxim de commits (per defecte 50, màxim 100). */
+          maxCount: { type: "number" },
+        },
+        required: ["path"],
+        additionalProperties: false,
+      },
+      output: {
+        type: "object",
+        properties: {
+          commits: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                hash: { type: "string" },
+                date: { type: "string" },
+                author: { type: "string" },
+                subject: { type: "string" },
+              },
+              required: ["hash", "date", "author", "subject"],
+              additionalProperties: false,
+            },
+          },
+          error: { type: "string" },
+        },
+        required: ["commits"],
         additionalProperties: false,
       },
     },

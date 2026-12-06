@@ -35,6 +35,8 @@ OpenCodeExplorerExtension is free and open source. If you enjoy it and want to s
 | Explorer — Computer | General-purpose explorer of the whole system: drive list on Windows (PowerShell `DriveInfo`, with a stat-based fallback), `/` root elsewhere, «up» navigation, «..» (parent) and root shortcut entries at the top of every listing, editable path bar, hidden-files toggle and refresh; up to 2000 entries per directory with a truncation warning. Listings switch between a classic list and a **gallery view** with mini thumbnails for images (and SVG) and large type icons with an extension badge for everything else. In list view, a **details toggle** adds a second line per entry with size, modified/created dates and the read-only attribute (full details in the tooltip). The «Home» button opens the configured home folder (Settings › Personal Tools) or, by default, the current session's project folder. Favorite folders live in a dropdown (pin button) next to «Home», with a full management dialog: add by path or the current folder, rename, reorder and remove |
 | Explorer integration | A single click on a file opens it in the Viewer; the context menu offers: open in viewer, open in the native viewer, attach to prompt, open with the default app, open in the editor, **pin/unpin the file**, copy path and reveal in the file manager. Folders can be marked/unmarked as favorites from the context menu, and the explorer remembers the current folder even when a file opens in the viewer |
 | Quick open & recents | A **Quick Open** side tab (`Ctrl+Shift+O`): fuzzy search over the workspace files (the app's own search, keyboard navigation ↑↓/Enter/Esc). With an empty query it lists the **pinned files** and the **recently opened files** (last 20, recorded whenever the viewer loads a file) |
+| Content search | A **Search** side tab (`Ctrl+Shift+F`): plain or regex search over the project's text files (binaries skipped), with case-sensitivity toggle, results grouped per file with highlighted line previews — clicking a result opens the file in the Viewer at that line |
+| Git diff & history | When a file has uncommitted changes, the Viewer offers a **diff** against `HEAD` in unified or split view (untracked files render as pure additions); a **history** dropdown lists the file's commits (`git log --follow`) and diffs the working tree against any of them; **find references** prefills the content search with the file's stem |
 | Viewer navigation | **Breadcrumbs** under the toolbar: every path segment opens its folder in the Explorer (computer mode). **Previous / next file** buttons and a dropdown listing all open viewer tabs. Files can be pinned from the toolbar; the agent's `open_file` tool accepts an optional `line` to focus a line |
 | Git panel | List of the session's changed files with states (added / modified / deleted), +/− counts and a button to open the native review |
 | Image viewer | Canvas-based: zoom to cursor, pan, fit / width / height / 100%, rotate and flip, pixel inspector (RGB / HEX / α under the cursor, click to copy), brightness / contrast / saturation filters, grayscale and invert, rule-of-thirds grid, checker / dark / light backgrounds and a smoothing toggle; info bar with dimensions, size, MIME, zoom and rotation |
@@ -47,7 +49,7 @@ OpenCodeExplorerExtension is free and open source. If you enjoy it and want to s
 | Archive viewer | Lists ZIP-family archives (zip, jar, war, apk) straight from the central directory: name, sizes, method and date; ZIP64 supported |
 | Table viewer | CSV / TSV with a sticky header, automatic or manual delimiter, quote-aware parsing and cell-click copy |
 | Media viewer | Native audio and video players with info (duration, dimensions); embedded PDF / HTML frame (HTML rendered without scripts) |
-| Commands & shortcuts | Command palette: *toggle Explorer panel* (`Ctrl+Shift+E`), *toggle Git panel* (`Ctrl+Shift+G`), *quick open file…* (`Ctrl+Shift+O`), *open a file in the viewer…* (system file picker, multi-select) and *reveal project in file manager*; the panel «+» menu repeats them; shortcuts are reassignable in Settings › Shortcuts |
+| Commands & shortcuts | Command palette: *toggle Explorer panel* (`Ctrl+Shift+E`), *toggle Git panel* (`Ctrl+Shift+G`), *quick open file…* (`Ctrl+Shift+O`), *search in files…* (`Ctrl+Shift+F`), *open a file in the viewer…* (system file picker, multi-select) and *reveal project in file manager*; the panel «+» menu repeats them; shortcuts are reassignable in Settings › Shortcuts |
 | Settings | Own page (*Personal Tools*): show change counts, external editor app, home folder, viewer font size and word wrap |
 | Agent tools | `project_tree`: compact project tree (folders first, common noise omitted, configurable depth). `open_file`: opens a project file in the Viewer panel through an RPC event; accepts an optional `line` (1-based) to focus a line |
 
@@ -112,11 +114,15 @@ The repository ships the **prebuilt GUI bundle**, so after `npm install` the plu
 
 | Method / event | Purpose | Limits |
 | --- | --- | --- |
-| `openFile` (event) | The GUI opens a project file in the Viewer panel | — |
+| `openFile` (event) | The GUI opens a project file in the Viewer panel; optional `line` focuses a line | — |
 | `fsList` | Drive list or entries of an absolute directory | 2000 entries per directory |
 | `fsStat` | Size, modification time and type of a path | — |
 | `fsReadText` | Text with encoding detection (BOM, strict UTF-8, windows-1252 fallback, NUL → binary) | 2 MiB default, 16 MiB cap |
 | `fsReadBytes` | base64 byte chunk with offset and limit (images, binaries, media) | 256 KiB default, 16 MiB cap |
+| `fsDetails` | Size, dates and attributes of many paths (explorer details rows) | 2000 paths per call |
+| `searchInFiles` | Text search over a directory (plain or regex, case sensitivity); binaries and huge files skipped | 500 results, 5000 files, 2 MiB per file |
+| `gitDiff` | Unified diff of a file against `HEAD` (default) or a commit; untracked files as pure additions | 2 MiB / 4000 lines |
+| `gitFileHistory` | Commit history of a file (`git log --follow`) | 100 commits per call |
 
 ## 5. Third-party dependencies and licences
 
@@ -134,7 +140,7 @@ All dependencies are free and open source.
 
 ## 6. Tests
 
-`test/smoke.cjs` loads the built bundle against a mocked GUI host and verifies the registration surface: exports (plugin, i18n en / ca), preferences store, style registration, the two side panels and their tab lists, the four commands, the three menu items, the settings page, the RPC subscription, the `openFile` → viewer routing and the command behaviours.
+`test/smoke.cjs` loads the built bundle against a mocked GUI host and verifies the registration surface: exports (plugin, i18n en / ca), preferences store, style registration, the two side panels and their tab lists, the six commands, the five menu items, the settings page, the RPC subscription, the `openFile` → viewer routing and the command behaviours.
 
 ```sh
 node test/smoke.cjs

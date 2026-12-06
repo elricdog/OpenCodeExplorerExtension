@@ -1,6 +1,6 @@
 {
   "name": "opencode-personal-tools",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "OpenCode Desktop plugin: file explorer, git panel, high-level file viewers (image, code, Markdown, binary, CSV) and agent tools",
   "type": "module",
   "exports": {
