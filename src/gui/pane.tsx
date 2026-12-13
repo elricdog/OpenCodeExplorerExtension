@@ -14,6 +14,25 @@ interface PaneProps {
   actions: PaneActions
 }
 
+/** Total size of the pane's selection, from the loaded details. */
+function selectedBytes(store: PaneStore): number {
+  let total = 0
+  for (const entry of store.selectedEntries()) total += store.details().get(entry.path)?.size ?? 0
+  return total
+}
+
+/** Absolute-path segments of a path, for the breadcrumb bar. */
+function crumbs(path: string): { name: string; path: string }[] {
+  const parts = path.split(/[\\/]+/).filter(Boolean)
+  const out: { name: string; path: string }[] = []
+  let current = ""
+  for (const part of parts) {
+    current = current ? `${current}\\${part}` : part
+    out.push({ name: part, path: current })
+  }
+  return out
+}
+
 /** One file pane: toolbar, path bar, TC-style listing and the quick filter. */
 export function Pane(props: PaneProps) {
   const ctx = usePlugin<typeof definition>()
@@ -69,13 +88,32 @@ export function Pane(props: PaneProps) {
           →
         </button>
         <span class="exp-pane-path" title={store.path()}>
-          {store.atDrives() ? ctx.t("drives") : store.path()}
+          {store.atDrives() ? (
+            ctx.t("drives")
+          ) : (
+            <For each={crumbs(store.path())}>
+              {(crumb) => (
+                <span class="exp-crumb-wrap">
+                  <button type="button" class="exp-crumb" title={crumb.path} onClick={() => void store.load(crumb.path)}>
+                    {crumb.name}
+                  </button>
+                  \
+                </span>
+              )}
+            </For>
+          )}
         </span>
       </div>
       <div class="exp-pane-columns">
-        <span class="exp-col-name">{ctx.t("column.name")}</span>
-        <span class="exp-col-size">{ctx.t("column.size")}</span>
-        <span class="exp-col-date">{ctx.t("column.date")}</span>
+        <button type="button" class="exp-col-name" onClick={() => store.setSort("name")}>
+          {ctx.t("column.name")} {store.sortColumn() === "name" ? (store.sortDirection() === 1 ? "▲" : "▼") : ""}
+        </button>
+        <button type="button" class="exp-col-size" onClick={() => store.setSort("size")}>
+          {ctx.t("column.size")} {store.sortColumn() === "size" ? (store.sortDirection() === 1 ? "▲" : "▼") : ""}
+        </button>
+        <button type="button" class="exp-col-date" onClick={() => store.setSort("date")}>
+          {ctx.t("column.date")} {store.sortColumn() === "date" ? (store.sortDirection() === 1 ? "▲" : "▼") : ""}
+        </button>
       </div>
       <div class="exp-pane-list">
         <Show when={store.loading()}>
@@ -127,10 +165,16 @@ export function Pane(props: PaneProps) {
           value={store.filter()}
           placeholder={ctx.t("filter.placeholder")}
           onInput={(event) => store.setFilter(event.currentTarget.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") store.rememberFilter(event.currentTarget.value)
+          }}
         />
         <span class="exp-pane-count">
           {store.entries().length}
-          <Show when={store.selected().size > 0}> · {store.selected().size} ✓</Show>
+          <Show when={store.selected().size > 0}>
+            {" · "}
+            {store.selected().size} ✓ {formatSize(selectedBytes(store))}
+          </Show>
         </span>
       </div>
     </div>

@@ -187,8 +187,10 @@ export async function opDelete(deps: OpsDeps): Promise<void> {
     danger: true,
   })
   if (!ok) return
-  const result = (await deps.ctx.client.rpc(Explorer).fsDelete({
-    paths: targets.map((entry) => entry.path),
+  const paths = targets.map((entry) => entry.path)
+  const useRecycle = deps.ctx.stores.prefs.value.useRecycleBin
+  const result = (await deps.ctx.client.rpc(Explorer)[useRecycle ? "recycle" : "fsDelete"]({
+    paths,
   })) as FsOpResult
   await afterOperation(deps, result)
 }

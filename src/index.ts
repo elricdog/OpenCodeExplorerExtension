@@ -929,6 +929,37 @@ async function gitDiffImpl(file: string): Promise<{ diff: string; error?: string
   }
 }
 
+// --- Recycle bin ------------------------------------------------------------------
+
+/** Sends paths to the Windows recycle bin (or the XDG trash elsewhere). */
+async function recycleEntries(paths: string[]): Promise<FsOpResult> {
+  const results: FsOpItemResult[] = []
+  for (const file of paths) {
+    try {
+      if (process.platform === "win32") {
+        const escaped = file.split("'").join("''")
+        const script =
+          `Add-Type -AssemblyName Microsoft.VisualBasic; $p = '${escaped}'; ` +
+          `if (Test-Path -LiteralPath $p) { $i = Get-Item -LiteralPath $p; ` +
+          `if ($i.PSIsContainer) { [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteDirectory($p, 'OnlyErrorDialogs', 'SendToRecycleBin') } ` +
+          `else { [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile($p, 'OnlyErrorDialogs', 'SendToRecycleBin') } }`
+        await execFileAsync("powershell.exe", ["-NoProfile", "-Command", script], {
+          timeout: 20_000,
+          windowsHide: true,
+        })
+      } else {
+        const trash = path.join(os.homedir(), ".local", "share", "Trash", "files")
+        await fs.mkdir(trash, { recursive: true })
+        await fs.rename(file, path.join(trash, `${path.basename(file)}.${Date.now()}`))
+      }
+      results.push({ path: file, ok: true })
+    } catch (error) {
+      results.push({ path: file, ok: false, error: error instanceof Error ? error.message : String(error) })
+    }
+  }
+  return { results }
+}
+
 // --- Desktop integration (shellOpen / showInExplorer / openInEditor) ------------
 
 async function shellOpenImpl(file: string): Promise<{ ok: boolean; error?: string }> {
@@ -1058,6 +1089,10 @@ export default Plugin.define({
       showInExplorer: async (input) => {
         const { path: requested } = (input ?? {}) as { path?: string }
         return showInExplorerImpl(requested ?? "")
+      },
+      recycle: async (input) => {
+        const { paths } = (input ?? {}) as { paths?: string[] }
+        return recycleEntries(Array.isArray(paths) ? paths : [])
       },
       openInEditor: async (input) => {
         const { path: requested, editor } = (input ?? {}) as { path?: string; editor?: string }

@@ -245,6 +245,17 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
                 onChange={(checked) => prefs.update((draft) => { draft.showHidden = checked })}
               />
             </ctx.ui.SettingsRow>
+            <ctx.ui.SettingsRow
+              id="explorer.recycle"
+              title={ctx.t("settings.recycle")}
+              description={ctx.t("settings.recycle.desc")}
+            >
+              <ctx.ui.Switch
+                label={ctx.t("settings.recycle")}
+                checked={prefs.value.useRecycleBin}
+                onChange={(checked) => prefs.update((draft) => { draft.useRecycleBin = checked })}
+              />
+            </ctx.ui.SettingsRow>
             <ctx.ui.SettingsRow id="explorer.home" title={ctx.t("settings.home")} description={ctx.t("settings.home.desc")}>
               <ctx.ui.TextInput
                 label={ctx.t("settings.home")}

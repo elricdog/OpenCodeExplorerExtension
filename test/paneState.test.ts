@@ -61,7 +61,21 @@ describe("createPane", () => {
   it("hides dot-files unless showHidden is on", async () => {
     const hidden = setup(true)
     await hidden.pane.load("C:/proj")
-    expect(hidden.pane.entries().map((entry) => entry.name)).toEqual(["docs", "readme.md", ".env"])
+    // Directories first, then files by name (the default sort column).
+    expect(hidden.pane.entries().map((entry) => entry.name)).toEqual(["docs", ".env", "readme.md"])
+  })
+
+  it("sorts by column and toggles direction", async () => {
+    const { pane } = setup(true)
+    await pane.load("C:/proj")
+    // The default column is name/ascending; setSort on it flips to descending.
+    pane.setSort("name")
+    expect(pane.entries().map((entry) => entry.name)).toEqual(["docs", "readme.md", ".env"])
+    pane.setSort("name")
+    expect(pane.entries().map((entry) => entry.name)).toEqual(["docs", ".env", "readme.md"])
+    pane.setSort("size")
+    expect(pane.sortColumn()).toBe("size")
+    expect(pane.sortDirection()).toBe(1)
   })
 
   it("filters entries by name (case-insensitive)", async () => {

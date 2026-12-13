@@ -44,6 +44,13 @@ export interface PaneStore {
   selectAll(): void
   clearSelection(): void
   setFilter(text: string): void
+  /** Column the listing is sorted by, and its direction. */
+  sortColumn(): "name" | "size" | "date"
+  sortDirection(): 1 | -1
+  setSort(column: "name" | "size" | "date"): void
+  /** Cycles the quick-filter history; returns the new value. */
+  cycleFilter(step: number): string | undefined
+  rememberFilter(value: string): void
   cursorEntry(): FsEntry | undefined
   selectedEntries(): FsEntry[]
 }
@@ -86,6 +93,9 @@ export function createPane(side: PaneSide, context: LoadContext): PaneStore {
   const [history, setHistory] = createSignal<string[]>([])
   const [historyIndex, setHistoryIndex] = createSignal(-1)
   const [git, setGit] = createSignal<ReadonlyMap<string, string>>(new Map())
+  const [sortCol, setSortCol] = createSignal<"name" | "size" | "date">("name")
+  const [sortDir, setSortDir] = createSignal<1 | -1>(1)
+  const [filterHistory, setFilterHistory] = createSignal<string[]>([])
 
   // Plain derived reads (not memos): they stay correct under every solid-js
   // build and the lists are small enough to filter per render.
@@ -94,11 +104,48 @@ export function createPane(side: PaneSide, context: LoadContext): PaneStore {
     return rawEntries().filter((entry) => hidden || !entry.hidden)
   }
 
+  const setSort = (column: "name" | "size" | "date") => {
+    if (sortCol() === column) setSortDir((dir) => (dir === 1 ? -1 : 1))
+    else {
+      setSortCol(column)
+      setSortDir(1)
+    }
+  }
+
   const entries = () => {
     const text = filter().trim().toLowerCase()
-    const list = visible()
-    if (!text) return list
-    return list.filter((entry) => entry.name.toLowerCase().includes(text))
+    const list = text ? visible().filter((entry) => entry.name.toLowerCase().includes(text)) : visible()
+    const dir = sortDir()
+    const column = sortCol()
+    return [...list].sort((a, b) => {
+      if (a.type !== b.type) return a.type === "directory" ? -1 : 1
+      if (column === "name") return dir * a.name.localeCompare(b.name, undefined, { sensitivity: "base" })
+      const detailA = details().get(a.path)
+      const detailB = details().get(b.path)
+      const valueA = column === "size" ? (detailA?.size ?? -1) : (detailA?.mtimeMs ?? 0)
+      const valueB = column === "size" ? (detailB?.size ?? -1) : (detailB?.mtimeMs ?? 0)
+      return dir * (valueA - valueB)
+    })
+  }
+
+  /** Cycles the quick-filter history (ArrowUp/ArrowDown in the filter box). */
+  const cycleFilter = (step: number): string | undefined => {
+    const history = filterHistory()
+    if (history.length === 0) return undefined
+    const current = filter()
+    const index = history.indexOf(current)
+    const next = index === -1 ? (step > 0 ? 0 : history.length - 1) : (index + step + history.length) % history.length
+    const value = history[next]
+    setFilter(value)
+    return value
+  }
+
+  const rememberFilter = (value: string) => {
+    const trimmed = value.trim()
+    if (!trimmed) return
+    const history = filterHistory().filter((entry) => entry !== trimmed)
+    history.push(trimmed)
+    setFilterHistory(history.slice(-10))
   }
 
   const atDrives = () => path() === ""
@@ -269,6 +316,11 @@ export function createPane(side: PaneSide, context: LoadContext): PaneStore {
     selectAll,
     clearSelection,
     setFilter,
+    sortColumn: sortCol,
+    sortDirection: sortDir,
+    setSort,
+    cycleFilter,
+    rememberFilter,
     cursorEntry,
     selectedEntries,
   }

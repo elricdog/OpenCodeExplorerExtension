@@ -127,6 +127,7 @@ The repository ships the **prebuilt GUI bundle**, so after `npm install` the plu
 | `fsWriteText` | Save text with encoding (utf-8 family) and mtime conflict guard | — |
 | `fsWriteBytes` | Write a byte chunk at an offset (hex editor) | — |
 | `shellOpen` / `showInExplorer` | Open with the default app / reveal in Explorer | — |
+| `recycle` | Send paths to the recycle bin (optional setting) | — |
 | `openInEditor` | Launch the configured external editor | — |
 | `openFile` (event) | The agent asks the GUI to open a project file in the viewer panel | — |
 
@@ -158,7 +159,7 @@ All dependencies are free and open source.
 - The GUI bundle is ~2.7 MB (376 kB gzip) because Shiki grammars are inlined; the app loads it once per window.
 - CSV viewers truncate at 1000 rows and hex at 64 KiB; the text viewer is virtualized and has no line cap.
 - `fsWriteText` writes utf-8 family encodings only; windows-1252 files open read-only.
-- Delete is **permanent** (no recycle bin), always behind a confirmation dialog.
+- Delete is behind a confirmation dialog; with the recycle-bin setting on, deletions go to the Windows recycle bin (permanent otherwise).
 - The Windows drive list shells out to PowerShell once per 30 s (cached); if PowerShell is unavailable it falls back to parallel stat probes.
 - Content search skips binaries and huge files; results are capped.
 

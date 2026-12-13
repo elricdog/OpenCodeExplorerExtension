@@ -266,6 +266,17 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
         event.preventDefault()
         if (store.filter()) store.setFilter("")
         else target?.blur()
+        return
+      }
+      if (event.key === "ArrowUp") {
+        event.preventDefault()
+        store.cycleFilter(-1)
+        return
+      }
+      if (event.key === "ArrowDown") {
+        event.preventDefault()
+        store.cycleFilter(1)
+        return
       }
       return
     }
