@@ -40,7 +40,7 @@ export interface PaneActions {
   help: () => void
   copyPath: (text: string) => void
   dragStart: (paths: string[]) => void
-  dragDrop: (ctrl: boolean) => void
+  dragDrop: (ctrl: boolean, destDir?: string) => void
 }
 
 /** Dual-pane file manager, Total Commander / Midnight Commander style. */
@@ -408,10 +408,10 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
         .catch(() => ctx.toast.show({ title: ctx.t("edit.copyFailed"), variant: "error" }))
     },
     dragStart: (paths: string[]) => setDragPaths(paths),
-    dragDrop: async (ctrl: boolean) => {
+    dragDrop: async (ctrl: boolean, dropDir?: string) => {
       const sources = dragPaths()
       setDragPaths(undefined)
-      const destDir = current().path()
+      const destDir = dropDir ?? current().path()
       if (!sources || !destDir) return
       const result = (await call(ctrl ? "fsMove" : "fsCopy", { sources, destDir })) as {
         results: { path: string; ok: boolean; error?: string }[]
@@ -667,6 +667,18 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
     if (alt && key === "Home") {
       event.preventDefault()
       void store.goHome()
+      return
+    }
+    if (ctrl && (key === "p" || key === "P")) {
+      event.preventDefault()
+      const entry = store.cursorEntry()
+      if (entry && entry.type === "file") {
+        ctx.stores.prefs.update((draft) => {
+          const pinned = draft.pinnedFiles.filter((path) => path !== entry.path)
+          draft.pinnedFiles = [entry.path, ...pinned].slice(0, 20)
+        })
+        ctx.toast.show({ title: ctx.t("toast.pinned", { path: entry.name }) })
+      }
       return
     }
     if (ctrl && (key === "d" || key === "D")) {

@@ -306,6 +306,17 @@ export function Pane(props: PaneProps) {
                 }}
                 onClick={(event) => onRowClick(event, index())}
                 onDblClick={() => onRowDblClick(entry)}
+                onDrop={(event) => {
+                  // Dropping on a row targets that folder (Total Commander).
+                  event.stopPropagation()
+                  event.preventDefault()
+                  setDragOver(false)
+                  const target =
+                    entry.type === "directory"
+                      ? entry.path
+                      : entry.path.split(/[\\/]/).slice(0, -1).join("\\")
+                  props.actions.dragDrop(event.ctrlKey || event.metaKey, target)
+                }}
                 title={entry.path}
               >
                 <span class="exp-col-name" style={{ "padding-left": `${(entry.depth ?? 0) * 12}px` }}>

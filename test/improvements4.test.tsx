@@ -19,6 +19,7 @@ import { ImageViewer, parseJpegExif } from "../src/gui/viewer/image.js"
 import { MediaViewer } from "../src/gui/viewer/media.js"
 import { JsonViewer } from "../src/gui/viewer/json.js"
 import { SearchView } from "../src/gui/search.js"
+import { QuickOpenView } from "../src/gui/quickopen.js"
 import { HelpOverlay } from "../src/gui/help.js"
 import { clearUndo } from "../src/gui/undolog.js"
 import type { FsEntry } from "../src/rpc.js"
@@ -129,11 +130,17 @@ function managerCtx(overrides: Record<string, unknown> = {}) {
           gitStatus: () =>
             Promise.resolve({ changes: [{ path: "C:/proj/readme.md", status: "modified" }] }),
           diskFree: () => Promise.resolve({ free: 1, total: 2 }),
-          projectFiles: () => Promise.resolve({ files: [], truncated: false }),
+          projectFiles: () =>
+            Promise.resolve(
+              overrides.projectFiles
+                ? (overrides.projectFiles as () => unknown)()
+                : { files: ["src/a.ts", "src/b.ts", "src/c.ts"], truncated: false },
+            ),
           searchInFiles: () => Promise.resolve({ results: [], scanned: 0, truncated: false }),
           fsCopy: (input: unknown) => {
             calls.push("fsCopy")
             rpcCalls.push({ method: "fsCopy", input })
+            if (overrides.fsCopy) return Promise.resolve((overrides.fsCopy as (i: unknown) => unknown)(input))
             return Promise.resolve({ results: [] })
           },
           fsMove: (input: unknown) => {
@@ -323,6 +330,8 @@ describe("batch 2026: manager features", () => {
     ) as HTMLElement
     copy.dispatchEvent(new MouseEvent("click", { bubbles: true }))
     await vi.waitFor(() => expect(calls).toContain("fsCopy"))
+    // Let opCopy finish recording the undo op before reversing it.
+    await new Promise((resolve) => setTimeout(resolve, 0))
     const undo = el.querySelector('.exp-global-bar button[aria-label="tool.undo"]') as HTMLElement
     undo.dispatchEvent(new MouseEvent("click", { bubbles: true }))
     await vi.waitFor(() => expect(calls).toContain("fsDelete"))
@@ -591,6 +600,61 @@ describe("batch 2026: dialogs", () => {
     })
   })
 
+  it("#b6-1 drop on a directory row targets that folder", async () => {
+    const { ctx, rpcCalls } = managerCtx()
+    setMockCtx(ctx)
+    const el = mount(() => <ManagerView session={session} />)
+    await vi.waitFor(() => expect(el.querySelectorAll(".exp-row").length).toBe(4))
+    const row = el.querySelectorAll(".exp-row")[1] as HTMLElement
+    row.dispatchEvent(new MouseEvent("dragstart", { bubbles: true }))
+    const dirRow = el.querySelectorAll(".exp-row")[0] as HTMLElement
+    dirRow.dispatchEvent(new MouseEvent("drop", { bubbles: true }))
+    await vi.waitFor(() => {
+      const copy = rpcCalls.find((c) => c.method === "fsCopy")
+      expect((copy?.input as { destDir: string }).destDir).toBe("C:\\proj\\docs")
+    })
+  })
+
+  it("#b6-2 copy collision asks to overwrite", async () => {
+    let first = true
+    const { ctx, rpcCalls } = managerCtx({
+      fsCopy: () => {
+        if (first) {
+          first = false
+          return { results: [{ path: "C:\\proj\\readme.md", ok: false, error: "The destination already exists." }] }
+        }
+        return { results: [{ path: "C:\\proj\\readme.md", ok: true }] }
+      },
+    })
+    setMockCtx(ctx)
+    const el = mount(() => <ManagerView session={session} />)
+    await vi.waitFor(() => expect(el.querySelectorAll(".exp-row").length).toBe(4))
+    const row = el.querySelectorAll(".exp-row")[1] as HTMLElement
+    row.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    const copy = Array.from(el.querySelectorAll(".exp-pane-toolbar button")).find((button) =>
+      button.getAttribute("title")?.includes("tool.copy"),
+    ) as HTMLElement
+    copy.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await vi.waitFor(() => expect(ctx.dialogs.confirm).toHaveBeenCalled())
+    await vi.waitFor(() => {
+      const copies = rpcCalls.filter((c) => c.method === "fsCopy")
+      expect(copies.length).toBe(2)
+      expect((copies[1].input as { overwrite?: boolean }).overwrite).toBe(true)
+    })
+  })
+
+  it("#b6-5 Ctrl+P pins the cursor file", async () => {
+    const { ctx } = managerCtx()
+    setMockCtx(ctx)
+    const el = mount(() => <ManagerView session={session} />)
+    await vi.waitFor(() => expect(el.querySelectorAll(".exp-row").length).toBe(4))
+    const row = el.querySelectorAll(".exp-row")[1] as HTMLElement
+    row.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    const container = el.querySelector(".exp-manager")!
+    container.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "p", ctrlKey: true }))
+    await vi.waitFor(() => expect((ctx.stores.prefs.value.pinnedFiles as string[]).length).toBe(1))
+  })
+
   it("#b5-3 batch rename flags collisions", async () => {
     const { ctx } = managerCtx()
     setMockCtx(ctx)
@@ -687,6 +751,34 @@ describe("batch 2026: dialogs", () => {
     setMockCtx({ id: "explorer", t: (key: string) => key, locale: { locale: () => "en", direction: () => "ltr" } })
     const el = mount(() => <HelpOverlay onClose={() => undefined} />)
     await vi.waitFor(() => expect(el.textContent).toContain("Power tools"))
+  })
+
+  it("#b6-3 quick open pins a file", async () => {
+    const { ctx } = managerCtx()
+    setMockCtx(ctx)
+    const el = mount(() => <QuickOpenView session={session} />)
+    await vi.waitFor(() => expect(el.querySelectorAll(".exp-quickopen-row").length).toBe(3))
+    const pin = el.querySelector(".exp-quickopen-pin") as HTMLElement
+    pin.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await vi.waitFor(() => expect((ctx.stores.prefs.value.pinnedFiles as string[]).length).toBe(1))
+  })
+
+  it("#b6-4 hotlist removes favorites", async () => {
+    const { ctx } = managerCtx()
+    ctx.stores.prefs.value.favorites = [{ id: "proj", name: "proj", path: "C:/proj" }]
+    setMockCtx(ctx)
+    const el = mount(() => <HotlistPanel onClose={() => undefined} onOpenDir={() => undefined} onOpenFile={() => undefined} />)
+    await vi.waitFor(() => expect(el.querySelectorAll(".exp-hotlist-remove").length).toBe(1))
+    const remove = el.querySelector(".exp-hotlist-remove") as HTMLElement
+    remove.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await vi.waitFor(() => expect((ctx.stores.prefs.value.favorites as unknown[]).length).toBe(0))
+  })
+
+  it("#b6-7 i18n en/ca key parity", async () => {
+    const { definition } = await import("../src/gui/definition.js")
+    const en = Object.keys((definition as { i18n: { en: Record<string, string> } }).i18n.en).sort()
+    const ca = Object.keys((definition as { i18n: { ca: Record<string, string> } }).i18n.ca).sort()
+    expect(ca).toEqual(en)
   })
 
   it("#b5-13 media viewer embeds audio", async () => {

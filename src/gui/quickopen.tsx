@@ -90,10 +90,22 @@ export function QuickOpenView(props: QuickOpenViewProps) {
     return scored.slice(0, MAX_SHOWN).map((item) => item.name)
   }
 
-  const open = (relative: string, edit = false) => {
-    const absolute = /^[a-zA-Z]:[\\/]/.test(relative) || relative.startsWith("/")
+  const absoluteOf = (relative: string) =>
+    /^[a-zA-Z]:[\\/]/.test(relative) || relative.startsWith("/")
       ? relative
       : `${props.session.directory.replace(/[\\/]$/, "")}\\${relative.split("/").join("\\")}`
+
+  const togglePin = (relative: string) => {
+    const absolute = absoluteOf(relative)
+    ctx.stores.prefs.update((draft) => {
+      const pinned = draft.pinnedFiles.filter((entry) => entry !== absolute)
+      if (draft.pinnedFiles.includes(absolute)) draft.pinnedFiles = pinned
+      else draft.pinnedFiles = [absolute, ...pinned].slice(0, 20)
+    })
+  }
+
+  const open = (relative: string, edit = false) => {
+    const absolute = absoluteOf(relative)
     ctx.layout.open(`${ctx.id}:${viewerTabId(absolute, edit)}`, props.session, { tab: "select", background: true })
     ctx.stores.prefs.update((draft) => {
       const recent = draft.recentFiles.filter((entry) => entry !== absolute)
@@ -146,6 +158,17 @@ export function QuickOpenView(props: QuickOpenViewProps) {
               onClick={() => open(name)}
               onMouseEnter={() => setCursor(index())}
             >
+              <button
+                type="button"
+                class="exp-quickopen-pin"
+                title={ctx.t("hotlist.pinned")}
+                onClick={(event) => {
+                  event.stopPropagation()
+                  togglePin(name)
+                }}
+              >
+                {ctx.stores.prefs.value.pinnedFiles.includes(absoluteOf(name)) ? "★" : "☆"}
+              </button>
               <For each={highlighted(name)}>
                 {(chunk) => (chunk.bold ? <b>{chunk.text}</b> : <span>{chunk.text}</span>)}
               </For>

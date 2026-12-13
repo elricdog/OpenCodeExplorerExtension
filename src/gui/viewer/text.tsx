@@ -79,6 +79,7 @@ export function TextViewer(props: { path: string; edit?: boolean }) {
   const [caret, setCaret] = createSignal("1:1")
   let scrollRef: HTMLDivElement | undefined
   let editorRef: HTMLTextAreaElement | undefined
+  let searchRef: HTMLInputElement | undefined
 
   const updateCaret = () => {
     const el = editorRef
@@ -226,6 +227,12 @@ export function TextViewer(props: { path: string; edit?: boolean }) {
 
   const onKeyDown = (event: KeyboardEvent) => {
     const ctrl = event.ctrlKey || event.metaKey
+    if (ctrl && (event.key === "f" || event.key === "F")) {
+      event.preventDefault()
+      searchRef?.focus()
+      searchRef?.select()
+      return
+    }
     if (ctrl && (event.key === "s" || event.key === "S")) {
       event.preventDefault()
       if (editing()) void save()
@@ -285,6 +292,7 @@ export function TextViewer(props: { path: string; edit?: boolean }) {
         </Show>
         <span class="exp-viewer-actions">
           <input
+            ref={searchRef}
             class="exp-viewer-search"
             type="text"
             placeholder={ctx.t("viewer.search")}

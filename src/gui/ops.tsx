@@ -31,6 +31,27 @@ async function afterOperation(deps: OpsDeps, result: FsOpResult | { ok: boolean;
   await Promise.all([deps.active.load(), deps.other.load()])
 }
 
+/** Runs a batch transfer; on collisions, asks to overwrite and retries. */
+async function transfer(
+  deps: OpsDeps,
+  method: "fsCopy" | "fsMove",
+  sources: string[],
+  destDir: string,
+): Promise<FsOpResult> {
+  let result = (await deps.ctx.client.rpc(Explorer)[method]({ sources, destDir })) as FsOpResult
+  const collided = result.results.some((item) => !item.ok && /already exists/i.test(item.error ?? ""))
+  if (collided) {
+    const overwrite = await deps.ctx.dialogs.confirm({
+      title: deps.ctx.t("op.overwrite.title"),
+      description: deps.ctx.t("op.overwrite.desc"),
+      confirm: deps.ctx.t("op.overwrite"),
+      danger: true,
+    })
+    if (overwrite) result = (await deps.ctx.client.rpc(Explorer)[method]({ sources, destDir, overwrite: true })) as FsOpResult
+  }
+  return result
+}
+
 /** F5: copies the active pane's selection into the other pane's folder. */
 export async function opCopy(deps: OpsDeps): Promise<void> {
   const targets = deps.active.selectedEntries()
@@ -41,7 +62,7 @@ export async function opCopy(deps: OpsDeps): Promise<void> {
     return
   }
   const sources = targets.map((entry) => entry.path)
-  const result = (await deps.ctx.client.rpc(Explorer).fsCopy({ sources, destDir })) as FsOpResult
+  const result = await transfer(deps, "fsCopy", sources, destDir)
   recordUndo({ kind: "copy", sources, destDir })
   await afterOperation(deps, result)
 }
@@ -79,7 +100,7 @@ export async function opMove(deps: OpsDeps): Promise<void> {
     return
   }
   const sources = targets.map((entry) => entry.path)
-  const result = (await deps.ctx.client.rpc(Explorer).fsMove({ sources, destDir })) as FsOpResult
+  const result = await transfer(deps, "fsMove", sources, destDir)
   recordUndo({ kind: "move", sources, destDir })
   await afterOperation(deps, result)
 }

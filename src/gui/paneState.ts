@@ -5,7 +5,7 @@ import type { FsDetailsEntry, FsEntry, FsListResult, GitStatusResult } from "../
 export type PaneSide = "left" | "right"
 
 /** How many entries get their details (size/date) loaded after a listing. */
-const DETAILS_LIMIT = 500
+const DETAILS_LIMIT = 1000
 
 export interface PaneStore {
   side: PaneSide

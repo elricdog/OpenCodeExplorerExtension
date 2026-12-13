@@ -347,6 +347,18 @@ export function HotlistPanel(props: {
   const ctx = usePlugin<typeof definition>()
   const prefs = () => ctx.stores.prefs.value
 
+  const removeFavorite = (id: string) => {
+    ctx.stores.prefs.update((draft) => {
+      draft.favorites = draft.favorites.filter((favorite) => favorite.id !== id)
+    })
+  }
+
+  const removePinned = (path: string) => {
+    ctx.stores.prefs.update((draft) => {
+      draft.pinnedFiles = draft.pinnedFiles.filter((entry) => entry !== path)
+    })
+  }
+
   return (
     <div class="exp-hotlist">
       <h2>{ctx.t("hotlist.title")}</h2>
@@ -354,9 +366,14 @@ export function HotlistPanel(props: {
         <h3>{ctx.t("hotlist.favorites")}</h3>
         <For each={prefs().favorites}>
           {(favorite) => (
-            <button type="button" class="exp-hotlist-item" onClick={() => { props.onClose(); props.onOpenDir(favorite.path) }}>
-              {favorite.name}
-            </button>
+            <span class="exp-hotlist-row">
+              <button type="button" class="exp-hotlist-item" onClick={() => { props.onClose(); props.onOpenDir(favorite.path) }}>
+                {favorite.name}
+              </button>
+              <button type="button" class="exp-hotlist-remove" aria-label="remove" onClick={() => removeFavorite(favorite.id)}>
+                ×
+              </button>
+            </span>
           )}
         </For>
       </div>
@@ -364,9 +381,14 @@ export function HotlistPanel(props: {
         <h3>{ctx.t("hotlist.pinned")}</h3>
         <For each={prefs().pinnedFiles}>
           {(path) => (
-            <button type="button" class="exp-hotlist-item" onClick={() => { props.onClose(); props.onOpenFile(path) }}>
-              {path.split(/[\\/]/).pop()}
-            </button>
+            <span class="exp-hotlist-row">
+              <button type="button" class="exp-hotlist-item" onClick={() => { props.onClose(); props.onOpenFile(path) }}>
+                {path.split(/[\\/]/).pop()}
+              </button>
+              <button type="button" class="exp-hotlist-remove" aria-label="remove" onClick={() => removePinned(path)}>
+                ×
+              </button>
+            </span>
           )}
         </For>
       </div>

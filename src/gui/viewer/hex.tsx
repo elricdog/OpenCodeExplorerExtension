@@ -235,6 +235,21 @@ export function HexViewer(props: { path: string; edit?: boolean }) {
           <button type="button" title={ctx.t("hex.search")} onClick={searchBytes}>
             ⌕
           </button>
+          <button
+            type="button"
+            title={ctx.t("viewer.copy")}
+            onClick={() => {
+              const text = rows()
+                .map((row) => `${row.offset.toString(16).padStart(8, "0")}  ${row.bytes.map((b) => b.toString(16).padStart(2, "0")).join(" ")}`)
+                .join("\n")
+              void navigator.clipboard
+                .writeText(text)
+                .then(() => ctx.toast.show({ title: ctx.t("edit.copied") }))
+                .catch(() => ctx.toast.show({ title: ctx.t("edit.copyFailed"), variant: "error" }))
+            }}
+          >
+            ⧉
+          </button>
           <Show when={needle() && found === undefined}>
             <span class="exp-viewer-warn">{ctx.t("hex.notFound")}</span>
           </Show>

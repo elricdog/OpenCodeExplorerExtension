@@ -210,6 +210,26 @@ export function ImageViewer(props: { path: string }) {
         <button type="button" title={ctx.t("image.rotate")} onClick={() => setRotation((value) => (value + 90) % 360)}>
           ⟳
         </button>
+        <button
+          type="button"
+          title="zoom -"
+          onClick={() => {
+            setZoom("full")
+            setScale((value) => Math.max(0.2, value * 0.8))
+          }}
+        >
+          −
+        </button>
+        <button
+          type="button"
+          title="zoom +"
+          onClick={() => {
+            setZoom("full")
+            setScale((value) => Math.min(8, value * 1.25))
+          }}
+        >
+          +
+        </button>
         <span class="exp-viewer-count">{dimensions()}</span>
         <span class="exp-viewer-count">{exif()}</span>
         <span class="exp-viewer-count">{Math.round(scale() * 100)}%</span>
