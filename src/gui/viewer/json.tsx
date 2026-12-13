@@ -1,15 +1,16 @@
-import { Show, createSignal, onMount } from "solid-js"
+import { For, Show, createSignal, onMount } from "solid-js"
 import { usePlugin } from "@opencode/plugin/gui"
 import { Explorer } from "../../rpc.js"
 import type { FsReadTextResult } from "../../rpc.js"
 import type { definition } from "../definition.js"
 
-/** JSON viewer: pretty-printed tree as text (invalid JSON falls back to raw). */
+/** JSON viewer: collapsible pretty-printed tree (invalid JSON falls back to raw). */
 export function JsonViewer(props: { path: string }) {
   const ctx = usePlugin<typeof definition>()
-  const [text, setText] = createSignal("")
+  const [lines, setLines] = createSignal<string[]>([])
   const [error, setError] = createSignal<string | undefined>(undefined)
   const [loading, setLoading] = createSignal(true)
+  const [collapsed, setCollapsed] = createSignal<ReadonlySet<number>>(new Set())
 
   onMount(async () => {
     try {
@@ -18,15 +19,54 @@ export function JsonViewer(props: { path: string }) {
         setError(result.error)
         return
       }
+      let text = result.text
       try {
-        setText(JSON.stringify(JSON.parse(result.text), null, 2))
+        text = JSON.stringify(JSON.parse(result.text), null, 2)
       } catch {
-        setText(result.text)
+        // Invalid JSON: show it raw.
       }
+      setLines(text.split("\n"))
     } finally {
       setLoading(false)
     }
   })
+
+  const toggle = (index: number) => {
+    const next = new Set(collapsed())
+    if (next.has(index)) next.delete(index)
+    else next.add(index)
+    setCollapsed(next)
+  }
+
+  /** Lines to render, skipping the bodies of collapsed nodes. */
+  const visible = (): { line: string; index: number; depth: number; open: boolean }[] => {
+    const all = lines()
+    const out: { line: string; index: number; depth: number; open: boolean }[] = []
+    let depth = 0
+    let skipUntilDepth: number | undefined
+    for (let index = 0; index < all.length; index += 1) {
+      const line = all[index]
+      const trimmed = line.trim()
+      const opens = trimmed.endsWith("{") || trimmed.endsWith("[")
+      const closes = trimmed.startsWith("}") || trimmed.startsWith("]")
+      if (skipUntilDepth !== undefined) {
+        // Still inside a collapsed node: track depth to know where it ends.
+        if (opens) depth += 1
+        if (closes) depth -= 1
+        if (depth <= skipUntilDepth) skipUntilDepth = undefined
+        continue
+      }
+      const isCollapsed = collapsed().has(index)
+      out.push({ line, index, depth, open: opens })
+      if (opens) {
+        if (isCollapsed) skipUntilDepth = depth
+        depth += 1
+      } else if (closes) {
+        depth -= 1
+      }
+    }
+    return out
+  }
 
   return (
     <div class="exp-viewer">
@@ -36,7 +76,23 @@ export function JsonViewer(props: { path: string }) {
       <Show when={error()}>
         <div class="exp-viewer-status exp-viewer-warn">{error()}</div>
       </Show>
-      <pre class="exp-viewer-json">{text()}</pre>
+      <div class="exp-viewer-json">
+        <For each={visible()}>
+          {(item) => (
+            <div
+              class="exp-json-line"
+              classList={{ open: item.open }}
+              style={{ "padding-left": `${item.depth * 12}px` }}
+              onClick={() => item.open && toggle(item.index)}
+            >
+              <Show when={item.open}>
+                <span class="exp-json-toggle">{collapsed().has(item.index) ? "▸" : "▾"}</span>
+              </Show>
+              {item.line}
+            </div>
+          )}
+        </For>
+      </div>
     </div>
   )
 }

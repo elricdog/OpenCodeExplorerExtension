@@ -29,7 +29,7 @@ function groupByFile(matches: SearchMatch[]): { path: string; relative: string; 
 /** Content search tab (Ctrl+Shift+F): plain or regex search with previews. */
 export function SearchView(props: SearchViewProps) {
   const ctx = usePlugin<typeof definition>()
-  const [query, setQuery] = createSignal("")
+  const [query, setQuery] = createSignal(ctx.stores.prefs.value.lastSearch)
   const [isRegex, setIsRegex] = createSignal(false)
   const [caseSensitive, setCaseSensitive] = createSignal(false)
   const [result, setResult] = createSignal<SearchInFilesResult | undefined>(undefined)
@@ -38,6 +38,9 @@ export function SearchView(props: SearchViewProps) {
   const run = async () => {
     const text = query().trim()
     if (!text) return
+    ctx.stores.prefs.update((draft) => {
+      draft.lastSearch = text
+    })
     setLoading(true)
     try {
       setResult(
@@ -48,6 +51,8 @@ export function SearchView(props: SearchViewProps) {
           caseSensitive: caseSensitive(),
         })) as SearchInFilesResult,
       )
+    } catch (error) {
+      setResult({ results: [], scanned: 0, truncated: false, error: error instanceof Error ? error.message : String(error) })
     } finally {
       setLoading(false)
     }

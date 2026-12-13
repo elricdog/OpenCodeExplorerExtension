@@ -50,8 +50,14 @@ export function Pane(props: PaneProps) {
     props.onOpenEntry(entry)
   }
 
-  const button = (label: string, hint: string, icon: string, run: () => void, disabled = false) => (
-    <button type="button" title={hint ? `${ctx.t(label)} (${hint})` : ctx.t(label)} onClick={run} disabled={disabled}>
+  const button = (label: string, hint: string, icon: string, run: () => void, disabled = false, spin = false) => (
+    <button
+      type="button"
+      title={hint ? `${ctx.t(label)} (${hint})` : ctx.t(label)}
+      onClick={run}
+      disabled={disabled}
+      classList={{ "exp-spin": spin }}
+    >
       {icon}
     </button>
   )
@@ -61,6 +67,11 @@ export function Pane(props: PaneProps) {
       class="exp-pane"
       classList={{ active: props.active }}
       onMouseDown={() => props.onActivate()}
+      onDblClick={(event) => {
+        // Double click on empty space creates a folder (Total Commander F7).
+        if ((event.target as HTMLElement).closest(".exp-row")) return
+        props.actions.mkdir()
+      }}
       data-side={store.side}
     >
       <div class="exp-pane-toolbar">
@@ -70,7 +81,7 @@ export function Pane(props: PaneProps) {
         {button("tool.delete", "F8", "🗑", () => props.actions.remove(), store.selectedEntries().length === 0)}
         {button("tool.edit", "F4", "✎", () => props.actions.edit(), store.cursorEntry()?.type !== "file")}
         {button("tool.quickview", "F3", "👁", () => props.actions.quickView())}
-        {button("tool.refresh", "", "↻", () => props.actions.refresh())}
+        {button("tool.refresh", "", "↻", () => props.actions.refresh(), store.loading(), store.loading())}
         {button("tool.hidden", "—", "◐", () => props.actions.toggleHidden())}
         {button("tool.help", "F1", "?", () => props.actions.help())}
       </div>
@@ -94,7 +105,16 @@ export function Pane(props: PaneProps) {
             <For each={crumbs(store.path())}>
               {(crumb) => (
                 <span class="exp-crumb-wrap">
-                  <button type="button" class="exp-crumb" title={crumb.path} onClick={() => void store.load(crumb.path)}>
+                  <button
+                    type="button"
+                    class="exp-crumb"
+                    title={crumb.path}
+                    onClick={(event) => {
+                      // Middle click copies the segment path.
+                      if (event.button === 1) props.actions.copyPath(crumb.path)
+                      else void store.load(crumb.path)
+                    }}
+                  >
                     {crumb.name}
                   </button>
                   \
@@ -174,6 +194,14 @@ export function Pane(props: PaneProps) {
           <Show when={store.selected().size > 0}>
             {" · "}
             {store.selected().size} ✓ {formatSize(selectedBytes(store))}
+          </Show>
+          <Show when={store.disk()}>
+            {(disk) => (
+              <span class="exp-pane-free" title={ctx.t("pane.free.desc")}>
+                {" · "}
+                {formatSize(disk().free)} {ctx.t("pane.free")}
+              </span>
+            )}
           </Show>
         </span>
       </div>

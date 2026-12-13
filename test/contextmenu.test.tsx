@@ -42,7 +42,12 @@ function makeCtx() {
         return api
       },
     },
-    stores: { prefs: { value: { showHidden: false }, update: (fn: (draft: { showHidden: boolean }) => void) => fn(ctx.stores.prefs.value) } },
+    stores: {
+      prefs: {
+        value: { showHidden: false, paneSort: {}, paneFilterHistory: {}, paneCursor: {}, lastSearch: "" },
+        update: (fn: (draft: Record<string, unknown>) => void) => fn(ctx.stores.prefs.value),
+      },
+    },
     dialogs: {
       confirm: vi.fn(async () => true),
       prompt: vi.fn(async () => "n"),

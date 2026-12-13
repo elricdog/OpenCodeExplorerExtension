@@ -97,7 +97,12 @@ function makeCtx(overrides: Record<string, (input: never) => Promise<unknown>> =
     },
     sessions: { list: () => [session], current: () => session },
     client,
-    stores: { prefs: { value: { showHidden: false } } },
+    stores: {
+      prefs: {
+        value: { showHidden: false, paneSort: {}, paneFilterHistory: {}, paneCursor: {}, lastSearch: "" },
+        update: (fn: (draft: Record<string, unknown>) => void) => fn(ctx.stores.prefs.value),
+      },
+    },
     dialogs: {
       confirm: vi.fn(async () => true),
       prompt: vi.fn(async () => "n"),

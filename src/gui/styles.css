@@ -801,3 +801,70 @@
   font-size: 11px;
   opacity: 0.7;
 }
+
+/* Refresh spin. */
+
+@keyframes exp-rotate {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.exp-spin {
+  display: inline-block;
+  animation: exp-rotate 0.9s linear infinite;
+}
+
+/* Small improvements: match highlight, copy buttons, JSON tree, hex search. */
+
+.exp-line-match {
+  background: rgba(214, 182, 60, 0.3);
+  box-shadow: inset 2px 0 0 #d6b63c;
+}
+
+.exp-md-copy {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  padding: 0 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  opacity: 0.7;
+}
+
+.exp-viewer-markdown pre {
+  position: relative;
+}
+
+.exp-json-line {
+  white-space: pre;
+  cursor: default;
+}
+
+.exp-json-line.open {
+  cursor: pointer;
+}
+
+.exp-json-toggle {
+  display: inline-block;
+  width: 12px;
+  opacity: 0.6;
+}
+
+.exp-hex-search {
+  width: 90px;
+  padding: 1px 5px;
+  font-family: var(--font-mono, monospace);
+  font-size: 11px;
+}
+
+.exp-table-head {
+  cursor: pointer;
+}
+
+.exp-pane-free {
+  opacity: 0.7;
+}
+
+.exp-help-toc-item.cursor {
+  background: var(--hover, rgba(128, 128, 128, 0.12));
+}

@@ -123,7 +123,10 @@ export function TextViewer(props: { path: string; edit?: boolean }) {
     if (list.length === 0) return
     const next = (matchIndex() + step + list.length) % list.length
     setMatchIndex(next)
-    scrollToLine(list[next])
+    // Center the matched line in the viewport.
+    const top = Math.max(0, list[next] * rowHeight() - viewport() / 2 + rowHeight() / 2)
+    setScrollTop(top)
+    scrollRef?.scrollTo({ top })
   }
 
   const gotoLine = () => {

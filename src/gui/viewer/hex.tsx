@@ -35,6 +35,9 @@ export function HexViewer(props: { path: string; edit?: boolean }) {
   const [selOffset, setSelOffset] = createSignal(0)
   const [selValue, setSelValue] = createSignal("")
   const [saving, setSaving] = createSignal(false)
+  const [needle, setNeedle] = createSignal("")
+  const [found, setFound] = createSignal<number | undefined>(undefined)
+  let scrollRef: HTMLDivElement | undefined
 
   const load = async () => {
     setLoading(true)
@@ -75,6 +78,28 @@ export function HexViewer(props: { path: string; edit?: boolean }) {
   const selectByte = (offset: number) => {
     setSelOffset(offset)
     setSelValue(bytes()[offset]?.toString(16).padStart(2, "0") ?? "")
+  }
+
+  /** Finds the needle (hex string) in the buffer and jumps to it. */
+  const searchBytes = () => {
+    const hex = needle().trim().replace(/[^0-9a-fA-F]/g, "")
+    if (hex.length === 0) {
+      setFound(undefined)
+      return
+    }
+    const data = bytes()
+    const pattern = new Uint8Array(Math.floor(hex.length / 2))
+    for (let index = 0; index < pattern.length; index += 1) pattern[index] = Number.parseInt(hex.slice(index * 2, index * 2 + 2), 16)
+    outer: for (let offset = 0; offset + pattern.length <= data.length; offset += 1) {
+      for (let byte = 0; byte < pattern.length; byte += 1) {
+        if (data[offset + byte] !== pattern[byte]) continue outer
+      }
+      setFound(offset)
+      selectByte(offset)
+      scrollRef?.scrollTo({ top: Math.max(0, (offset >> 4) * 18 - 80) })
+      return
+    }
+    setFound(undefined)
   }
 
   const applyByte = () => {
@@ -131,6 +156,22 @@ export function HexViewer(props: { path: string; edit?: boolean }) {
           <span class="exp-viewer-warn">{error()}</span>
         </Show>
         <span class="exp-viewer-actions">
+          <input
+            class="exp-hex-search"
+            type="text"
+            placeholder={ctx.t("hex.search")}
+            value={needle()}
+            onInput={(event) => setNeedle(event.currentTarget.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") searchBytes()
+            }}
+          />
+          <button type="button" title={ctx.t("hex.search")} onClick={searchBytes}>
+            ⌕
+          </button>
+          <Show when={needle() && found === undefined}>
+            <span class="exp-viewer-warn">{ctx.t("hex.notFound")}</span>
+          </Show>
           <Show when={editing()}>
             <input
               class="exp-hex-offset-input"
@@ -169,7 +210,7 @@ export function HexViewer(props: { path: string; edit?: boolean }) {
       <Show when={loading()}>
         <div class="exp-viewer-status">…</div>
       </Show>
-      <div class="exp-viewer-hex">
+      <div ref={scrollRef} class="exp-viewer-hex">
         <For each={rows()}>
           {(row) => (
             <div class="exp-hex-row">

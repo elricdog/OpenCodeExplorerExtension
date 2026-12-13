@@ -35,13 +35,37 @@ export function base64ToBytes(data: string): Uint8Array {
   return bytes
 }
 
-/** Image viewer with fit/100% zoom. */
+/** Image viewer with fit/100% zoom, wheel zoom and drag panning. */
 export function ImageViewer(props: { path: string }) {
   const ctx = usePlugin<typeof definition>()
   const [url, setUrl] = createSignal<string | undefined>(undefined)
   const [error, setError] = createSignal<string | undefined>(undefined)
   const [zoom, setZoom] = createSignal<"fit" | "full">("fit")
+  const [scale, setScale] = createSignal(1)
+  const [offset, setOffset] = createSignal({ x: 0, y: 0 })
   let objectUrl: string | undefined
+  let drag: { x: number; y: number; ox: number; oy: number } | undefined
+
+  const onWheel = (event: WheelEvent) => {
+    event.preventDefault()
+    setScale((value) => Math.min(8, Math.max(0.2, value * (event.deltaY < 0 ? 1.15 : 0.87))))
+  }
+
+  const onDown = (event: MouseEvent) => {
+    if (zoom() !== "full") return
+    drag = { x: event.clientX, y: event.clientY, ox: offset().x, oy: offset().y }
+    const onMove = (move: MouseEvent) => {
+      if (!drag) return
+      setOffset({ x: drag.ox + (move.clientX - drag.x), y: drag.oy + (move.clientY - drag.y) })
+    }
+    const onUp = () => {
+      drag = undefined
+      window.removeEventListener("mousemove", onMove)
+      window.removeEventListener("mouseup", onUp)
+    }
+    window.addEventListener("mousemove", onMove)
+    window.addEventListener("mouseup", onUp)
+  }
 
   onMount(async () => {
     const rpc = (input: { path: string; offset: number; maxBytes: number }) =>
@@ -63,13 +87,28 @@ export function ImageViewer(props: { path: string }) {
         <button type="button" onClick={() => setZoom(zoom() === "fit" ? "full" : "fit")}>
           {zoom() === "fit" ? "100%" : ctx.t("viewer.fit")}
         </button>
+        <button type="button" title={ctx.t("viewer.zoomReset")} onClick={() => { setScale(1); setOffset({ x: 0, y: 0 }) }}>
+          1:1
+        </button>
+        <span class="exp-viewer-count">{Math.round(scale() * 100)}%</span>
       </div>
       <Show when={error()}>
         <div class="exp-viewer-status exp-viewer-warn">{error()}</div>
       </Show>
       <Show when={url()}>
-        <div class="exp-viewer-image" classList={{ full: zoom() === "full" }}>
-          <img src={url()} alt={props.path} />
+        <div
+          class="exp-viewer-image"
+          classList={{ full: zoom() === "full" }}
+          onWheel={onWheel}
+          onMouseDown={onDown}
+        >
+          <img
+            src={url()}
+            alt={props.path}
+            style={{
+              transform: `translate(${offset().x}px, ${offset().y}px) scale(${zoom() === "full" ? scale() : 1})`,
+            }}
+          />
         </div>
       </Show>
     </div>

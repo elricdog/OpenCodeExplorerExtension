@@ -29,6 +29,14 @@ export const PrefsSchema = Schema.Struct({
   viewerWrap: Schema.Boolean,
   /** Send deletions to the recycle bin instead of removing them permanently. */
   useRecycleBin: Schema.Boolean,
+  /** Per-side sort spec ("col:dir"), remembered across remounts. */
+  paneSort: Schema.Record(Schema.String, Schema.String),
+  /** Per-side quick-filter history. */
+  paneFilterHistory: Schema.Record(Schema.String, Schema.Array(Schema.String)),
+  /** Per-side remembered cursor entry name. */
+  paneCursor: Schema.Record(Schema.String, Schema.String),
+  /** Last content-search query. */
+  lastSearch: Schema.String,
 })
 
 export type Prefs = typeof PrefsSchema.Type
@@ -64,6 +72,8 @@ export const definition = Plugin.define({
       "column.size": "Size",
       "column.date": "Date",
       "filter.placeholder": "Filter…",
+      "pane.free": "free",
+      "pane.free.desc": "Free space on the current filesystem",
       "error.load": "Could not load the directory",
       "empty": "Empty directory",
       "toast.noSession": "No active session",
@@ -91,6 +101,8 @@ export const definition = Plugin.define({
       "menu.edit": "Edit",
       "menu.quickview": "Quick view",
       "menu.copy": "Copy",
+      "menu.copyPath": "Copy path",
+      "menu.copyName": "Copy name",
       "menu.cut": "Cut",
       "menu.paste": "Paste",
       "menu.rename": "Rename",
@@ -185,6 +197,8 @@ export const definition = Plugin.define({
       "column.size": "Mida",
       "column.date": "Data",
       "filter.placeholder": "Filtre…",
+      "pane.free": "lliure",
+      "pane.free.desc": "Espai lliure del sistema de fitxers actual",
       "error.load": "No s'ha pogut carregar el directori",
       "empty": "Directori buit",
       "toast.noSession": "Sense sessió activa",
@@ -212,6 +226,8 @@ export const definition = Plugin.define({
       "menu.edit": "Editar",
       "menu.quickview": "Vista ràpida",
       "menu.copy": "Copiar",
+      "menu.copyPath": "Copia camí",
+      "menu.copyName": "Copia nom",
       "menu.cut": "Retallar",
       "menu.paste": "Enganxar",
       "menu.rename": "Reanomenar",
@@ -289,6 +305,10 @@ export const definition = Plugin.define({
       viewerFontSize: 13,
       viewerWrap: false,
       useRecycleBin: false,
+      paneSort: {},
+      paneFilterHistory: {},
+      paneCursor: {},
+      lastSearch: "",
     }),
   },
 })

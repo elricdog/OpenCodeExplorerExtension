@@ -639,6 +639,27 @@ export const Explorer = Rpc.define({
         additionalProperties: false,
       },
     },
+    diskFree: {
+      input: {
+        type: "object",
+        properties: {
+          /** Absolute path whose drive (or filesystem) free space is reported. */
+          path: { type: "string" },
+        },
+        required: ["path"],
+        additionalProperties: false,
+      },
+      output: {
+        type: "object",
+        properties: {
+          free: { type: "number" },
+          total: { type: "number" },
+          error: { type: "string" },
+        },
+        required: ["free", "total"],
+        additionalProperties: false,
+      },
+    },
     recycle: {
       input: {
         type: "object",

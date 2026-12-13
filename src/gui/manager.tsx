@@ -26,6 +26,7 @@ export interface PaneActions {
   refresh: () => void
   toggleHidden: () => void
   help: () => void
+  copyPath: (text: string) => void
 }
 
 /** Dual-pane file manager, Total Commander / Midnight Commander style. */
@@ -39,8 +40,38 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
   }
 
   const showHidden = () => ctx.stores.prefs.value.showHidden
-  const left = createPane("left", { showHidden, rpc: (method, input) => call(method, input) as Promise<never> })
-  const right = createPane("right", { showHidden, rpc: (method, input) => call(method, input) as Promise<never> })
+
+  // Persistence hooks: sort spec, filter history and cursor name per side.
+  const prefs = ctx.stores.prefs
+  const saved = {
+    sort: (side: "left" | "right") => {
+      const raw = prefs.value.paneSort[side]
+      const match = /^(\w+):(-?1)$/.exec(raw ?? "")
+      if (!match) return undefined
+      const col = match[1]
+      if (col === "name" || col === "size" || col === "date") {
+        return { col: col as "name" | "size" | "date", dir: (match[2] === "-1" ? -1 : 1) as 1 | -1 }
+      }
+      return undefined
+    },
+    saveSort: (side: "left" | "right", col: "name" | "size" | "date", dir: 1 | -1) =>
+      prefs.update((draft) => {
+        draft.paneSort[side] = `${col}:${dir}`
+      }),
+    filterHistory: (side: "left" | "right") => Array.from(prefs.value.paneFilterHistory[side] ?? []),
+    saveFilterHistory: (side: "left" | "right", list: string[]) =>
+      prefs.update((draft) => {
+        draft.paneFilterHistory[side] = list
+      }),
+    cursorName: (side: "left" | "right") => prefs.value.paneCursor[side],
+    saveCursorName: (side: "left" | "right", name: string) =>
+      prefs.update((draft) => {
+        draft.paneCursor[side] = name
+      }),
+  }
+
+  const left = createPane("left", { showHidden, saved, rpc: (method, input) => call(method, input) as Promise<never> })
+  const right = createPane("right", { showHidden, saved, rpc: (method, input) => call(method, input) as Promise<never> })
 
   const [active, setActive] = createSignal<"left" | "right">("left")
   const [quickView, setQuickView] = createSignal(false)
@@ -182,6 +213,8 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
       { label: ctx.t("menu.cut"), hint: "Ctrl+X", run: () => clipSet("move") },
       { label: ctx.t("menu.paste"), hint: "Ctrl+V", disabled: !clip(), run: () => void paste() },
       { separator: true },
+      { label: ctx.t("menu.copyPath"), disabled: !one, run: () => one && actions.copyPath(one.path) },
+      { label: ctx.t("menu.copyName"), disabled: !one, run: () => one && actions.copyPath(one.name) },
       {
         label: ctx.t("menu.rename"),
         hint: "F2",
@@ -254,6 +287,12 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
       draft.showHidden = !draft.showHidden
     }),
     help: () => openHelp(ctx),
+    copyPath: (text: string) => {
+      void navigator.clipboard
+        .writeText(text)
+        .then(() => ctx.toast.show({ title: ctx.t("edit.copied") }))
+        .catch(() => ctx.toast.show({ title: ctx.t("edit.copyFailed"), variant: "error" }))
+    },
   }
 
   const onKeyDown = (event: KeyboardEvent) => {
@@ -359,6 +398,14 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
       event.preventDefault()
       if (store.filter()) store.setFilter("")
       else store.clearSelection()
+      return
+    }
+
+    // Focus the active pane's quick filter.
+    if (ctrl && (key === "l" || key === "L")) {
+      event.preventDefault()
+      const input = container?.querySelector(".exp-pane.active .exp-filter") as HTMLInputElement | null
+      input?.focus()
       return
     }
 

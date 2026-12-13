@@ -13,8 +13,30 @@ export function MarkdownViewer(props: { path: string }) {
   const [loading, setLoading] = createSignal(true)
   let markdownEl: HTMLDivElement | undefined
   createEffect(() => {
-    if (markdownEl) markdownEl.innerHTML = html()
+    if (!markdownEl) return
+    markdownEl.innerHTML = html()
+    // Add a copy button to every rendered code block.
+    for (const pre of Array.from(markdownEl.querySelectorAll("pre"))) {
+      if (pre.querySelector(".exp-md-copy")) continue
+      const button = document.createElement("button")
+      button.type = "button"
+      button.className = "exp-md-copy"
+      button.textContent = "⧉"
+      button.title = ctx.t("viewer.copy")
+      pre.appendChild(button)
+    }
   })
+
+  const onClick = (event: MouseEvent) => {
+    const button = (event.target as HTMLElement).closest(".exp-md-copy")
+    if (!button) return
+    const pre = button.closest("pre")
+    const code = pre?.querySelector("code")
+    void navigator.clipboard
+      .writeText(code?.textContent ?? pre?.textContent ?? "")
+      .then(() => ctx.toast.show({ title: ctx.t("edit.copied") }))
+      .catch(() => ctx.toast.show({ title: ctx.t("edit.copyFailed"), variant: "error" }))
+  }
 
   onMount(async () => {
     try {
@@ -34,7 +56,7 @@ export function MarkdownViewer(props: { path: string }) {
       <Show when={loading()}>
         <div class="exp-viewer-status">…</div>
       </Show>
-      <div class="exp-viewer-markdown" ref={markdownEl} />
+      <div class="exp-viewer-markdown" ref={markdownEl} onClick={onClick} />
     </div>
   )
 }

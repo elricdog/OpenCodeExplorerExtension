@@ -31,6 +31,8 @@ export function fuzzyScore(name: string, query: string): number | undefined {
 
 const MAX_SHOWN = 50
 
+
+
 /** Quick open tab (Ctrl+Shift+O): fuzzy search over the project files. */
 export function QuickOpenView(props: QuickOpenViewProps) {
   const ctx = usePlugin<typeof definition>()
@@ -49,6 +51,28 @@ export function QuickOpenView(props: QuickOpenViewProps) {
       }
     })()
   })
+
+  /** Splits a name into chunks, marking the characters the query matched. */
+  const highlighted = (name: string): { text: string; bold: boolean }[] => {
+    const text = query().trim()
+    if (!text) return [{ text: name, bold: false }]
+    const matched = new Set<number>()
+    let cursor = 0
+    for (const char of text) {
+      const index = name.toLowerCase().indexOf(char, cursor)
+      if (index < 0) break
+      matched.add(index)
+      cursor = index + 1
+    }
+    const chunks: { text: string; bold: boolean }[] = []
+    for (const [index, char] of Array.from(name).entries()) {
+      const bold = matched.has(index)
+      const last = chunks[chunks.length - 1]
+      if (last && last.bold === bold) last.text += char
+      else chunks.push({ text: char, bold })
+    }
+    return chunks
+  }
 
   const matches = () => {
     const text = query().trim()
@@ -103,7 +127,9 @@ export function QuickOpenView(props: QuickOpenViewProps) {
               onClick={() => open(name)}
               onMouseEnter={() => setCursor(index())}
             >
-              {name}
+              <For each={highlighted(name)}>
+                {(chunk) => (chunk.bold ? <b>{chunk.text}</b> : <span>{chunk.text}</span>)}
+              </For>
             </div>
           )}
         </For>

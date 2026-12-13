@@ -27,6 +27,8 @@ export interface PaneStore {
   /** Git status of the current directory's repository, keyed by absolute path. */
   git: Accessor<ReadonlyMap<string, string>>
   gitStatusOf(path: string): string | undefined
+  /** Free/total bytes of the current filesystem, when available. */
+  disk(): { free: number; total: number } | undefined
   load(target?: string, options?: { history?: boolean }): Promise<void>
   cd(entry: FsEntry): Promise<void>
   up(): Promise<void>
@@ -73,6 +75,15 @@ export function formatDate(mtimeMs: number): string {
 interface LoadContext {
   showHidden: () => boolean
   rpc: <T>(method: string, input: Record<string, unknown>) => Promise<T>
+  /** Optional persistence hooks (sort, filter history, cursor name) per side. */
+  saved?: {
+    sort(side: PaneSide): { col: "name" | "size" | "date"; dir: 1 | -1 } | undefined
+    saveSort(side: PaneSide, col: "name" | "size" | "date", dir: 1 | -1): void
+    filterHistory(side: PaneSide): string[]
+    saveFilterHistory(side: PaneSide, list: string[]): void
+    cursorName(side: PaneSide): string | undefined
+    saveCursorName(side: PaneSide, name: string): void
+  }
 }
 
 /**
@@ -93,9 +104,11 @@ export function createPane(side: PaneSide, context: LoadContext): PaneStore {
   const [history, setHistory] = createSignal<string[]>([])
   const [historyIndex, setHistoryIndex] = createSignal(-1)
   const [git, setGit] = createSignal<ReadonlyMap<string, string>>(new Map())
-  const [sortCol, setSortCol] = createSignal<"name" | "size" | "date">("name")
-  const [sortDir, setSortDir] = createSignal<1 | -1>(1)
-  const [filterHistory, setFilterHistory] = createSignal<string[]>([])
+  const savedSort = context.saved?.sort(side)
+  const [sortCol, setSortCol] = createSignal<"name" | "size" | "date">(savedSort?.col ?? "name")
+  const [sortDir, setSortDir] = createSignal<1 | -1>(savedSort?.dir ?? 1)
+  const [filterHistory, setFilterHistory] = createSignal<string[]>(context.saved?.filterHistory(side) ?? [])
+  const [disk, setDisk] = createSignal<{ free: number; total: number } | undefined>(undefined)
 
   // Plain derived reads (not memos): they stay correct under every solid-js
   // build and the lists are small enough to filter per render.
@@ -105,11 +118,14 @@ export function createPane(side: PaneSide, context: LoadContext): PaneStore {
   }
 
   const setSort = (column: "name" | "size" | "date") => {
-    if (sortCol() === column) setSortDir((dir) => (dir === 1 ? -1 : 1))
+    let dir: 1 | -1
+    if (sortCol() === column) dir = sortDir() === 1 ? -1 : 1
     else {
       setSortCol(column)
-      setSortDir(1)
+      dir = 1
     }
+    setSortDir(dir)
+    context.saved?.saveSort(side, column, dir)
   }
 
   const entries = () => {
@@ -145,7 +161,9 @@ export function createPane(side: PaneSide, context: LoadContext): PaneStore {
     if (!trimmed) return
     const history = filterHistory().filter((entry) => entry !== trimmed)
     history.push(trimmed)
-    setFilterHistory(history.slice(-10))
+    const kept = history.slice(-10)
+    setFilterHistory(kept)
+    context.saved?.saveFilterHistory(side, kept)
   }
 
   const atDrives = () => path() === ""
@@ -194,7 +212,10 @@ export function createPane(side: PaneSide, context: LoadContext): PaneStore {
       setParent(result.parent)
       setHome(result.home)
       setError(result.error)
-      setCursor(0)
+      // Restore the cursor by entry name when the pane remembers it.
+      const remembered = context.saved?.cursorName(side)
+      const restored = remembered ? result.entries.findIndex((entry) => entry.name === remembered) : -1
+      setCursor(restored >= 0 ? restored : 0)
       setSelected(new Set<string>())
       setFilter("")
       if (options?.history !== false) {
@@ -205,6 +226,11 @@ export function createPane(side: PaneSide, context: LoadContext): PaneStore {
       }
       void loadDetails(result.entries)
       void loadGit(next)
+      if (next) {
+        void context.rpc<{ free: number; total: number }>("diskFree", { path: next }).then(setDisk).catch(() => setDisk(undefined))
+      } else {
+        setDisk(undefined)
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
     } finally {
@@ -235,7 +261,12 @@ export function createPane(side: PaneSide, context: LoadContext): PaneStore {
     return load(history()[index + 1], { history: false })
   }
 
-  const setCursorSafe = (index: number) => setCursor(clampCursor(index, entries().length))
+  const setCursorSafe = (index: number) => {
+    const next = clampCursor(index, entries().length)
+    setCursor(next)
+    const name = entries()[next]?.name
+    if (name) context.saved?.saveCursorName(side, name)
+  }
 
   const moveCursor = (delta: number) => setCursorSafe(cursor() + delta)
 
@@ -299,6 +330,7 @@ export function createPane(side: PaneSide, context: LoadContext): PaneStore {
     atDrives,
     git,
     gitStatusOf: (path: string) => git().get(normPath(path)),
+    disk,
     load,
     cd,
     up,

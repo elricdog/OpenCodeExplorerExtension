@@ -142,6 +142,24 @@ export function openHelp(ctx: Ctx): void {
       event.preventDefault()
     }
 
+    const [tocIndex, setTocIndex] = createSignal(0)
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault()
+        dialog.close()
+        return
+      }
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault()
+        setTocIndex((value) => (value + (event.key === "ArrowDown" ? 1 : -1) + SECTIONS.length) % SECTIONS.length)
+        return
+      }
+      if (event.key === "Enter") {
+        event.preventDefault()
+        jump(SECTIONS[tocIndex()].id)
+      }
+    }
+
     return (
       <div
         ref={root}
@@ -149,6 +167,7 @@ export function openHelp(ctx: Ctx): void {
         tabIndex={-1}
         onMouseDown={keepFocus}
         onClick={(event) => event.stopPropagation()}
+        onKeyDown={onKeyDown}
       >
         <div class="exp-help-side">
           <input
@@ -160,8 +179,16 @@ export function openHelp(ctx: Ctx): void {
           />
           <nav class="exp-help-toc">
             <For each={SECTIONS}>
-              {(section) => (
-                <button type="button" class="exp-help-toc-item" onClick={() => jump(section.id)}>
+              {(section, index) => (
+                <button
+                  type="button"
+                  class="exp-help-toc-item"
+                  classList={{ cursor: index() === tocIndex() }}
+                  onClick={() => {
+                    setTocIndex(index())
+                    jump(section.id)
+                  }}
+                >
                   {section.title[lang()]}
                 </button>
               )}

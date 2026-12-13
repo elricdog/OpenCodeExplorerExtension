@@ -929,6 +929,34 @@ async function gitDiffImpl(file: string): Promise<{ diff: string; error?: string
   }
 }
 
+// --- Disk free space ----------------------------------------------------------------
+
+/** Free and total bytes of the filesystem holding `file`. */
+async function diskFreeImpl(file: string): Promise<{ free: number; total: number; error?: string }> {
+  try {
+    if (process.platform === "win32") {
+      const drive = path.parse(file).root.replace(/\\$/, "") // "C:"
+      const { stdout } = await execFileAsync(
+        "powershell.exe",
+        [
+          "-NoProfile",
+          "-Command",
+          `Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='${drive}'" | ForEach-Object { "$($_.FreeSpace),$($_.Size)" }`,
+        ],
+        { timeout: 15_000, windowsHide: true },
+      )
+      const [free, total] = stdout.trim().split(",").map(Number)
+      if (!Number.isFinite(free) || !Number.isFinite(total)) return { free: 0, total: 0, error: "unavailable" }
+      return { free, total }
+    }
+    const stat = await fs.statfs(file || path.parse(file).root)
+    const blockSize = Number(stat.bsize)
+    return { free: Number(stat.bavail) * blockSize, total: Number(stat.blocks) * blockSize }
+  } catch (error) {
+    return { free: 0, total: 0, error: error instanceof Error ? error.message : String(error) }
+  }
+}
+
 // --- Recycle bin ------------------------------------------------------------------
 
 /** Sends paths to the Windows recycle bin (or the XDG trash elsewhere). */
@@ -1089,6 +1117,10 @@ export default Plugin.define({
       showInExplorer: async (input) => {
         const { path: requested } = (input ?? {}) as { path?: string }
         return showInExplorerImpl(requested ?? "")
+      },
+      diskFree: async (input) => {
+        const { path: requested } = (input ?? {}) as { path?: string }
+        return diskFreeImpl(requested ?? "")
       },
       recycle: async (input) => {
         const { paths } = (input ?? {}) as { paths?: string[] }

@@ -30,11 +30,34 @@ export function parseLine(line: string, delimiter: string): string[] {
   return fields
 }
 
-/** CSV/TSV viewer: table with a sticky header. */
+/** CSV/TSV viewer: table with a sticky header and sortable columns. */
 export function CsvViewer(props: { path: string }) {
   const ctx = usePlugin<typeof definition>()
   const [rows, setRows] = createSignal<string[][]>([])
   const [loading, setLoading] = createSignal(true)
+  const [sort, setSort] = createSignal<{ col: number; dir: 1 | -1 } | undefined>(undefined)
+
+  const toggleSort = (col: number) => {
+    setSort((current) =>
+      current && current.col === col ? { col, dir: current.dir === 1 ? -1 : 1 } : { col, dir: 1 },
+    )
+  }
+
+  const body = (): string[][] => {
+    const all = rows()
+    const state = sort()
+    if (!state || all.length < 2) return all
+    const [head, ...rest] = all
+    const sorted = [...rest].sort((a, b) => {
+      const va = a[state.col] ?? ""
+      const vb = b[state.col] ?? ""
+      const na = Number(va)
+      const nb = Number(vb)
+      const numeric = va.trim() !== "" && vb.trim() !== "" && Number.isFinite(na) && Number.isFinite(nb)
+      return state.dir * (numeric ? na - nb : va.localeCompare(vb))
+    })
+    return [head, ...sorted]
+  }
 
   onMount(async () => {
     try {
@@ -55,10 +78,20 @@ export function CsvViewer(props: { path: string }) {
         <div class="exp-viewer-status">…</div>
       </Show>
       <div class="exp-viewer-table">
-        <For each={rows()}>
+        <For each={body()}>
           {(row, index) => (
             <div class="exp-table-row" classList={{ head: index() === 0 }}>
-              <For each={row}>{(cell) => <span class="exp-table-cell">{cell}</span>}</For>
+              <For each={row}>
+                {(cell, col) =>
+                  index() === 0 ? (
+                    <span class="exp-table-cell exp-table-head" onClick={() => toggleSort(col())}>
+                      {cell} {sort()?.col === col() ? (sort()!.dir === 1 ? "▲" : "▼") : ""}
+                    </span>
+                  ) : (
+                    <span class="exp-table-cell">{cell}</span>
+                  )
+                }
+              </For>
             </div>
           )}
         </For>
