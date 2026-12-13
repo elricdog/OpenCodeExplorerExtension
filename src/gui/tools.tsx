@@ -379,7 +379,7 @@ export function HotlistPanel(props: {
       </div>
       <div class="exp-hotlist-section">
         <h3>{ctx.t("hotlist.pinned")}</h3>
-        <For each={prefs().pinnedFiles}>
+        <For each={prefs().pinnedFiles ?? []}>
           {(path) => (
             <span class="exp-hotlist-row">
               <button type="button" class="exp-hotlist-item" onClick={() => { props.onClose(); props.onOpenFile(path) }}>
@@ -402,7 +402,7 @@ export function HotlistPanel(props: {
           )}
         </For>
       </div>
-      <Show when={prefs().favorites.length === 0 && prefs().pinnedFiles.length === 0 && prefs().recentFiles.length === 0}>
+      <Show when={prefs().favorites.length === 0 && (prefs().pinnedFiles ?? []).length === 0 && prefs().recentFiles.length === 0}>
         <div class="exp-hotlist-item">{ctx.t("hotlist.empty")}</div>
       </Show>
     </div>

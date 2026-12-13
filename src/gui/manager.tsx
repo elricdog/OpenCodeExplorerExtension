@@ -674,7 +674,8 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
       const entry = store.cursorEntry()
       if (entry && entry.type === "file") {
         ctx.stores.prefs.update((draft) => {
-          const pinned = draft.pinnedFiles.filter((path) => path !== entry.path)
+          const current = draft.pinnedFiles ?? []
+          const pinned = current.filter((path) => path !== entry.path)
           draft.pinnedFiles = [entry.path, ...pinned].slice(0, 20)
         })
         ctx.toast.show({ title: ctx.t("toast.pinned", { path: entry.name }) })

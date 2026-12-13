@@ -98,8 +98,9 @@ export function QuickOpenView(props: QuickOpenViewProps) {
   const togglePin = (relative: string) => {
     const absolute = absoluteOf(relative)
     ctx.stores.prefs.update((draft) => {
-      const pinned = draft.pinnedFiles.filter((entry) => entry !== absolute)
-      if (draft.pinnedFiles.includes(absolute)) draft.pinnedFiles = pinned
+      const current = draft.pinnedFiles ?? []
+      const pinned = current.filter((entry) => entry !== absolute)
+      if (current.includes(absolute)) draft.pinnedFiles = pinned
       else draft.pinnedFiles = [absolute, ...pinned].slice(0, 20)
     })
   }
@@ -167,7 +168,7 @@ export function QuickOpenView(props: QuickOpenViewProps) {
                   togglePin(name)
                 }}
               >
-                {ctx.stores.prefs.value.pinnedFiles.includes(absoluteOf(name)) ? "★" : "☆"}
+                {(ctx.stores.prefs.value.pinnedFiles ?? []).includes(absoluteOf(name)) ? "★" : "☆"}
               </button>
               <For each={highlighted(name)}>
                 {(chunk) => (chunk.bold ? <b>{chunk.text}</b> : <span>{chunk.text}</span>)}

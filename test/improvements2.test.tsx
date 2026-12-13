@@ -335,7 +335,9 @@ describe("search and quick open batch 2", () => {
     setMockCtx(ctx)
     const el = mount(() => <QuickOpenView session={session} />)
     await vi.waitFor(() => {
-      const rows = Array.from(el.querySelectorAll(".exp-quickopen-row")).map((row) => row.textContent)
+      const rows = Array.from(el.querySelectorAll(".exp-quickopen-row")).map((row) =>
+        row.textContent?.replace(/[☆★]/g, ""),
+      )
       expect(rows).toEqual(["late.ts"])
     })
   })

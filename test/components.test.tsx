@@ -212,7 +212,9 @@ describe("QuickOpenView", () => {
     const input = el.querySelector(".exp-search-input") as HTMLInputElement
     type(input, "manager")
     await vi.waitFor(() => {
-      const rows = Array.from(el.querySelectorAll(".exp-quickopen-row")).map((row) => row.textContent)
+      const rows = Array.from(el.querySelectorAll(".exp-quickopen-row")).map((row) =>
+        row.textContent?.replace(/[☆★]/g, ""),
+      )
       expect(rows).toEqual(["src/manager.tsx"])
     })
   })
