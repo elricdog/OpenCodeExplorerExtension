@@ -11,6 +11,17 @@ export function JsonViewer(props: { path: string }) {
   const [error, setError] = createSignal<string | undefined>(undefined)
   const [loading, setLoading] = createSignal(true)
   const [collapsed, setCollapsed] = createSignal<ReadonlySet<number>>(new Set())
+  const [invalid, setInvalid] = createSignal(false)
+
+  const collapseAll = () => {
+    const open = new Set<number>()
+    lines().forEach((line, index) => {
+      const trimmed = line.trim()
+      if (trimmed.endsWith("{") || trimmed.endsWith("[")) open.add(index)
+    })
+    setCollapsed(open)
+  }
+  const expandAll = () => setCollapsed(new Set<number>())
 
   onMount(async () => {
     try {
@@ -22,8 +33,10 @@ export function JsonViewer(props: { path: string }) {
       let text = result.text
       try {
         text = JSON.stringify(JSON.parse(result.text), null, 2)
+        setInvalid(false)
       } catch {
-        // Invalid JSON: show it raw.
+        // Invalid JSON: show it raw with a warning.
+        setInvalid(true)
       }
       setLines(text.split("\n"))
     } finally {
@@ -95,6 +108,17 @@ export function JsonViewer(props: { path: string }) {
 
   return (
     <div class="exp-viewer">
+      <div class="exp-viewer-bar">
+        <Show when={invalid()}>
+          <span class="exp-viewer-warn">{ctx.t("json.invalid")}</span>
+        </Show>
+        <button type="button" title={ctx.t("json.collapseAll")} onClick={collapseAll}>
+          ▾
+        </button>
+        <button type="button" title={ctx.t("json.expandAll")} onClick={expandAll}>
+          ▸
+        </button>
+      </div>
       <Show when={loading()}>
         <div class="exp-viewer-status">…</div>
       </Show>

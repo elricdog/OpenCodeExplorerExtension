@@ -74,6 +74,13 @@ export function CsvViewer(props: { path: string }) {
 
   return (
     <div class="exp-viewer">
+      <div class="exp-viewer-bar">
+        <Show when={rows().length > 0}>
+          <span>
+            {rows().length - 1}×{rows()[0].length}
+          </span>
+        </Show>
+      </div>
       <Show when={loading()}>
         <div class="exp-viewer-status">…</div>
       </Show>

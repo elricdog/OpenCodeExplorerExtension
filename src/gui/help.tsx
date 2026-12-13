@@ -1,6 +1,6 @@
 import { For, Show, createMemo, createSignal, onMount, onCleanup } from "solid-js"
 import { usePlugin } from "@opencode/plugin/gui"
-import type { definition } from "./definition.js"
+import { VERSION, type definition } from "./definition.js"
 
 interface KeyRow {
   keys: string
@@ -229,6 +229,7 @@ export function HelpOverlay(props: { onClose: () => void }) {
             <p class="exp-help-empty">{ctx.t("help.empty")}</p>
           </Show>
         </div>
+        <span class="exp-help-version">v{VERSION}</span>
         <button type="button" class="exp-help-close" onClick={() => props.onClose()}>
           ✕
         </button>

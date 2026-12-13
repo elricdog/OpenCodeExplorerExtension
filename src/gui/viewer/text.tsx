@@ -4,6 +4,7 @@ import { usePlugin } from "@opencode/plugin/gui"
 import { Explorer } from "../../rpc.js"
 import type { FsReadTextResult } from "../../rpc.js"
 import type { definition } from "../definition.js"
+import { formatDate } from "../paneState.js"
 import { highlightLine } from "./highlight.js"
 import { languageOf } from "./kind.js"
 import { shikiLangOf, shikiLine } from "./shiki.js"
@@ -257,6 +258,9 @@ export function TextViewer(props: { path: string; edit?: boolean }) {
           <span>{total()} línies</span>
           <span>{result()!.encoding}</span>
           <span>{result()!.size} B</span>
+          <Show when={baseMtime() > 0}>
+            <span title={ctx.t("viewer.mtime")}>{formatDate(baseMtime())}</span>
+          </Show>
           <Show when={result()!.truncated}>
             <span class="exp-viewer-warn">{ctx.t("viewer.truncated")}</span>
           </Show>
@@ -320,6 +324,9 @@ export function TextViewer(props: { path: string; edit?: boolean }) {
           </button>
           <button type="button" title={ctx.t("viewer.copy")} onClick={copyAll}>
             ⧉
+          </button>
+          <button type="button" title={ctx.t("viewer.reload")} onClick={() => void load()}>
+            ↻
           </button>
           <Show when={!editing()}>
             <button

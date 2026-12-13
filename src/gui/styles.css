@@ -911,3 +911,29 @@
 .exp-hex-ascii-byte.selected {
   background: var(--selection, rgba(74, 144, 217, 0.4));
 }
+
+/* Batch 3: goto, sort footer, active toggles, help version. */
+
+.exp-hex-goto {
+  width: 70px;
+  padding: 1px 5px;
+  font-family: var(--font-mono, monospace);
+  font-size: 11px;
+}
+
+.exp-pane-sort {
+  opacity: 0.7;
+}
+
+.exp-search-toggle.active {
+  background: var(--selection, rgba(74, 144, 217, 0.35));
+  border-radius: 4px;
+}
+
+.exp-help-version {
+  position: absolute;
+  left: 12px;
+  bottom: 6px;
+  font-size: 10px;
+  opacity: 0.6;
+}

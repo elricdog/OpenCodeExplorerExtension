@@ -110,6 +110,12 @@ export function QuickOpenView(props: QuickOpenViewProps) {
     } else if (event.key === "ArrowUp") {
       event.preventDefault()
       setCursor((value) => Math.max(value - 1, 0))
+    } else if (event.key === "Home") {
+      event.preventDefault()
+      setCursor(0)
+    } else if (event.key === "End") {
+      event.preventDefault()
+      setCursor(list.length - 1)
     } else if (event.key === "Enter") {
       event.preventDefault()
       const name = list[cursor()]

@@ -174,7 +174,7 @@ function formatBytes(size: number): string {
 }
 
 /** F8: deletes the selection (or the cursor entry) after a clear confirmation. */
-export async function opDelete(deps: OpsDeps): Promise<void> {
+export async function opDelete(deps: OpsDeps, permanent = false): Promise<void> {
   const targets = deps.active.selectedEntries()
   if (targets.length === 0) return
   const ok = await deps.ctx.dialogs.confirm({
@@ -188,7 +188,7 @@ export async function opDelete(deps: OpsDeps): Promise<void> {
   })
   if (!ok) return
   const paths = targets.map((entry) => entry.path)
-  const useRecycle = deps.ctx.stores.prefs.value.useRecycleBin
+  const useRecycle = !permanent && deps.ctx.stores.prefs.value.useRecycleBin
   const result = (await deps.ctx.client.rpc(Explorer)[useRecycle ? "recycle" : "fsDelete"]({
     paths,
   })) as FsOpResult

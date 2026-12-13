@@ -43,6 +43,8 @@ export function ImageViewer(props: { path: string }) {
   const [zoom, setZoom] = createSignal<"fit" | "full">("fit")
   const [scale, setScale] = createSignal(1)
   const [offset, setOffset] = createSignal({ x: 0, y: 0 })
+  const [rotation, setRotation] = createSignal(0)
+  const [dimensions, setDimensions] = createSignal("")
   let objectUrl: string | undefined
   let drag: { x: number; y: number; ox: number; oy: number } | undefined
 
@@ -90,6 +92,10 @@ export function ImageViewer(props: { path: string }) {
         <button type="button" title={ctx.t("viewer.zoomReset")} onClick={() => { setScale(1); setOffset({ x: 0, y: 0 }) }}>
           1:1
         </button>
+        <button type="button" title={ctx.t("image.rotate")} onClick={() => setRotation((value) => (value + 90) % 360)}>
+          ⟳
+        </button>
+        <span class="exp-viewer-count">{dimensions()}</span>
         <span class="exp-viewer-count">{Math.round(scale() * 100)}%</span>
       </div>
       <Show when={error()}>
@@ -106,8 +112,12 @@ export function ImageViewer(props: { path: string }) {
           <img
             src={url()}
             alt={props.path}
+            onLoad={(event) => {
+              const img = event.currentTarget
+              setDimensions(`${img.naturalWidth}×${img.naturalHeight}`)
+            }}
             style={{
-              transform: `translate(${offset().x}px, ${offset().y}px) scale(${zoom() === "full" ? scale() : 1})`,
+              transform: `translate(${offset().x}px, ${offset().y}px) scale(${zoom() === "full" ? scale() : 1}) rotate(${rotation()}deg)`,
             }}
           />
         </div>

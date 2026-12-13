@@ -41,6 +41,9 @@ export const PrefsSchema = Schema.Struct({
   lastPaths: Schema.Record(Schema.String, Schema.String),
 })
 
+/** Plugin version, shown in the help overlay. */
+export const VERSION = "1.0.0"
+
 /** Factory defaults of the preferences store (used by «Restore defaults»). */
 export function defaultPrefs(): Prefs {
   return {
@@ -129,6 +132,15 @@ export const definition = Plugin.define({
       "col.resize": "Resize name column",
       "settings.reset": "Restore defaults",
       "settings.reset.desc": "Reset every Explorer preference to its factory value.",
+      "toast.bookmarked": "Bookmarked {path}",
+      "hex.goto": "Offset…",
+      "hex.base": "Offset base (hex/dec)",
+      "image.rotate": "Rotate 90°",
+      "json.collapseAll": "Collapse all",
+      "json.expandAll": "Expand all",
+      "json.invalid": "Invalid JSON",
+      "viewer.reload": "Reload",
+      "viewer.mtime": "Last modified",
       "menu.cut": "Cut",
       "menu.paste": "Paste",
       "menu.rename": "Rename",
@@ -258,6 +270,15 @@ export const definition = Plugin.define({
       "col.resize": "Redimensiona la columna de nom",
       "settings.reset": "Restaura valors per defecte",
       "settings.reset.desc": "Reinicia totes les preferències de l'Explorador als valors de fàbrica.",
+      "toast.bookmarked": "Marcada {path}",
+      "hex.goto": "Desplaçament…",
+      "hex.base": "Base dels offsets (hex/dec)",
+      "image.rotate": "Rotar 90°",
+      "json.collapseAll": "Col·lapsa tot",
+      "json.expandAll": "Expandeix tot",
+      "json.invalid": "JSON invàlid",
+      "viewer.reload": "Recarrega",
+      "viewer.mtime": "Darrera modificació",
       "menu.cut": "Retallar",
       "menu.paste": "Enganxar",
       "menu.rename": "Reanomenar",

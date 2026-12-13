@@ -83,11 +83,11 @@ export function SearchView(props: SearchViewProps) {
             if (event.key === "Enter") void run()
           }}
         />
-        <label class="exp-search-toggle">
+        <label class="exp-search-toggle" classList={{ active: isRegex() }}>
           <input type="checkbox" checked={isRegex()} onChange={(event) => setIsRegex(event.currentTarget.checked)} />
           .*
         </label>
-        <label class="exp-search-toggle">
+        <label class="exp-search-toggle" classList={{ active: caseSensitive() }}>
           <input type="checkbox" checked={caseSensitive()} onChange={(event) => setCaseSensitive(event.currentTarget.checked)} />
           Aa
         </label>

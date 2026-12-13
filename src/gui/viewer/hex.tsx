@@ -37,7 +37,17 @@ export function HexViewer(props: { path: string; edit?: boolean }) {
   const [saving, setSaving] = createSignal(false)
   const [needle, setNeedle] = createSignal("")
   const [found, setFound] = createSignal<number | undefined>(undefined)
+  const [gotoText, setGotoText] = createSignal("")
+  const [base, setBase] = createSignal<"hex" | "dec">("hex")
   let scrollRef: HTMLDivElement | undefined
+
+  const gotoOffset = () => {
+    const offset = Number.parseInt(gotoText(), 10)
+    if (!Number.isFinite(offset)) return
+    const clamped = Math.min(Math.max(offset, 0), Math.max(bytes().length - 1, 0))
+    selectByte(clamped)
+    scrollRef?.scrollTo({ top: Math.max(0, (clamped >> 4) * 18 - 80) })
+  }
 
   const load = async () => {
     setLoading(true)
@@ -157,6 +167,19 @@ export function HexViewer(props: { path: string; edit?: boolean }) {
         </Show>
         <span class="exp-viewer-actions">
           <input
+            class="exp-hex-goto"
+            type="text"
+            placeholder={ctx.t("hex.goto")}
+            value={gotoText()}
+            onInput={(event) => setGotoText(event.currentTarget.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") gotoOffset()
+            }}
+          />
+          <button type="button" title={ctx.t("hex.base")} onClick={() => setBase(base() === "hex" ? "dec" : "hex")}>
+            {base() === "hex" ? "hex" : "dec"}
+          </button>
+          <input
             class="exp-hex-search"
             type="text"
             placeholder={ctx.t("hex.search")}
@@ -214,7 +237,9 @@ export function HexViewer(props: { path: string; edit?: boolean }) {
         <For each={rows()}>
           {(row) => (
             <div class="exp-hex-row">
-              <span class="exp-hex-offset">{row.offset.toString(16).padStart(8, "0")}</span>
+              <span class="exp-hex-offset">
+                {base() === "hex" ? row.offset.toString(16).padStart(8, "0") : String(row.offset).padStart(String(bytes().length).length, " ")}
+              </span>
               <span class="exp-hex-bytes">
                 <For each={row.bytes}>
                   {(byte, index) => {

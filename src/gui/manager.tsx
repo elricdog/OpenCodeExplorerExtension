@@ -353,12 +353,12 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
     }
 
     // Cursor movement.
-    if (key === "ArrowUp") {
+    if (key === "ArrowUp" && !alt) {
       event.preventDefault()
       store.moveCursor(-1)
       return
     }
-    if (key === "ArrowDown") {
+    if (key === "ArrowDown" && !alt) {
       event.preventDefault()
       store.moveCursor(1)
       return
@@ -373,7 +373,7 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
       store.pageDown()
       return
     }
-    if (key === "Home" && !ctrl) {
+    if (key === "Home" && !ctrl && !alt) {
       event.preventDefault()
       store.goTop()
       return
@@ -385,7 +385,7 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
     }
 
     // Navigation.
-    if (key === "Enter") {
+    if (key === "Enter" && !alt) {
       event.preventDefault()
       const entry = store.cursorEntry()
       if (entry) openEntry(entry)
@@ -478,6 +478,46 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
     if (key === "F7") {
       event.preventDefault()
       void opMkdir(deps())
+      return
+    }
+    if (key === "F9") {
+      event.preventDefault()
+      ctx.stores.prefs.update((draft) => {
+        draft.showHidden = !draft.showHidden
+      })
+      return
+    }
+    if (alt && key === "Enter") {
+      event.preventDefault()
+      const entry = store.cursorEntry()
+      if (entry) void opProperties(ctx, entry)
+      return
+    }
+    if (alt && key === "ArrowUp") {
+      event.preventDefault()
+      void store.up()
+      return
+    }
+    if (alt && key === "Home") {
+      event.preventDefault()
+      void store.goHome()
+      return
+    }
+    if (ctrl && (key === "d" || key === "D")) {
+      event.preventDefault()
+      const dir = store.path()
+      if (!dir) return
+      ctx.stores.prefs.update((draft) => {
+        const favorites = draft.favorites.filter((favorite) => favorite.path !== dir)
+        favorites.unshift({ id: dir, name: dir.split(/[\\/]/).pop() ?? dir, path: dir })
+        draft.favorites = favorites.slice(0, 20)
+      })
+      ctx.toast.show({ title: ctx.t("toast.bookmarked", { path: dir }) })
+      return
+    }
+    if ((key === "Delete" || key === "F8") && event.shiftKey) {
+      event.preventDefault()
+      void opDelete(deps(), true)
       return
     }
     if (key === "F8" || key === "Delete") {

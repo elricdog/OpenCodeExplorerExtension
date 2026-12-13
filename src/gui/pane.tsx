@@ -53,6 +53,18 @@ export function Pane(props: PaneProps) {
 
   const onRowClick = (event: MouseEvent, index: number) => {
     props.onActivate()
+    if (event.button === 1) {
+      // Middle click copies the row path.
+      event.preventDefault()
+      const entry = store.entries()[index]
+      if (entry) props.actions.copyPath(entry.path)
+      return
+    }
+    // Alt ranges from the previous cursor, so it must run before setCursor.
+    if (event.altKey) {
+      store.rangeSelect(index)
+      return
+    }
     store.setCursor(index)
     if (event.ctrlKey) store.toggleSelect(index)
     else if (event.shiftKey) store.rangeSelect(index)
@@ -223,6 +235,10 @@ export function Pane(props: PaneProps) {
           }}
         />
         <span class="exp-pane-count">
+          <span class="exp-pane-sort" title={ctx.t("column.name")}>
+            {store.sortColumn() === "name" ? ctx.t("column.name") : store.sortColumn() === "size" ? ctx.t("column.size") : ctx.t("column.date")}
+            {store.sortDirection() === 1 ? "▲" : "▼"} ·{" "}
+          </span>
           {store.filter().trim() ? `${store.entries().length} de ${store.visibleCount()}` : store.entries().length}
           <Show when={store.selected().size > 0}>
             {" · "}
