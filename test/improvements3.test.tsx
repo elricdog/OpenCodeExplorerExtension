@@ -346,12 +346,12 @@ describe("search/quickopen/help batch 3", () => {
     container.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "End" }))
     await vi.waitFor(() => {
       const cursor = el.querySelector(".exp-quickopen-row.cursor")
-      expect(cursor?.textContent).toBe("src/c.ts")
+      expect(cursor?.textContent?.replace(/[☆★]/g, "")).toBe("src/c.ts")
     })
     container.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "Home" }))
     await vi.waitFor(() => {
       const cursor = el.querySelector(".exp-quickopen-row.cursor")
-      expect(cursor?.textContent).toBe("src/a.ts")
+      expect(cursor?.textContent?.replace(/[☆★]/g, "")).toBe("src/a.ts")
     })
   })
 
