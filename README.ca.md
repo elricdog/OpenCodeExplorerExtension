@@ -49,6 +49,29 @@ Tot s'executa localment: els fitxers es llegeixen a través de l'API del servido
 | Settings | Pàgina pròpia: fitxers ocults, editor extern, carpeta d'inici, mida de lletra del visor i ajust de línia |
 | Idiomes | Anglès i català, seguint l'idioma de l'app |
 
+### Novetats d'aquesta versió (20 millores)
+
+1. **Arrossega i deixa anar entre panells** — arrossega elements a l'altre panell per copiar; `Ctrl`+deixa mou.
+2. **Reanomenar en lote** — diàleg amb mode prefix/sufix o regex, previsualització en viu i comptador.
+3. **Refresc automàtica** — opcional: els panells es recarreguen cada 5 segons.
+4. **Cerca i reemplaça** — reemplaça en un directori amb previsualització per fitxer i còpies `.bak` opcionals.
+5. **Mode arbre/plana** — commutació per panell; els arbres són caminades ampliada indentada.
+6. **Llista calenta** — panell ★ amb carpetes preferides, fitxers fixats i recents.
+7. **Arxius** — llisten members zip/tar i els extren en una carpeta (`tar` del sistema).
+8. **Panells sincronitzats** — opcional: l'altre panell segueix la navegació de l'actiu.
+9. **Git stage / unstage** — des del menú contextual, en fitxers amb marcador de canvi.
+10. **Cerca i reemplaça a l'editor** — la barra de reemplaça reescriu el borrador (F4).
+11. **Hex en streaming** — el visor binari carrega trossos addicionals en desplaçar-se més enllà de 64 KiB.
+12. **Navegació d'imatges** — anterior/següent entre les imatges de la mateixa carpeta.
+13. **Visors multimèdia** — PDF (incrustat), reproductors d'àudio i vídeo.
+14. **Export/import de preferències** — copia/enganxa tota la botiga de preferències en JSON.
+15. **Desfer** — les operacions copiar/moure són reversibles amb un clic.
+16. **Explorador de paperera** — llista la paperera de Windows i restaura elements.
+17. **Obrir amb…** — tria l'app (notepad, code, explorer, editor configurat).
+18. **Mida de directori** — mida recursiva a demanda des del menú contextual.
+19. **Cercador de duplicats** — agrupa fitxers per mida i hash sha256.
+20. **Accessibilitat** — rols i etiquetes ARIA a files/llistats, estat aria-selected.
+
 ## 2. Stack tecnològic
 
 | Aspecte | Elecció |

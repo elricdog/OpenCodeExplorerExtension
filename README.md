@@ -49,6 +49,29 @@ Everything runs locally: files are read through the OpenCode server API. The plu
 | Settings | Own page: hidden files, external editor, home folder, viewer font size and word wrap |
 | Languages | English and Catalan, following the app language |
 
+### New in this release (20 improvements)
+
+1. **Drag & drop between panes** — drag entries onto the other pane to copy; `Ctrl`+drop moves.
+2. **Batch rename** — multi-rename dialog with prefix/suffix or regex modes, live preview and a numbered counter.
+3. **Auto-refresh** — optional: panes reload themselves every 5 seconds.
+4. **Search & replace** — replace across a directory with live per-file preview and optional `.bak` backups.
+5. **Tree / flat mode** — per-pane toggle; tree listings are indented breadth-first walks.
+6. **Hotlist** — ★ panel with favorite folders, pinned files and recent files.
+7. **Archives** — list zip/tar members and extract them into a folder (system `tar`).
+8. **Synced panes** — optional: the other pane follows the active pane's navigation.
+9. **Git stage / unstage** — from the context menu, on files with change markers.
+10. **Editor find & replace** — the F4 editor has a replace bar that rewrites the draft.
+11. **Hex streaming** — the binary viewer loads further chunks as you scroll past 64 KiB.
+12. **Image navigation** — previous/next between the images of the same folder.
+13. **Media viewers** — PDF (embedded), audio and video players.
+14. **Preferences export/import** — copy/paste the whole preference store as JSON.
+15. **Undo** — copy and move operations are reversible with one click.
+16. **Recycle bin browser** — list the Windows recycle bin and restore items.
+17. **Open with…** — pick the app (notepad, code, explorer, configured editor).
+18. **Directory size** — recursive size on demand from the context menu.
+19. **Duplicate finder** — groups files by size and sha256 hash.
+20. **Accessibility** — ARIA roles and labels on rows/lists, aria-selected state.
+
 ## 2. Technology stack
 
 | Concern | Choice |
@@ -128,7 +151,14 @@ The repository ships the **prebuilt GUI bundle**, so after `npm install` the plu
 | `fsWriteBytes` | Write a byte chunk at an offset (hex editor) | — |
 | `shellOpen` / `showInExplorer` | Open with the default app / reveal in Explorer | — |
 | `recycle` | Send paths to the recycle bin (optional setting) | — |
+| `recycleList` / `recycleRestore` | Browse the recycle bin / restore an item | Windows COM, XDG elsewhere |
 | `openInEditor` | Launch the configured external editor | — |
+| `replaceInFiles` | Search & replace with preview or apply (+`.bak`) | 2000 files, 2 MiB per file |
+| `dirSize` | Recursive directory size | 20 000 files |
+| `findDuplicates` | Duplicate groups by size+sha256 | 5000 files, 16 MiB per file |
+| `archiveList` / `archiveExtract` | List / extract zip-tar via system tar | — |
+| `gitStage` | Stage or unstage paths | — |
+| `fsTree` | Indented tree listing | 2000 entries, depth ≤ 4 |
 | `openFile` (event) | The agent asks the GUI to open a project file in the viewer panel | — |
 
 ## 5. Third-party dependencies and licences
