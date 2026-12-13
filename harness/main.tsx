@@ -27,7 +27,7 @@ const tree: Record<string, VNode> = {
   "C:/proj/docs/sub": { type: "dir", mtime: MTIME, children: ["deep.txt"] },
   "C:/proj/docs/inner.txt": { type: "file", text: "hello docs\n", mtime: MTIME },
   "C:/proj/docs/sub/deep.txt": { type: "file", text: "deep\n", mtime: MTIME },
-  "C:/proj/readme.md": { type: "file", text: "# Readme\n\nSome **markdown**.\n", mtime: MTIME },
+  "C:/proj/readme.md": { type: "file", text: "# Readme\n\nSome **markdown**.\n\n## Install\n\nSteps here.\n\n## Usage\n\nMore here.\n\n### Details\n\nFiner still.\n", mtime: MTIME },
   "C:/proj/data.csv": { type: "file", text: "a,b,c\n1,2,3\n4,5,6\n", mtime: MTIME },
   "C:/proj/config.json": { type: "file", text: '{\n  "alpha": 1,\n  "beta": 2\n}\n', mtime: MTIME },
   "C:/proj/image.png": { type: "file", b64: PNG, mtime: MTIME },

@@ -79,6 +79,8 @@ Everything runs locally: files are read through the OpenCode server API. The plu
 - Batch-rename collision detection; editor `Ctrl+F`; JSON find bar; image zoom buttons and EXIF (orientation/date); hex copy.
 - Quick-open pin (★) and `Ctrl+P`; hotlist remove buttons; `Alt+S` folder size; «Copy to… / Move to…» with a destination prompt.
 - Truncated-listing notice, quoted-path tolerance in the path bar, visible focus rings, settings toggles for auto-refresh and sync.
+- Glob filter in content search; hex head in the quick view for binaries; keep-extension in batch rename; delete/move actions per duplicate group; table of contents in the Markdown viewer.
+- A visual harness (`harness/`) runs the real GUI in a browser with a mock context for pixel-level review.
 
 ## 2. Technology stack
 

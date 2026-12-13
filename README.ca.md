@@ -79,6 +79,8 @@ Tot s'executa localment: els fitxers es llegeixen a través de l'API del servido
 - Detecció de col·lisions al reanomenar en lote; `Ctrl+F` a l'editor; cerca al visor JSON; botons de zoom i EXIF (orientació/data) a imatges; còpia hex.
 - Pin (★) a quick open i `Ctrl+P`; botons de treure a la hotlist; `Alt+S` mida de carpeta; «Copiar a… / Moure a…» amb prompt de destinació.
 - Avís de llistat truncat, tolerància de camins entre cometes a la barra de camí, anells de focus visibles, interruptors de settings per refresc automàtic i sincronització.
+- Filtre glob a la cerca de contingut; capçalera hex al quick view per a binaris; conserva l'extensió al reanomenar en lote; accions eliminar/moure per grup de duplicats; taula de continguts al visor Markdown.
+- Un harness visual (`harness/`) executa la GUI real en un navegador amb un context simulat per a la revisió a nivell de píxel.
 
 ## 2. Stack tecnològic
 
