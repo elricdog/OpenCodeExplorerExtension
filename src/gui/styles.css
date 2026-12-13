@@ -44,11 +44,10 @@
 
 .exp-pane-path {
   flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 2px;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  direction: rtl;
-  text-align: left;
   font-family: var(--font-mono, monospace);
   font-size: 11px;
   padding: 0 4px;
@@ -1176,3 +1175,5 @@
   overflow-y: auto;
   box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5);
 }
+
+.exp-search-glob { width: 70px; padding: 2px 6px; font-size: 11px; font-family: var(--font-mono, monospace); }

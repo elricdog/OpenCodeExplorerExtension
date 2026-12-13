@@ -9,6 +9,23 @@ import { loadBlobUrl } from "./viewer/image.js"
 const PREVIEW_LINES = 100
 const PREVIEW_BYTES = 64 * 1024
 
+/** Formats base64 bytes as a compact hex+ascii head for the quick view. */
+export function hexHead(base64: string): string {
+  if (!base64) return ""
+  const binary = atob(base64)
+  const lines: string[] = []
+  for (let offset = 0; offset < binary.length; offset += 16) {
+    const chunk = binary.slice(offset, offset + 16)
+    const hex = Array.from(chunk, (char) => char.charCodeAt(0).toString(16).padStart(2, "0")).join(" ")
+    const ascii = Array.from(chunk, (char) => {
+      const code = char.charCodeAt(0)
+      return code >= 32 && code <= 126 ? char : "."
+    }).join("")
+    lines.push(`${offset.toString(16).padStart(8, "0")}  ${hex.padEnd(47, " ")} ${ascii}`)
+  }
+  return lines.join("\n")
+}
+
 interface QuickViewState {
   entry: FsEntry | undefined
   text: string
@@ -46,13 +63,31 @@ export function QuickView(props: { entry: () => FsEntry | undefined; open: () =>
       }
       return
     }
+    // Binary files get a hex head instead of an error.
+    if (kindOf(entry.path) === "hex") {
+      try {
+        const bytes = (await ctx.client.rpc(Explorer).fsReadBytes({
+          path: entry.path,
+          offset: 0,
+          maxBytes: 2048,
+        })) as { error?: string; data: string }
+        if (bytes.error) {
+          setState({ entry, text: "", imageUrl: undefined, error: bytes.error })
+          return
+        }
+        setState({ entry, text: hexHead(bytes.data), imageUrl: undefined, error: undefined })
+        return
+      } catch {
+        // fall through to the error state below
+      }
+    }
     try {
       const result = (await ctx.client.rpc(Explorer).fsReadText({
         path: entry.path,
         maxBytes: PREVIEW_BYTES,
       })) as FsReadTextResult
       if (result.error || result.encoding === "binary") {
-        setState({ entry, text: "", imageUrl: undefined, error: result.error ?? ctx.t("viewer.binary") })
+        setState({ entry, text: hexHead(""), imageUrl: undefined, error: result.error ?? ctx.t("viewer.binary") })
         return
       }
       const lines = result.text.split("\n").slice(0, PREVIEW_LINES).join("\n")

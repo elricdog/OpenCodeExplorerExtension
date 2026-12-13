@@ -279,6 +279,8 @@ export const Explorer = Rpc.define({
           isRegex: { type: "boolean" },
           caseSensitive: { type: "boolean" },
           maxResults: { type: "number" },
+          /** Optional glob over the relative path (e.g. "*.ts"). */
+          glob: { type: "string" },
         },
         required: ["query", "directory"],
         additionalProperties: false,

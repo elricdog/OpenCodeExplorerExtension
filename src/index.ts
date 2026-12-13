@@ -596,6 +596,7 @@ async function searchInFilesImpl(input: {
   isRegex?: boolean
   caseSensitive?: boolean
   maxResults?: number
+  glob?: string
 }): Promise<SearchInFilesResult> {
   const base: SearchInFilesResult = { results: [], scanned: 0, truncated: false }
   const query = typeof input.query === "string" ? input.query : ""
@@ -621,6 +622,13 @@ async function searchInFilesImpl(input: {
     }
   }
   const needle = caseSensitive ? query : query.toLowerCase()
+  const glob = typeof input.glob === "string" ? input.glob.trim() : ""
+  const globRegex = glob
+    ? new RegExp(
+        `^${glob.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*").replace(/\?/g, ".")}$`,
+        caseSensitive ? "" : "i",
+      )
+    : undefined
   const limit =
     input.maxResults === undefined || !Number.isFinite(input.maxResults)
       ? SEARCH_RESULT_LIMIT
@@ -643,7 +651,9 @@ async function searchInFilesImpl(input: {
         if (IGNORED_DIRECTORIES.has(dirent.name)) continue
         queue.push({ dir: path.join(dir, dirent.name), rel: rel ? `${rel}/${dirent.name}` : dirent.name })
       } else if (dirent.isFile()) {
-        files.push({ absolute: path.join(dir, dirent.name), relative: rel ? `${rel}/${dirent.name}` : dirent.name })
+        const relative = rel ? `${rel}/${dirent.name}` : dirent.name
+        if (globRegex && !globRegex.test(relative)) continue
+        files.push({ absolute: path.join(dir, dirent.name), relative })
         if (files.length >= SEARCH_FILE_LIMIT) {
           walkTruncated = true
           break
@@ -1142,14 +1152,15 @@ export default Plugin.define({
         return openInEditorImpl(requested ?? "", editor)
       },
       searchInFiles: async (input) => {
-        const { query, directory, isRegex, caseSensitive, maxResults } = (input ?? {}) as {
+        const { query, directory, isRegex, caseSensitive, maxResults, glob } = (input ?? {}) as {
           query?: string
           directory?: string
           isRegex?: boolean
           caseSensitive?: boolean
           maxResults?: number
+          glob?: string
         }
-        return searchInFilesImpl({ query, directory, isRegex, caseSensitive, maxResults })
+        return searchInFilesImpl({ query, directory, isRegex, caseSensitive, maxResults, glob })
       },
       projectFiles: async (input) => {
         const { directory, maxFiles } = (input ?? {}) as { directory?: string; maxFiles?: number }

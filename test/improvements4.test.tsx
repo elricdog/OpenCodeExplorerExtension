@@ -19,6 +19,7 @@ import { ImageViewer, parseJpegExif } from "../src/gui/viewer/image.js"
 import { MediaViewer } from "../src/gui/viewer/media.js"
 import { JsonViewer } from "../src/gui/viewer/json.js"
 import { SearchView } from "../src/gui/search.js"
+import { hexHead } from "../src/gui/quickview.js"
 import { QuickOpenView } from "../src/gui/quickopen.js"
 import { HelpOverlay } from "../src/gui/help.js"
 import { clearUndo } from "../src/gui/undolog.js"
@@ -753,6 +754,12 @@ describe("batch 2026: dialogs", () => {
     find.value = "beta"
     find.dispatchEvent(new Event("input", { bubbles: true }))
     await vi.waitFor(() => expect(el.querySelectorAll(".exp-json-match").length).toBe(1))
+  })
+
+  it("#b10 quick view hex head formats bytes", () => {
+    const head = hexHead("QUJD")
+    expect(head).toContain("41 42 43")
+    expect(head).toContain("ABC")
   })
 
   it("#b5-7 parseJpegExif reads orientation and date", () => {

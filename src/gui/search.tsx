@@ -33,6 +33,7 @@ export function SearchView(props: SearchViewProps) {
   const [query, setQuery] = createSignal(ctx.stores.prefs.value.lastSearch)
   const [isRegex, setIsRegex] = createSignal(false)
   const [caseSensitive, setCaseSensitive] = createSignal(false)
+  const [glob, setGlob] = createSignal("")
   const [result, setResult] = createSignal<SearchInFilesResult | undefined>(undefined)
   const [loading, setLoading] = createSignal(false)
 
@@ -50,6 +51,7 @@ export function SearchView(props: SearchViewProps) {
           directory: props.session.directory,
           isRegex: isRegex(),
           caseSensitive: caseSensitive(),
+          glob: glob().trim() || undefined,
         })) as SearchInFilesResult,
       )
     } catch (error) {
@@ -92,6 +94,13 @@ export function SearchView(props: SearchViewProps) {
           <input type="checkbox" checked={caseSensitive()} onChange={(event) => setCaseSensitive(event.currentTarget.checked)} />
           Aa
         </label>
+        <input
+          class="exp-search-glob"
+          type="text"
+          placeholder="*.ts"
+          value={glob()}
+          onInput={(event) => setGlob(event.currentTarget.value)}
+        />
         <button
           type="button"
           title={ctx.t("replace.title")}
