@@ -140,7 +140,8 @@ All dependencies are free and open source.
 `npm test` runs the vitest suite:
 
 - `paneState.test.ts` — pane logic: listing, hidden files, filter, cursor clamping, selection, history back/forward, up navigation, error surfacing, detail loading.
-- `pure.test.ts` — CSV/TSV parsing (quotes, escapes), highlighter escaping and token classes, viewer kind detection.
+- `pure.test.ts` — CSV/TSV parsing (quotes, escapes), highlighter escaping and token classes, viewer kind detection, fuzzy scoring.
+- `components.test.tsx` — component tests over a mocked GUI SDK (happy-dom): dual-pane listing and git markers, cursor/selection keys, F8 confirm-and-delete, search grouping, quick-open filtering, quick-view preview.
 
 ## 7. Notes and limitations
 

@@ -77,7 +77,15 @@ El repo inclou el **bundle GUI preconstruït**, així que després de `npm insta
 
 Totes les dependències són lliures i de codi obert: `@opencode/plugin` 2.5.1 (MIT), `marked` 18 (MIT), `DOMPurify` 3 (MPL-2.0 OR Apache-2.0), `solid-js` 1.9 (MIT, proveït per l'app), `vite` + `vite-plugin-solid` (dev, MIT), `typescript` 5.6 (dev, Apache-2.0), `vitest` 3 (dev, MIT).
 
-## 5. Notes i limitacions
+## 5. Testos
+
+`npm test` executa la suite vitest:
+
+- `paneState.test.ts` — lògica dels panells: llistat, fitxers ocults, filtre, clamp del cursor, selecció, historial enrere/endavant, navegació amunt, errors, càrrega de detalls.
+- `pure.test.ts` — parsing CSV/TSV (comes, escapes), escapat del ressaltador i classes de tokens, detecció de tipus de visor, puntuació difusa.
+- `components.test.tsx` — testos de components amb un SDK GUI mockat (happy-dom): llistat dual-panell i marcadors git, tecles de cursor/selecció, F8 amb confirmació, agrupació de la cerca, filtre de l'obertura ràpida, previsualització de la vista ràpida.
+
+## 6. Notes i limitacions
 
 - L'API GUI (`@opencode/plugin/gui`) és **experimental** i pot canviar entre versions de l'app; la dependència està pinjada a 2.5.1.
 - Els visors tallen fitxers molt grans (codi 3000 línies, CSV 1000 files, hex 64 KiB).
