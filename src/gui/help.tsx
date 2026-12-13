@@ -1,0 +1,190 @@
+import { For, Show, createSignal, createMemo } from "solid-js"
+import { usePlugin } from "@opencode/plugin/gui"
+import type { definition } from "./definition.js"
+import type { SetupContext } from "@opencode/plugin/gui"
+
+type Ctx = SetupContext<typeof definition>
+
+interface KeyRow {
+  keys: string
+  what: { en: string; ca: string }
+}
+
+interface HelpSection {
+  id: string
+  title: { en: string; ca: string }
+  keys?: KeyRow[]
+  text?: { en: string; ca: string }
+}
+
+const KEYS_NAV: KeyRow[] = [
+  { keys: "Tab", what: { en: "Switch pane", ca: "Canvia de panell" } },
+  { keys: "↑ ↓ PgUp PgDn Home End", what: { en: "Move the cursor", ca: " Mou el cursor" } },
+  { keys: "Enter", what: { en: "Open (folder: enter, file: viewer)", ca: "Obre (carpeta: hi entra, fitxer: visor)" } },
+  { keys: "Backspace", what: { en: "Go up one folder", ca: "Puja una carpeta" } },
+  { keys: "Alt+← / Alt+→", what: { en: "Pane history back / forward", ca: "Historial del panell enrere / avant" } },
+  { keys: "Space / Ins", what: { en: "Toggle selection, step down", ca: "Marca la selecció, baixa" } },
+  { keys: "Ctrl+A", what: { en: "Select all", ca: "Selecciona tot" } },
+  { keys: "Esc", what: { en: "Clear filter, then selection", ca: "Neteja el filtre, després la selecció" } },
+  { keys: "typing", what: { en: "Type-ahead: jump by name", ca: "Salt per nom en escriure" } },
+]
+
+const KEYS_OPS: KeyRow[] = [
+  { keys: "F5", what: { en: "Copy to the other pane", ca: "Copia a l'altre panell" } },
+  { keys: "F6", what: { en: "Move to the other pane (rename in place)", ca: "Mou a l'altre panell (reanomena al lloc)" } },
+  { keys: "F7", what: { en: "New folder", ca: "Nova carpeta" } },
+  { keys: "F8 / Del", what: { en: "Delete (with confirmation)", ca: "Elimina (amb confirmació)" } },
+  { keys: "F2", what: { en: "Rename the cursor entry", ca: "Reanomena l'element del cursor" } },
+  { keys: "Ctrl+C / X / V", what: { en: "Internal clipboard: copy / cut / paste", ca: "Portapapers intern: copia / retalla / enganxa" } },
+  { keys: "right click", what: { en: "Context menu (open, edit, diff, shell…)", ca: "Menú contextual (obre, edita, diff, shell…)" } },
+]
+
+const KEYS_VIEW: KeyRow[] = [
+  { keys: "F3", what: { en: "Quick view strip under the panes", ca: "Franja de vista ràpida sota els panells" } },
+  { keys: "F4", what: { en: "Edit the cursor file (text viewer)", ca: "Edita el fitxer del cursor (visor de text)" } },
+  { keys: "Ctrl+S", what: { en: "Save while editing", ca: "Desa mentre edites" } },
+  { keys: "Ctrl+Shift+G", what: { en: "Content search panel", ca: "Panell de cerca de contingut" } },
+  { keys: "Ctrl+Shift+U", what: { en: "Quick open panel", ca: "Panell d'obertura ràpida" } },
+  { keys: "Ctrl+Shift+E", what: { en: "Toggle the Files panel", ca: "Commuta el panell de fitxers" } },
+  { keys: "F1", what: { en: "This help", ca: "Aquesta ajuda" } },
+]
+
+const SECTIONS: HelpSection[] = [
+  {
+    id: "nav",
+    title: { en: "Panes & navigation", ca: "Panells i navegació" },
+    keys: KEYS_NAV,
+    text: {
+      en: "Two independent panes with Total Commander-style columns (name, size, date), directories first, per-pane history, quick filter and git change markers. Drag the splitter to resize them.",
+      ca: "Dos panells independents amb columnes estilo Total Commander (nom, mida, data), carpetes primer, historial per panell, filtre ràpid i marcadors de canvis git. Arrossega el divisor per redimensionar-los.",
+    },
+  },
+  {
+    id: "ops",
+    title: { en: "File operations", ca: "Operacions de fitxers" },
+    keys: KEYS_OPS,
+    text: {
+      en: "The toolbar above each pane repeats these actions as buttons. Delete is permanent and always confirmed; the context menu adds shell actions (open with the default app, reveal in Explorer) and git diff.",
+      ca: "La barra d'eines sobre cada panell repeteix aquestes accions com a botons. Eliminar és permanent i sempre es confirma; el menú contextual afegeix accions shell (obre amb l'app per defecte, mostra a l'Explorador) i diff git.",
+    },
+  },
+  {
+    id: "view",
+    title: { en: "Viewers & editing", ca: "Visors i edició" },
+    keys: KEYS_VIEW,
+    text: {
+      en: "One viewer tab per file: code with syntax highlighting, Markdown, image, CSV, JSON and hex. F4 turns the text and hex viewers into editors; saving checks the file's mtime and offers to overwrite on conflict. The external editor from Settings opens the file outside the app.",
+      ca: "Una pestanya de visor per fitxer: codi amb ressaltat de sintaxi, Markdown, imatge, CSV, JSON i hex. F4 converteix els visors de text i hex en editors; en desar es comprova el mtime del fitxer i s'oferix sobreescriure en conflicte. L'editor extern de Settings obre el fitxer fora de l'app.",
+    },
+  },
+  {
+    id: "search",
+    title: { en: "Search", ca: "Cerca" },
+    text: {
+      en: "Ctrl+Shift+G searches file contents (plain, regex, case-sensitive) with per-file groups and previews; Ctrl+Shift+U fuzzy-searches project file names. The per-pane filter narrows the listing as you type.",
+      ca: "Ctrl+Shift+G cerca el contingut dels fitxers (plana, regex, sensibilitat a majúscules) amb grups per fitxer i previsualitzacions; Ctrl+Shift+U cerca difusa els noms dels fitxers del projecte. El filtre per panell estreula el llistat en escriure.",
+    },
+  },
+  {
+    id: "git",
+    title: { en: "Git", ca: "Git" },
+    text: {
+      en: "Changed files are marked in both panes (M modified, A added, D deleted, U untracked, R renamed). The context menu shows the unified diff against HEAD for any file.",
+      ca: "Els fitxers canviats es marquen als dos panells (M modificat, A afegit, D eliminat, U no seguit, R reanomenat). El menú contextual mostra el diff unificat contra HEAD de qualsevol fitxer.",
+    },
+  },
+  {
+    id: "settings",
+    title: { en: "Settings", ca: "Settings" },
+    text: {
+      en: "Explorer's settings page: hidden files, external editor command, home folder, viewer font size and word wrap. Languages follow the app (English / Catalan).",
+      ca: "La pàgina de settings de l'Explorador: fitxers ocults, comanda de l'editor extern, carpeta d'inici, mida de lletra del visor i ajust de línia. Els idiomes segueixen l'app (anglès / català).",
+    },
+  },
+]
+
+/** Opens the floating help window (Dialogs.open) with TOC, search and key tables. */
+export function openHelp(ctx: Ctx): void {
+  ctx.dialogs.open((dialog) => {
+    const lang = () => (ctx.locale.locale().startsWith("ca") ? "ca" : "en")
+    const [query, setQuery] = createSignal("")
+    const sections = createMemo(() => {
+      const text = query().trim().toLowerCase()
+      if (!text) return SECTIONS
+      return SECTIONS.filter((section) => {
+        const haystack = [
+          section.title.en,
+          section.title.ca,
+          section.text?.en ?? "",
+          section.text?.ca ?? "",
+          ...(section.keys ?? []).flatMap((row) => [row.keys, row.what.en, row.what.ca]),
+        ]
+          .join(" ")
+          .toLowerCase()
+        return haystack.includes(text)
+      })
+    })
+    const refs = new Map<string, HTMLElement>()
+    const jump = (id: string) => refs.get(id)?.scrollIntoView({ behavior: "smooth", block: "start" })
+
+    return (
+      <div class="exp-help">
+        <div class="exp-help-side">
+          <input
+            class="exp-help-search"
+            type="text"
+            placeholder={ctx.t("help.search")}
+            value={query()}
+            onInput={(event) => setQuery(event.currentTarget.value)}
+          />
+          <nav class="exp-help-toc">
+            <For each={SECTIONS}>
+              {(section) => (
+                <button type="button" class="exp-help-toc-item" onClick={() => jump(section.id)}>
+                  {section.title[lang()]}
+                </button>
+              )}
+            </For>
+          </nav>
+        </div>
+        <div class="exp-help-body">
+          <For each={sections()}>
+            {(section) => (
+              <section
+                class="exp-help-section"
+                ref={(node) => {
+                  refs.set(section.id, node)
+                }}
+              >
+                <h2>{section.title[lang()]}</h2>
+                <Show when={section.text}>
+                  <p>{section.text![lang()]}</p>
+                </Show>
+                <Show when={section.keys}>
+                  <table class="exp-help-keys">
+                    <For each={section.keys!}>
+                      {(row) => (
+                        <tr>
+                          <td>
+                            <kbd>{row.keys}</kbd>
+                          </td>
+                          <td>{row.what[lang()]}</td>
+                        </tr>
+                      )}
+                    </For>
+                  </table>
+                </Show>
+              </section>
+            )}
+          </For>
+          <Show when={sections().length === 0}>
+            <p class="exp-help-empty">{ctx.t("help.empty")}</p>
+          </Show>
+        </div>
+        <button type="button" class="exp-help-close" onClick={() => dialog.close()}>
+          ✕
+        </button>
+      </div>
+    )
+  })
+}

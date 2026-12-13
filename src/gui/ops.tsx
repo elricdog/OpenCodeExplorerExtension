@@ -1,5 +1,6 @@
+import { Show } from "solid-js"
 import { Explorer } from "../rpc.js"
-import type { FsOpResult } from "../rpc.js"
+import type { FsEntry, FsOpResult } from "../rpc.js"
 import type { PaneStore } from "./paneState.js"
 import type { definition } from "./definition.js"
 import type { SetupContext } from "@opencode/plugin/gui"
@@ -93,6 +94,83 @@ export async function opMkdir(deps: OpsDeps): Promise<void> {
   const path = `${target.replace(/[\\/]$/, "")}${separator}${name}`
   const result = (await deps.ctx.client.rpc(Explorer).fsMkdir({ path })) as { ok: boolean; error?: string }
   await afterOperation(deps, result)
+}
+
+/** F2: renames the cursor entry in place. */
+export async function opRename(deps: OpsDeps): Promise<void> {
+  const entry = deps.active.cursorEntry()
+  if (!entry) return
+  const newName = await deps.ctx.dialogs.prompt({
+    title: deps.ctx.t("op.rename.title"),
+    placeholder: entry.name,
+  })
+  if (!newName || newName === entry.name) return
+  const result = (await deps.ctx.client.rpc(Explorer).fsRename({ path: entry.path, newName })) as {
+    ok: boolean
+    error?: string
+  }
+  await afterOperation(deps, result)
+}
+
+/** Context menu: a properties dialog for one entry. */
+export async function opProperties(ctx: Ctx, entry: FsEntry): Promise<void> {
+  const result = (await ctx.client.rpc(Explorer).fsDetails({ paths: [entry.path] })) as {
+    entries: { path: string; size: number; mtimeMs: number; birthtimeMs: number; readonly: boolean; isFile: boolean; isDirectory: boolean; error?: string }[]
+  }
+  const detail = result.entries[0]
+  ctx.dialogs.open((dialog) => (
+    <div class="exp-props">
+      <h2>{entry.name}</h2>
+      <table>
+        <tr>
+          <td>{ctx.t("props.type")}</td>
+          <td>{detail?.isDirectory ? ctx.t("props.directory") : ctx.t("props.file")}</td>
+        </tr>
+        <tr>
+          <td>{ctx.t("props.size")}</td>
+          <td>{detail ? formatBytes(detail.size) : "—"}</td>
+        </tr>
+        <tr>
+          <td>{ctx.t("props.modified")}</td>
+          <td>{detail ? new Date(detail.mtimeMs).toLocaleString() : "—"}</td>
+        </tr>
+        <tr>
+          <td>{ctx.t("props.created")}</td>
+          <td>{detail ? new Date(detail.birthtimeMs).toLocaleString() : "—"}</td>
+        </tr>
+        <tr>
+          <td>{ctx.t("props.readonly")}</td>
+          <td>{detail?.readonly ? ctx.t("props.yes") : ctx.t("props.no")}</td>
+        </tr>
+        <tr>
+          <td>{ctx.t("props.path")}</td>
+          <td class="exp-props-path">{entry.path}</td>
+        </tr>
+      </table>
+      <button type="button" onClick={() => dialog.close()}>{ctx.t("close")}</button>
+    </div>
+  ))
+}
+
+/** Context menu: the unified git diff of one file, in a dialog. */
+export async function opDiff(ctx: Ctx, entry: FsEntry): Promise<void> {
+  const result = (await ctx.client.rpc(Explorer).gitDiff({ path: entry.path })) as { diff: string; error?: string }
+  ctx.dialogs.open((dialog) => (
+    <div class="exp-diff">
+      <h2>{entry.name}</h2>
+      <Show when={result.error}>
+        <p class="exp-viewer-warn">{result.error}</p>
+      </Show>
+      <pre class="exp-diff-body">{result.diff || ctx.t("diff.empty")}</pre>
+      <button type="button" onClick={() => dialog.close()}>{ctx.t("close")}</button>
+    </div>
+  ))
+}
+
+function formatBytes(size: number): string {
+  if (size < 1024) return `${size} B`
+  if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`
+  return `${(size / 1024 / 1024).toFixed(1)} MB`
 }
 
 /** F8: deletes the selection (or the cursor entry) after a clear confirmation. */

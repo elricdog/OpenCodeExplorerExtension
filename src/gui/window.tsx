@@ -1,14 +1,24 @@
 import { onCleanup } from "solid-js"
-import { Command, MenuItem, Panel, Style, type PanelTab, type Plugin, type SessionPanelMenuItem } from "@opencode/plugin/gui"
+import {
+  Command,
+  MenuItem,
+  Panel,
+  SettingsPage,
+  Style,
+  type PanelTab,
+  type Plugin,
+  type SessionPanelMenuItem,
+} from "@opencode/plugin/gui"
 import { Explorer } from "../rpc.js"
 import { definition } from "./definition.js"
 import { ManagerView } from "./manager.js"
 import { SearchView } from "./search.js"
 import { QuickOpenView } from "./quickopen.js"
 import { ViewerHost } from "./viewer/index.js"
+import { openHelp } from "./help.js"
 import css from "./styles.css?inline"
 
-import { basenameOf, joinPath, viewerPathOf, viewerTabId } from "./paths.js"
+import { basenameOf, joinPath, viewerIsEdit, viewerPathOf, viewerTabId } from "./paths.js"
 
 interface OpenFileEvent {
   path: string
@@ -95,7 +105,7 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
       }),
     render: (props) => {
       const path = viewerPathOf(props.tab.id)
-      return path ? <ViewerHost path={path} /> : <div />
+      return path ? <ViewerHost path={path} edit={viewerIsEdit(props.tab.id)} /> : <div />
     },
   })
 
@@ -146,6 +156,16 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
     run: () => toggleTab("quickopen"),
   }))
 
+  ctx.add(Command, (): Command => ({
+    id: "help",
+    get title() {
+      return ctx.t("command.help")
+    },
+    keywords: "help documentation keyboard shortcuts guide",
+    section: "session",
+    run: () => openHelp(ctx),
+  }))
+
   // Items in the side panel's + menu.
   ctx.add(MenuItem, (): SessionPanelMenuItem => {
     const session = ctx.sessions.current()
@@ -185,6 +205,87 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
       run: () => toggleTab("quickopen"),
     }
   })
+
+  ctx.add(MenuItem, (): SessionPanelMenuItem => ({
+    menu: "session.panel",
+    id: "help",
+    title: ctx.t("menu.help"),
+    icon: "help",
+    keybind: `${ctx.id}.help`,
+    opened: false,
+    run: () => openHelp(ctx),
+  }))
+
+  // The plugin's settings page.
+  ctx.add(SettingsPage, (): SettingsPage => ({
+    id: "explorer",
+    title: ctx.t("settings.title"),
+    icon: "file-tree",
+    entries: [
+      { id: "explorer", title: ctx.t("settings.title"), description: ctx.t("settings.description"), keywords: "explorer files manager" },
+      { id: "explorer.hidden", title: ctx.t("settings.hidden") },
+      { id: "explorer.editor", title: ctx.t("settings.editor") },
+      { id: "explorer.home", title: ctx.t("settings.home") },
+      { id: "explorer.wrap", title: ctx.t("settings.wrap") },
+      { id: "explorer.font", title: ctx.t("settings.font") },
+    ],
+    render: () => {
+      const prefs = ctx.stores.prefs
+      return (
+        <ctx.ui.SettingsLayout title={ctx.t("settings.title")} description={ctx.t("settings.description")}>
+          <ctx.ui.SettingsSection title={ctx.t("settings.section.files")}>
+            <ctx.ui.SettingsRow
+              id="explorer.hidden"
+              title={ctx.t("settings.hidden")}
+              description={ctx.t("settings.hidden.desc")}
+            >
+              <ctx.ui.Switch
+                label={ctx.t("settings.hidden")}
+                checked={prefs.value.showHidden}
+                onChange={(checked) => prefs.update((draft) => { draft.showHidden = checked })}
+              />
+            </ctx.ui.SettingsRow>
+            <ctx.ui.SettingsRow id="explorer.home" title={ctx.t("settings.home")} description={ctx.t("settings.home.desc")}>
+              <ctx.ui.TextInput
+                label={ctx.t("settings.home")}
+                value={prefs.value.homePath}
+                placeholder={ctx.t("settings.home.ph")}
+                onInput={(value) => prefs.update((draft) => { draft.homePath = value })}
+              />
+            </ctx.ui.SettingsRow>
+          </ctx.ui.SettingsSection>
+          <ctx.ui.SettingsSection title={ctx.t("settings.section.view")}>
+            <ctx.ui.SettingsRow id="explorer.editor" title={ctx.t("settings.editor")} description={ctx.t("settings.editor.desc")}>
+              <ctx.ui.TextInput
+                label={ctx.t("settings.editor")}
+                value={prefs.value.editorApp}
+                onInput={(value) => prefs.update((draft) => { draft.editorApp = value })}
+              />
+            </ctx.ui.SettingsRow>
+            <ctx.ui.SettingsRow id="explorer.wrap" title={ctx.t("settings.wrap")} description={ctx.t("settings.wrap.desc")}>
+              <ctx.ui.Switch
+                label={ctx.t("settings.wrap")}
+                checked={prefs.value.viewerWrap}
+                onChange={(checked) => prefs.update((draft) => { draft.viewerWrap = checked })}
+              />
+            </ctx.ui.SettingsRow>
+            <ctx.ui.SettingsRow id="explorer.font" title={ctx.t("settings.font")} description={ctx.t("settings.font.desc")}>
+              <ctx.ui.TextInput
+                label={ctx.t("settings.font")}
+                value={String(prefs.value.viewerFontSize)}
+                onInput={(value) => {
+                  const size = Number(value)
+                  if (Number.isFinite(size) && size >= 8 && size <= 32) {
+                    prefs.update((draft) => { draft.viewerFontSize = size })
+                  }
+                }}
+              />
+            </ctx.ui.SettingsRow>
+          </ctx.ui.SettingsSection>
+        </ctx.ui.SettingsLayout>
+      )
+    },
+  }))
 
   // The server's `open_file` tool emits `openFile`; open the file in the viewer panel.
   const off = ctx.client.rpc(Explorer).events.on("openFile", (event) => {

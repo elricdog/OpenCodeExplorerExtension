@@ -1,17 +1,32 @@
-import { createSignal, onCleanup, onMount } from "solid-js"
+import { Show, createSignal, onCleanup, onMount } from "solid-js"
 
 const FOCUS_EVENT = "opencode-explorer:focus"
 import { usePlugin, type SessionRef } from "@opencode/plugin/gui"
 import { createPane, type PaneStore } from "./paneState.js"
 import { Pane } from "./pane.js"
 import { QuickView } from "./quickview.js"
-import { opCopy, opDelete, opMkdir, opMove } from "./ops.js"
+import { opCopy, opDelete, opMkdir, opMove, opRename, opProperties, opDiff } from "./ops.js"
+import { ContextMenu, type MenuEntry } from "./contextmenu.js"
+import { openHelp } from "./help.js"
 import { viewerTabId } from "./paths.js"
 import { Explorer } from "../rpc.js"
 import type { definition } from "./definition.js"
 import type { FsEntry } from "../rpc.js"
 
 const TYPE_AHEAD_MS = 500
+
+/** Actions the pane toolbar and context menu trigger. */
+export interface PaneActions {
+  mkdir: () => void
+  copy: () => void
+  move: () => void
+  remove: () => void
+  edit: () => void
+  quickView: () => void
+  refresh: () => void
+  toggleHidden: () => void
+  help: () => void
+}
 
 /** Dual-pane file manager, Total Commander / Midnight Commander style. */
 export function ManagerView(props: { session: SessionRef & { directory: string } }) {
@@ -30,10 +45,14 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
   const [active, setActive] = createSignal<"left" | "right">("left")
   const [quickView, setQuickView] = createSignal(false)
   const [typeAhead, setTypeAhead] = createSignal("")
+  const [ratio, setRatio] = createSignal(0.5)
+  const [clip, setClip] = createSignal<{ mode: "copy" | "move"; paths: string[] } | undefined>(undefined)
+  const [menu, setMenu] = createSignal<{ x: number; y: number; targets: FsEntry[] } | undefined>(undefined)
   let typeAheadTimer: ReturnType<typeof setTimeout> | undefined
 
   const current = (): PaneStore => (active() === "left" ? left : right)
   const other = (): PaneStore => (active() === "left" ? right : left)
+  const deps = () => ({ ctx, active: current(), other: other() })
 
   let container: HTMLDivElement | undefined
 
@@ -44,10 +63,12 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
     void right.load(props.session.directory)
     focus()
     window.addEventListener(FOCUS_EVENT, focus)
+    container?.addEventListener("contextmenu", onContextCapture, true)
   })
   onCleanup(() => {
     clearTimeout(typeAheadTimer)
     window.removeEventListener(FOCUS_EVENT, focus)
+    container?.removeEventListener("contextmenu", onContextCapture, true)
   })
 
   const typeAheadPush = (char: string) => {
@@ -76,6 +97,163 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
       tab: "select",
       background: true,
     })
+  }
+
+  const editEntry = (entry: FsEntry) => {
+    ctx.layout.open(`${ctx.id}:${viewerTabId(entry.path, true)}`, props.session, {
+      tab: "select",
+      background: true,
+    })
+  }
+
+  // --- Internal clipboard and paste --------------------------------------------
+
+  const clipSet = (mode: "copy" | "move") => {
+    const paths = current().selectedEntries().map((entry) => entry.path)
+    if (paths.length === 0) return
+    setClip({ mode, paths })
+    if (mode === "move") current().clearSelection()
+  }
+
+  const paste = async () => {
+    const buffer = clip()
+    const destDir = current().path()
+    if (!buffer || !destDir) return
+    const result = (await call(buffer.mode === "move" ? "fsMove" : "fsCopy", {
+      sources: buffer.paths,
+      destDir,
+    })) as { results: { path: string; ok: boolean; error?: string }[] }
+    for (const item of result.results) {
+      if (!item.ok) ctx.toast.show({ title: ctx.t("op.failed", { path: item.path, error: item.error ?? "" }), variant: "error" })
+    }
+    await Promise.all([left.load(), right.load()])
+  }
+
+  // --- Context menu -------------------------------------------------------------
+
+  const openContextMenu = (event: MouseEvent, entry: FsEntry | undefined) => {
+    const store = current()
+    const selected = store.selectedEntries()
+    const targets = entry && !store.selected().has(entry.path) ? [entry] : selected
+    if (entry) store.setCursor(store.entries().indexOf(entry))
+    setMenu({ x: event.clientX, y: event.clientY, targets })
+  }
+
+  // Capture phase: the app's own contextmenu handler would otherwise win the
+  // bubble phase and show its menu instead of ours.
+  const onContextCapture = (event: Event) => {
+    const mouse = event as MouseEvent
+    if (mouse.button !== 2) return
+    mouse.preventDefault()
+    mouse.stopPropagation()
+    const target = (mouse.target as HTMLElement | null)?.closest?.(".exp-row") as HTMLElement | null
+    const paneEl = target?.closest(".exp-pane") as HTMLElement | null
+    const side = paneEl?.getAttribute("data-side") === "right" ? "right" : "left"
+    setActive(side)
+    const store = side === "right" ? right : left
+    const entry = target ? store.entries()[Array.from(paneEl!.querySelectorAll(".exp-row")).indexOf(target)] : undefined
+    openContextMenu(mouse, entry)
+  }
+
+  const menuEntries = (): MenuEntry[] => {
+    const state = menu()
+    if (!state) return []
+    const { targets } = state
+    const store = current()
+    const one = targets.length === 1 ? targets[0] : undefined
+    if (targets.length === 0) {
+      return [
+        { label: ctx.t("menu.paste"), hint: "Ctrl+V", disabled: !clip(), run: () => void paste() },
+        { separator: true },
+        { label: ctx.t("menu.mkdir"), hint: "F7", run: () => void opMkdir(deps()) },
+      ]
+    }
+    return [
+      { label: ctx.t("menu.open"), hint: "Enter", run: () => targets.forEach((entry) => openEntry(entry)) },
+      {
+        label: ctx.t("menu.edit"),
+        hint: "F4",
+        disabled: !one || one.type !== "file",
+        run: () => one && editEntry(one),
+      },
+      { label: ctx.t("menu.quickview"), hint: "F3", run: () => setQuickView(true) },
+      { separator: true },
+      { label: ctx.t("menu.copy"), hint: "Ctrl+C", run: () => clipSet("copy") },
+      { label: ctx.t("menu.cut"), hint: "Ctrl+X", run: () => clipSet("move") },
+      { label: ctx.t("menu.paste"), hint: "Ctrl+V", disabled: !clip(), run: () => void paste() },
+      { separator: true },
+      {
+        label: ctx.t("menu.rename"),
+        hint: "F2",
+        disabled: !one,
+        run: () => void opRename({ ctx, active: store, other: other() }),
+      },
+      { label: ctx.t("menu.delete"), hint: "F8", danger: true, run: () => void opDelete(deps()) },
+      { label: ctx.t("menu.properties"), run: () => one && void opProperties(ctx, one) },
+      { label: ctx.t("menu.diff"), disabled: !one, run: () => one && void opDiff(ctx, one) },
+      { separator: true },
+      {
+        label: ctx.t("menu.shellOpen"),
+        disabled: !one,
+        run: () =>
+          one &&
+          void call("shellOpen", { path: one.path }).then((result) => {
+            const { ok, error } = result as { ok: boolean; error?: string }
+            if (!ok) ctx.toast.show({ title: error ?? "", variant: "error" })
+          }),
+      },
+      {
+        label: ctx.t("menu.explorer"),
+        disabled: !one,
+        run: () =>
+          one &&
+          void call("showInExplorer", { path: one.path }).then((result) => {
+            const { ok, error } = result as { ok: boolean; error?: string }
+            if (!ok) ctx.toast.show({ title: error ?? "", variant: "error" })
+          }),
+      },
+    ]
+  }
+
+  // --- Pane splitter -------------------------------------------------------------
+
+  const startSplit = (event: MouseEvent) => {
+    event.preventDefault()
+    const width = container?.getBoundingClientRect().width ?? 800
+    const startRatio = ratio()
+    const startX = event.clientX
+    const onMove = (move: MouseEvent) => {
+      const next = startRatio + (move.clientX - startX) / width
+      setRatio(Math.min(0.8, Math.max(0.2, next)))
+    }
+    const onUp = () => {
+      window.removeEventListener("mousemove", onMove)
+      window.removeEventListener("mouseup", onUp)
+    }
+    window.addEventListener("mousemove", onMove)
+    window.addEventListener("mouseup", onUp)
+  }
+
+  // --- Actions -------------------------------------------------------------------
+
+  const actions: PaneActions = {
+    mkdir: () => void opMkdir(deps()),
+    copy: () => void opCopy(deps()),
+    move: () => void opMove(deps()),
+    remove: () => void opDelete(deps()),
+    edit: () => {
+      const entry = current().cursorEntry()
+      if (entry && entry.type === "file") editEntry(entry)
+    },
+    quickView: () => setQuickView((value) => !value),
+    refresh: () => {
+      void left.load()
+      void right.load()
+    },
+    toggleHidden: () => ctx.stores.prefs.update((draft) => {
+      draft.showHidden = !draft.showHidden
+    }),
+    help: () => openHelp(ctx),
   }
 
   const onKeyDown = (event: KeyboardEvent) => {
@@ -173,25 +351,57 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
       return
     }
 
+    // Internal clipboard.
+    if (ctrl && (key === "c" || key === "C")) {
+      event.preventDefault()
+      clipSet("copy")
+      return
+    }
+    if (ctrl && (key === "x" || key === "X")) {
+      event.preventDefault()
+      clipSet("move")
+      return
+    }
+    if (ctrl && (key === "v" || key === "V")) {
+      event.preventDefault()
+      void paste()
+      return
+    }
+
     // File operations.
+    if (key === "F1") {
+      event.preventDefault()
+      openHelp(ctx)
+      return
+    }
+    if (key === "F2") {
+      event.preventDefault()
+      void opRename(deps())
+      return
+    }
+    if (key === "F4") {
+      event.preventDefault()
+      actions.edit()
+      return
+    }
     if (key === "F5") {
       event.preventDefault()
-      void opCopy({ ctx, active: store, other: other() })
+      void opCopy(deps())
       return
     }
     if (key === "F6") {
       event.preventDefault()
-      void opMove({ ctx, active: store, other: other() })
+      void opMove(deps())
       return
     }
     if (key === "F7") {
       event.preventDefault()
-      void opMkdir({ ctx, active: store, other: other() })
+      void opMkdir(deps())
       return
     }
     if (key === "F8" || key === "Delete") {
       event.preventDefault()
-      void opDelete({ ctx, active: store, other: other() })
+      void opDelete(deps())
       return
     }
     if (key === "F3") {
@@ -215,10 +425,32 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
         onKeyDown={onKeyDown}
         onMouseDown={() => focus()}
       >
-        <Pane store={left} active={active() === "left"} onActivate={() => setActive("left")} onOpenEntry={openEntry} />
-        <Pane store={right} active={active() === "right"} onActivate={() => setActive("right")} onOpenEntry={openEntry} />
+        <div class="exp-pane-wrap" style={{ flex: `${ratio()} 1 0` }}>
+          <Pane
+            store={left}
+            active={active() === "left"}
+            onActivate={() => setActive("left")}
+            onOpenEntry={openEntry}
+            actions={actions}
+            />
+        </div>
+        <div class="exp-splitter" onMouseDown={startSplit} title={ctx.t("tool.splitter")} />
+        <div class="exp-pane-wrap" style={{ flex: `${1 - ratio()} 1 0` }}>
+          <Pane
+            store={right}
+            active={active() === "right"}
+            onActivate={() => setActive("right")}
+            onOpenEntry={openEntry}
+            actions={actions}
+            />
+        </div>
       </div>
       <QuickView entry={current().cursorEntry} open={quickView} />
+      <Show when={menu()}>
+        {(state) => (
+          <ContextMenu x={state().x} y={state().y} entries={menuEntries} onClose={() => setMenu(undefined)} />
+        )}
+      </Show>
     </div>
   )
 }

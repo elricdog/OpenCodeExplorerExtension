@@ -6,22 +6,38 @@ import type { definition } from "../definition.js"
 import { base64ToBytes } from "./image.js"
 
 const MAX_BYTES = 64 * 1024
+const CONFLICT = "conflict"
 
 interface HexRow {
-  offset: string
-  hex: string
-  ascii: string
+  offset: number
+  bytes: number[]
 }
 
-/** Binary viewer: hex dump with an ASCII pane. */
-export function HexViewer(props: { path: string }) {
+function bytesToBase64(bytes: Uint8Array): string {
+  let binary = ""
+  const chunk = 8192
+  for (let start = 0; start < bytes.length; start += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(start, start + chunk))
+  }
+  return btoa(binary)
+}
+
+/** Binary viewer: hex dump with an ASCII pane and an inline byte editor. */
+export function HexViewer(props: { path: string; edit?: boolean }) {
   const ctx = usePlugin<typeof definition>()
-  const [rows, setRows] = createSignal<HexRow[]>([])
+  const [bytes, setBytes] = createSignal<Uint8Array>(new Uint8Array(0))
   const [size, setSize] = createSignal(0)
   const [error, setError] = createSignal<string | undefined>(undefined)
   const [loading, setLoading] = createSignal(true)
+  const [editing, setEditing] = createSignal(props.edit === true)
+  const [dirty, setDirty] = createSignal(false)
+  const [baseMtime, setBaseMtime] = createSignal(0)
+  const [selOffset, setSelOffset] = createSignal(0)
+  const [selValue, setSelValue] = createSignal("")
+  const [saving, setSaving] = createSignal(false)
 
-  onMount(async () => {
+  const load = async () => {
+    setLoading(true)
     try {
       const result = (await ctx.client.rpc(Explorer).fsReadBytes({
         path: props.path,
@@ -33,43 +49,150 @@ export function HexViewer(props: { path: string }) {
         return
       }
       setSize(result.size)
-      const bytes = base64ToBytes(result.data)
-      const dump: HexRow[] = []
-      for (let offset = 0; offset < bytes.length; offset += 16) {
-        const slice = bytes.subarray(offset, Math.min(offset + 16, bytes.length))
-        const hex = Array.from(slice)
-          .map((byte) => byte.toString(16).padStart(2, "0"))
-          .join(" ")
-          .padEnd(47, " ")
-        const ascii = Array.from(slice)
-          .map((byte) => (byte >= 32 && byte <= 126 ? String.fromCharCode(byte) : "."))
-          .join("")
-        dump.push({ offset: offset.toString(16).padStart(8, "0"), hex, ascii })
-      }
-      setRows(dump)
+      const data = base64ToBytes(result.data)
+      setBytes(data)
+      const stat = (await ctx.client.rpc(Explorer).fsStat({ path: props.path })) as { mtimeMs: number }
+      setBaseMtime(stat.mtimeMs ?? 0)
+      setDirty(false)
     } finally {
       setLoading(false)
     }
+  }
+
+  onMount(() => {
+    void load()
   })
+
+  const rows = (): HexRow[] => {
+    const data = bytes()
+    const dump: HexRow[] = []
+    for (let offset = 0; offset < data.length; offset += 16) {
+      dump.push({ offset, bytes: Array.from(data.subarray(offset, Math.min(offset + 16, data.length))) })
+    }
+    return dump
+  }
+
+  const selectByte = (offset: number) => {
+    setSelOffset(offset)
+    setSelValue(bytes()[offset]?.toString(16).padStart(2, "0") ?? "")
+  }
+
+  const applyByte = () => {
+    const value = Number.parseInt(selValue(), 16)
+    if (!Number.isFinite(value) || value < 0 || value > 255) return
+    const next = bytes().slice()
+    next[selOffset()] = value
+    setBytes(next)
+    setDirty(true)
+  }
+
+  const save = async () => {
+    if (saving()) return
+    setSaving(true)
+    try {
+      const attempt = async (expectedMtimeMs?: number) =>
+        (await ctx.client.rpc(Explorer).fsWriteBytes({
+          path: props.path,
+          offset: 0,
+          data: bytesToBase64(bytes()),
+          expectedMtimeMs,
+        })) as { ok: boolean; error?: string }
+      let outcome = await attempt(baseMtime())
+      if (!outcome.ok && outcome.error === CONFLICT) {
+        const overwrite = await ctx.dialogs.confirm({
+          title: ctx.t("edit.conflict.title"),
+          description: ctx.t("edit.conflict.desc"),
+          confirm: ctx.t("edit.conflict.overwrite"),
+          danger: true,
+        })
+        if (!overwrite) return
+        outcome = await attempt(undefined)
+      }
+      if (!outcome.ok) {
+        ctx.toast.show({ title: outcome.error ?? "", variant: "error" })
+        return
+      }
+      setDirty(false)
+      await load()
+      ctx.toast.show({ title: ctx.t("edit.saved") })
+    } finally {
+      setSaving(false)
+    }
+  }
 
   return (
     <div class="exp-viewer">
       <div class="exp-viewer-bar">
         <span>{size()} B</span>
+        <Show when={editing()}>
+          <span class="exp-viewer-edit-badge">{dirty() ? ctx.t("edit.dirty") : ctx.t("edit.editing")}</span>
+        </Show>
+        <Show when={error()}>
+          <span class="exp-viewer-warn">{error()}</span>
+        </Show>
+        <span class="exp-viewer-actions">
+          <Show when={editing()}>
+            <input
+              class="exp-hex-offset-input"
+              type="text"
+              value={selOffset().toString(16)}
+              readonly
+              title={ctx.t("hex.offset")}
+            />
+            <input
+              class="exp-hex-value-input"
+              type="text"
+              value={selValue()}
+              placeholder="00"
+              onInput={(event) => setSelValue(event.currentTarget.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") applyByte()
+              }}
+            />
+            <button type="button" title={ctx.t("hex.apply")} onClick={applyByte}>
+              ✓
+            </button>
+            <button type="button" title={`${ctx.t("edit.save")}`} disabled={!dirty() || saving()} onClick={() => void save()}>
+              💾
+            </button>
+            <button type="button" title={ctx.t("edit.revert")} onClick={() => void load()}>
+              ↩
+            </button>
+          </Show>
+          <Show when={!editing()}>
+            <button type="button" title={`${ctx.t("edit.edit")} (F4)`} disabled={loading() || !!error()} onClick={() => setEditing(true)}>
+              ✎
+            </button>
+          </Show>
+        </span>
       </div>
       <Show when={loading()}>
         <div class="exp-viewer-status">…</div>
-      </Show>
-      <Show when={error()}>
-        <div class="exp-viewer-status exp-viewer-warn">{error()}</div>
       </Show>
       <div class="exp-viewer-hex">
         <For each={rows()}>
           {(row) => (
             <div class="exp-hex-row">
-              <span class="exp-hex-offset">{row.offset}</span>
-              <span class="exp-hex-bytes">{row.hex}</span>
-              <span class="exp-hex-ascii">{row.ascii}</span>
+              <span class="exp-hex-offset">{row.offset.toString(16).padStart(8, "0")}</span>
+              <span class="exp-hex-bytes">
+                <For each={row.bytes}>
+                  {(byte, index) => {
+                    const offset = row.offset + index()
+                    return (
+                      <span
+                        class="exp-hex-byte"
+                        classList={{ selected: editing() && offset === selOffset() }}
+                        onClick={() => selectByte(offset)}
+                      >
+                        {byte.toString(16).padStart(2, "0")}
+                      </span>
+                    )
+                  }}
+                </For>
+              </span>
+              <span class="exp-hex-ascii">
+                {row.bytes.map((byte) => (byte >= 32 && byte <= 126 ? String.fromCharCode(byte) : ".")).join("")}
+              </span>
             </div>
           )}
         </For>

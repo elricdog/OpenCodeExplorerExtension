@@ -8,12 +8,13 @@ import { JsonViewer } from "./json.js"
 import { HexViewer } from "./hex.js"
 
 /** Renders the viewer that matches the file kind. */
-export function ViewerHost(props: { path: string }) {
-  const kind = kindOf(props.path)
+export function ViewerHost(props: { path: string; edit?: boolean }) {
+  // Edit mode always uses the text editor, even for Markdown or CSV.
+  const kind = props.edit === true ? "text" : kindOf(props.path)
   return (
     <>
       <Show when={kind === "text"}>
-        <TextViewer path={props.path} />
+        <TextViewer path={props.path} edit={props.edit === true} />
       </Show>
       <Show when={kind === "markdown"}>
         <MarkdownViewer path={props.path} />
@@ -28,7 +29,7 @@ export function ViewerHost(props: { path: string }) {
         <JsonViewer path={props.path} />
       </Show>
       <Show when={kind === "hex"}>
-        <HexViewer path={props.path} />
+        <HexViewer path={props.path} edit={props.edit === true} />
       </Show>
     </>
   )

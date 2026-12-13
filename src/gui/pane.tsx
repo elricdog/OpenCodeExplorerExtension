@@ -3,6 +3,7 @@ import type { PaneStore } from "./paneState.js"
 import { formatDate, formatSize } from "./paneState.js"
 import { usePlugin } from "@opencode/plugin/gui"
 import type { definition } from "./definition.js"
+import type { PaneActions } from "./manager.js"
 import type { FsEntry } from "../rpc.js"
 
 interface PaneProps {
@@ -10,9 +11,10 @@ interface PaneProps {
   active: boolean
   onActivate: () => void
   onOpenEntry: (entry: FsEntry) => void
+  actions: PaneActions
 }
 
-/** One file pane: path bar, listing with TC-style columns and the quick filter. */
+/** One file pane: toolbar, path bar, TC-style listing and the quick filter. */
 export function Pane(props: PaneProps) {
   const ctx = usePlugin<typeof definition>()
   const store = props.store
@@ -29,6 +31,12 @@ export function Pane(props: PaneProps) {
     props.onOpenEntry(entry)
   }
 
+  const button = (label: string, hint: string, icon: string, run: () => void, disabled = false) => (
+    <button type="button" title={hint ? `${ctx.t(label)} (${hint})` : ctx.t(label)} onClick={run} disabled={disabled}>
+      {icon}
+    </button>
+  )
+
   return (
     <div
       class="exp-pane"
@@ -36,6 +44,17 @@ export function Pane(props: PaneProps) {
       onMouseDown={() => props.onActivate()}
       data-side={store.side}
     >
+      <div class="exp-pane-toolbar">
+        {button("tool.mkdir", "F7", "➕", () => props.actions.mkdir())}
+        {button("tool.copy", "F5", "⧉", () => props.actions.copy())}
+        {button("tool.move", "F6", "✥", () => props.actions.move())}
+        {button("tool.delete", "F8", "🗑", () => props.actions.remove(), store.selectedEntries().length === 0)}
+        {button("tool.edit", "F4", "✎", () => props.actions.edit(), store.cursorEntry()?.type !== "file")}
+        {button("tool.quickview", "F3", "👁", () => props.actions.quickView())}
+        {button("tool.refresh", "", "↻", () => props.actions.refresh())}
+        {button("tool.hidden", "—", "◐", () => props.actions.toggleHidden())}
+        {button("tool.help", "F1", "?", () => props.actions.help())}
+      </div>
       <div class="exp-pane-bar">
         <button type="button" title={ctx.t("up")} onClick={() => store.up()} disabled={store.atDrives() && !store.parent()}>
           ↑

@@ -818,6 +818,158 @@ async function gitStatusImpl(directory: string): Promise<GitStatusResult> {
   }
 }
 
+// --- Writing (fsWriteText / fsWriteBytes) --------------------------------------
+
+/** Error marker the GUI understands as "the file changed on disk". */
+const CONFLICT_ERROR = "conflict"
+
+/** Returns the conflict marker when `expected` does not match the file's current mtime. */
+async function checkMtime(file: string, expected: number | undefined): Promise<string | undefined> {
+  if (expected === undefined) return undefined
+  try {
+    const stat = await fs.stat(file)
+    return Math.abs(stat.mtimeMs - expected) < 1000 ? undefined : CONFLICT_ERROR
+  } catch {
+    return CONFLICT_ERROR
+  }
+}
+
+/** Encodes text with the requested encoding; undefined when the encoding is not writable. */
+function encodeText(text: string, encoding: string): Buffer | undefined {
+  switch (encoding) {
+    case "utf-8":
+      return Buffer.from(text, "utf8")
+    case "utf-8-bom":
+      return Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from(text, "utf8")])
+    case "utf-16le":
+      return Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(text, "utf16le")])
+    case "utf-16be": {
+      const little = Buffer.from(text, "utf16le")
+      const big = Buffer.alloc(little.length)
+      for (let index = 0; index + 1 < little.length; index += 2) {
+        big[index] = little[index + 1]
+        big[index + 1] = little[index]
+      }
+      return Buffer.concat([Buffer.from([0xfe, 0xff]), big])
+    }
+    default:
+      return undefined
+  }
+}
+
+async function writeTextFile(
+  file: string,
+  text: string,
+  encoding: string | undefined,
+  expected: number | undefined,
+): Promise<{ ok: boolean; error?: string }> {
+  const buffer = encodeText(text, encoding ?? "utf-8")
+  if (!buffer) return { ok: false, error: `encoding not writable: ${encoding}` }
+  const conflict = await checkMtime(file, expected)
+  if (conflict) return { ok: false, error: conflict }
+  try {
+    await fs.writeFile(file, buffer)
+    return { ok: true }
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : String(error) }
+  }
+}
+
+async function writeBytesFile(
+  file: string,
+  offset: number,
+  data: string,
+  expected: number | undefined,
+): Promise<{ ok: boolean; error?: string }> {
+  const conflict = await checkMtime(file, expected)
+  if (conflict) return { ok: false, error: conflict }
+  try {
+    const chunk = Buffer.from(data, "base64")
+    const stat = await fs.stat(file)
+    if (offset < 0 || offset + chunk.length > stat.size) return { ok: false, error: "chunk outside file size" }
+    const handle = await fs.open(file, "r+")
+    try {
+      await handle.write(chunk, 0, chunk.length, offset)
+    } finally {
+      await handle.close()
+    }
+    return { ok: true }
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : String(error) }
+  }
+}
+
+// --- Git diff -------------------------------------------------------------------
+
+/** Unified diff of one file against HEAD; untracked files diff against an empty file. */
+async function gitDiffImpl(file: string): Promise<{ diff: string; error?: string }> {
+  const dir = path.dirname(file)
+  const run = async (args: string[]): Promise<string> => {
+    try {
+      const { stdout } = await execFileAsync("git", ["-C", dir, ...args], {
+        timeout: 15_000,
+        windowsHide: true,
+        maxBuffer: 8 * 1024 * 1024,
+      })
+      return stdout
+    } catch (error) {
+      // `git diff --no-index` exits 1 when there is a diff; keep its stdout.
+      const stdout = (error as { stdout?: string }).stdout
+      if (typeof stdout === "string") return stdout
+      throw error
+    }
+  }
+  try {
+    const tracked = await run(["diff", "HEAD", "--", file])
+    if (tracked.trim()) return { diff: tracked }
+    const untracked = await run(["diff", "--no-index", "--", "/dev/null", file])
+    return { diff: untracked }
+  } catch (error) {
+    return { diff: "", error: error instanceof Error ? error.message : String(error) }
+  }
+}
+
+// --- Desktop integration (shellOpen / showInExplorer / openInEditor) ------------
+
+async function shellOpenImpl(file: string): Promise<{ ok: boolean; error?: string }> {
+  try {
+    if (process.platform === "win32") await execFileAsync("cmd", ["/c", "start", "", `"${file}"`], { windowsHide: true })
+    else if (process.platform === "darwin") await execFileAsync("open", [file], { windowsHide: true })
+    else await execFileAsync("xdg-open", [file], { windowsHide: true })
+    return { ok: true }
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : String(error) }
+  }
+}
+
+async function showInExplorerImpl(file: string): Promise<{ ok: boolean; error?: string }> {
+  try {
+    if (process.platform === "win32") {
+      // Explorer exits non-zero even on success; ignore the exit code.
+      await execFileAsync("explorer.exe", [`/select,${file}`], { windowsHide: true }).catch(() => undefined)
+    } else if (process.platform === "darwin") {
+      await execFileAsync("open", ["-R", file], { windowsHide: true })
+    } else {
+      await execFileAsync("xdg-open", [path.dirname(file)], { windowsHide: true })
+    }
+    return { ok: true }
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : String(error) }
+  }
+}
+
+async function openInEditorImpl(file: string, editor: string | undefined): Promise<{ ok: boolean; error?: string }> {
+  const command = (editor?.trim() || "code").split(/\s+/)
+  try {
+    const { spawn } = await import("node:child_process")
+    const child = spawn(command[0], [file, ...command.slice(1)], { detached: true, stdio: "ignore", windowsHide: true })
+    child.unref()
+    return { ok: true }
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : String(error) }
+  }
+}
+
 export default Plugin.define({
   id: "explorer",
   async setup(ctx) {
@@ -876,6 +1028,40 @@ export default Plugin.define({
           overwrite?: boolean
         }
         return batchTransfer(Array.isArray(sources) ? sources : [], destDir ?? "", overwrite === true, true)
+      },
+      fsWriteText: async (input) => {
+        const { path: requested, text, encoding, expectedMtimeMs } = (input ?? {}) as {
+          path?: string
+          text?: string
+          encoding?: string
+          expectedMtimeMs?: number
+        }
+        return writeTextFile(requested ?? "", text ?? "", encoding, expectedMtimeMs)
+      },
+      fsWriteBytes: async (input) => {
+        const { path: requested, offset, data, expectedMtimeMs } = (input ?? {}) as {
+          path?: string
+          offset?: number
+          data?: string
+          expectedMtimeMs?: number
+        }
+        return writeBytesFile(requested ?? "", offset ?? 0, data ?? "", expectedMtimeMs)
+      },
+      gitDiff: async (input) => {
+        const { path: requested } = (input ?? {}) as { path?: string }
+        return gitDiffImpl(requested ?? "")
+      },
+      shellOpen: async (input) => {
+        const { path: requested } = (input ?? {}) as { path?: string }
+        return shellOpenImpl(requested ?? "")
+      },
+      showInExplorer: async (input) => {
+        const { path: requested } = (input ?? {}) as { path?: string }
+        return showInExplorerImpl(requested ?? "")
+      },
+      openInEditor: async (input) => {
+        const { path: requested, editor } = (input ?? {}) as { path?: string; editor?: string }
+        return openInEditorImpl(requested ?? "", editor)
       },
       searchInFiles: async (input) => {
         const { query, directory, isRegex, caseSensitive, maxResults } = (input ?? {}) as {

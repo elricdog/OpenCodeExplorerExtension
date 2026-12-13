@@ -477,3 +477,272 @@
 .exp-quickopen-row.cursor {
   background: var(--selection, rgba(74, 144, 217, 0.25));
 }
+/* Pane toolbar and splitter. */
+
+.exp-pane-toolbar {
+  display: flex;
+  gap: 2px;
+  padding: 2px 4px;
+  border-bottom: 1px solid var(--border, rgba(128, 128, 128, 0.2));
+}
+
+.exp-pane-toolbar button {
+  padding: 1px 6px;
+  font-size: 12px;
+  border-radius: 4px;
+}
+
+.exp-pane-wrap {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.exp-splitter {
+  flex: 0 0 5px;
+  cursor: col-resize;
+  background: var(--border, rgba(128, 128, 128, 0.2));
+}
+
+.exp-splitter:hover {
+  background: var(--selection, rgba(74, 144, 217, 0.4));
+}
+
+/* Context menu. */
+
+.exp-context-menu {
+  position: fixed;
+  z-index: 1000;
+  min-width: 220px;
+  padding: 4px;
+  border-radius: 8px;
+  background: var(--panel, rgba(30, 30, 30, 0.98));
+  border: 1px solid var(--border, rgba(128, 128, 128, 0.3));
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  outline: none;
+}
+
+.exp-context-item {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 5px 10px;
+  border-radius: 5px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.exp-context-item.cursor {
+  background: var(--selection, rgba(74, 144, 217, 0.3));
+}
+
+.exp-context-item.danger .exp-context-label {
+  color: #d9534f;
+}
+
+.exp-context-item.disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.exp-context-hint {
+  opacity: 0.55;
+  font-size: 11px;
+}
+
+.exp-context-separator {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--border, rgba(128, 128, 128, 0.25));
+}
+
+/* Viewer actions, editor and hex editing. */
+
+.exp-viewer-actions {
+  margin-left: auto;
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.exp-viewer-actions button {
+  padding: 0 6px;
+  font-size: 12px;
+  border-radius: 4px;
+}
+
+.exp-viewer-edit-badge {
+  padding: 0 6px;
+  border-radius: 4px;
+  background: rgba(214, 182, 60, 0.25);
+  color: #d6b63c;
+  font-size: 11px;
+}
+
+.exp-viewer-editor {
+  flex: 1;
+  width: 100%;
+  resize: none;
+  border: none;
+  outline: none;
+  padding: 6px 8px;
+  font-family: var(--font-mono, monospace);
+  font-size: 12px;
+  background: transparent;
+  color: inherit;
+  white-space: pre;
+  overflow: auto;
+}
+
+.exp-viewer-code-wrap .exp-code {
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.exp-hex-byte {
+  cursor: pointer;
+  padding: 0 1px;
+  border-radius: 2px;
+}
+
+.exp-hex-byte.selected {
+  background: var(--selection, rgba(74, 144, 217, 0.4));
+}
+
+.exp-hex-offset-input,
+.exp-hex-value-input {
+  width: 70px;
+  padding: 1px 4px;
+  font-family: var(--font-mono, monospace);
+  font-size: 11px;
+}
+
+.exp-hex-value-input {
+  width: 34px;
+}
+
+/* Properties and diff dialogs. */
+
+.exp-props table {
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.exp-props td {
+  padding: 2px 8px 2px 0;
+  vertical-align: top;
+}
+
+.exp-props td:first-child {
+  opacity: 0.7;
+  white-space: nowrap;
+}
+
+.exp-props-path {
+  font-family: var(--font-mono, monospace);
+  word-break: break-all;
+}
+
+.exp-props button,
+.exp-diff button {
+  margin-top: 8px;
+}
+
+.exp-diff-body {
+  max-height: 60vh;
+  overflow: auto;
+  font-family: var(--font-mono, monospace);
+  font-size: 11px;
+  white-space: pre;
+  background: var(--hover, rgba(128, 128, 128, 0.08));
+  padding: 6px;
+  border-radius: 4px;
+}
+
+/* Floating help window. */
+
+.exp-help {
+  display: flex;
+  gap: 12px;
+  position: relative;
+  max-height: 70vh;
+}
+
+.exp-help-side {
+  flex: 0 0 180px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.exp-help-search {
+  padding: 3px 6px;
+  font-size: 12px;
+}
+
+.exp-help-toc {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow-y: auto;
+}
+
+.exp-help-toc-item {
+  text-align: left;
+  padding: 3px 6px;
+  border-radius: 4px;
+  font-size: 12px;
+}
+
+.exp-help-toc-item:hover {
+  background: var(--hover, rgba(128, 128, 128, 0.12));
+}
+
+.exp-help-body {
+  flex: 1;
+  overflow-y: auto;
+  padding-right: 8px;
+}
+
+.exp-help-section h2 {
+  font-size: 14px;
+  margin: 10px 0 4px;
+}
+
+.exp-help-section p {
+  font-size: 12px;
+  margin: 4px 0;
+}
+
+.exp-help-keys {
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.exp-help-keys td {
+  padding: 2px 10px 2px 0;
+  vertical-align: top;
+}
+
+.exp-help-keys kbd {
+  font-family: var(--font-mono, monospace);
+  font-size: 11px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  border: 1px solid var(--border, rgba(128, 128, 128, 0.35));
+  background: var(--hover, rgba(128, 128, 128, 0.1));
+  white-space: nowrap;
+}
+
+.exp-help-empty {
+  font-size: 12px;
+  opacity: 0.7;
+}
+
+.exp-help-close {
+  position: absolute;
+  top: 0;
+  right: 0;
+  padding: 2px 8px;
+  border-radius: 4px;
+}

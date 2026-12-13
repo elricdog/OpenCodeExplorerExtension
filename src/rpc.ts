@@ -542,6 +542,122 @@ export const Explorer = Rpc.define({
         additionalProperties: false,
       },
     },
+    fsWriteText: {
+      input: {
+        type: "object",
+        properties: {
+          /** Absolute path of the file to write. */
+          path: { type: "string" },
+          /** Full text content. */
+          text: { type: "string" },
+          /** Encoding to write with; one of utf-8, utf-8-bom, utf-16le, utf-16be. */
+          encoding: { type: "string" },
+          /** Refuse to write when the file changed since this mtime (conflict guard). */
+          expectedMtimeMs: { type: "number" },
+        },
+        required: ["path", "text"],
+        additionalProperties: false,
+      },
+      output: {
+        type: "object",
+        properties: { ok: { type: "boolean" }, error: { type: "string" } },
+        required: ["ok"],
+        additionalProperties: false,
+      },
+    },
+    fsWriteBytes: {
+      input: {
+        type: "object",
+        properties: {
+          /** Absolute path of the file to write. */
+          path: { type: "string" },
+          /** Offset of the chunk inside the file. */
+          offset: { type: "number" },
+          /** Bytes to write, in base64; must fit inside the current file size. */
+          data: { type: "string" },
+          /** Refuse to write when the file changed since this mtime (conflict guard). */
+          expectedMtimeMs: { type: "number" },
+        },
+        required: ["path", "offset", "data"],
+        additionalProperties: false,
+      },
+      output: {
+        type: "object",
+        properties: { ok: { type: "boolean" }, error: { type: "string" } },
+        required: ["ok"],
+        additionalProperties: false,
+      },
+    },
+    gitDiff: {
+      input: {
+        type: "object",
+        properties: {
+          /** Absolute path of the file to diff against HEAD (untracked: against an empty file). */
+          path: { type: "string" },
+        },
+        required: ["path"],
+        additionalProperties: false,
+      },
+      output: {
+        type: "object",
+        properties: { diff: { type: "string" }, error: { type: "string" } },
+        required: ["diff"],
+        additionalProperties: false,
+      },
+    },
+    shellOpen: {
+      input: {
+        type: "object",
+        properties: {
+          /** Absolute path to open with the desktop's default application. */
+          path: { type: "string" },
+        },
+        required: ["path"],
+        additionalProperties: false,
+      },
+      output: {
+        type: "object",
+        properties: { ok: { type: "boolean" }, error: { type: "string" } },
+        required: ["ok"],
+        additionalProperties: false,
+      },
+    },
+    showInExplorer: {
+      input: {
+        type: "object",
+        properties: {
+          /** Absolute path to reveal in the file manager (Windows Explorer). */
+          path: { type: "string" },
+        },
+        required: ["path"],
+        additionalProperties: false,
+      },
+      output: {
+        type: "object",
+        properties: { ok: { type: "boolean" }, error: { type: "string" } },
+        required: ["ok"],
+        additionalProperties: false,
+      },
+    },
+    openInEditor: {
+      input: {
+        type: "object",
+        properties: {
+          /** Absolute path of the file to edit. */
+          path: { type: "string" },
+          /** Editor command (from preferences); defaults to "code". */
+          editor: { type: "string" },
+        },
+        required: ["path"],
+        additionalProperties: false,
+      },
+      output: {
+        type: "object",
+        properties: { ok: { type: "boolean" }, error: { type: "string" } },
+        required: ["ok"],
+        additionalProperties: false,
+      },
+    },
   },
   events: {
     openFile: {

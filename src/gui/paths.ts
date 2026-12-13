@@ -11,15 +11,23 @@ export function joinPath(directory: string, relative: string): string {
   return `${directory.replace(/[\\/]$/, "")}\\${clean}`
 }
 
-export function viewerTabId(path: string): string {
-  return `${VIEWER_PREFIX}${encodeURIComponent(path)}`
+const EDIT_SUFFIX = ":edit"
+
+export function viewerTabId(path: string, edit = false): string {
+  return `${VIEWER_PREFIX}${encodeURIComponent(path)}${edit ? EDIT_SUFFIX : ""}`
 }
 
 export function viewerPathOf(id: string): string | undefined {
   if (!id.startsWith(VIEWER_PREFIX)) return undefined
+  const raw = id.slice(VIEWER_PREFIX.length)
+  const body = raw.endsWith(EDIT_SUFFIX) ? raw.slice(0, -EDIT_SUFFIX.length) : raw
   try {
-    return decodeURIComponent(id.slice(VIEWER_PREFIX.length))
+    return decodeURIComponent(body)
   } catch {
     return undefined
   }
+}
+
+export function viewerIsEdit(id: string): boolean {
+  return id.startsWith(VIEWER_PREFIX) && id.endsWith(EDIT_SUFFIX)
 }
