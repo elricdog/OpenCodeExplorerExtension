@@ -5,7 +5,8 @@ import { usePlugin, type SessionRef } from "@opencode/plugin/gui"
 import { createPane, formatSize, type PaneStore } from "./paneState.js"
 import { Pane } from "./pane.js"
 import { QuickView } from "./quickview.js"
-import { opCopy, opDelete, opMkdir, opMove, opRename, opProperties, opDiff } from "./ops.js"
+import { opCopy, opDelete, opMkdir, opMove, opRename, opProperties, opDiff, transfer } from "./ops.js"
+import { popUndo, recordUndo } from "./undolog.js"
 import { ContextMenu, type MenuEntry } from "./contextmenu.js"
 import { HelpOverlay } from "./help.js"
 import { openRenameBatch } from "./rename.js"
@@ -18,7 +19,6 @@ import {
   RecycleDialog,
   ReplaceDialog,
 } from "./tools.js"
-import { popUndo } from "./undolog.js"
 import { extensionOf } from "./viewer/kind.js"
 import { viewerTabId } from "./paths.js"
 import { Explorer } from "../rpc.js"
@@ -340,6 +340,14 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
       },
       { separator: true },
       {
+        label: ctx.t("menu.copyTo"),
+        run: () => void promptTransfer("fsCopy"),
+      },
+      {
+        label: ctx.t("menu.moveTo"),
+        run: () => void promptTransfer("fsMove"),
+      },
+      {
         label: ctx.t("menu.shellOpen"),
         disabled: !one,
         run: () =>
@@ -457,6 +465,24 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
       label = op.path
     }
     ctx.toast.show({ title: ctx.t("undo.done", { path: label }) })
+    await Promise.all([left.load(), right.load()])
+  }
+
+  /** "Copy to… / Move to…": asks the destination folder, then transfers. */
+  const promptTransfer = async (method: "fsCopy" | "fsMove") => {
+    const targets = current().selectedEntries()
+    if (targets.length === 0) return
+    const destDir = await ctx.dialogs.prompt({
+      title: ctx.t(method === "fsCopy" ? "menu.copyTo" : "menu.moveTo"),
+      placeholder: current().path(),
+    })
+    if (!destDir) return
+    const sources = targets.map((entry) => entry.path)
+    const result = await transfer(deps(), method, sources, destDir)
+    recordUndo({ kind: method === "fsCopy" ? "copy" : "move", sources, destDir })
+    for (const item of result.results) {
+      if (!item.ok) ctx.toast.show({ title: ctx.t("op.failed", { path: item.path, error: item.error ?? "" }), variant: "error" })
+    }
     await Promise.all([left.load(), right.load()])
   }
 
@@ -657,6 +683,17 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
       event.preventDefault()
       const entry = store.cursorEntry()
       if (entry) void opProperties(ctx, entry)
+      return
+    }
+    if (alt && (key === "s" || key === "S")) {
+      event.preventDefault()
+      const dir = store.path()
+      if (!dir) return
+      void call("dirSize", { path: dir }).then((result) => {
+        const { size, files, error } = result as { size: number; files: number; error?: string }
+        if (error) ctx.toast.show({ title: error, variant: "error" })
+        else ctx.toast.show({ title: ctx.t("dirSize.result", { size: formatSize(size), files: String(files) }) })
+      })
       return
     }
     if (alt && key === "ArrowUp") {

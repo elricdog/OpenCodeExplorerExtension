@@ -165,7 +165,10 @@ function managerCtx(overrides: Record<string, unknown> = {}) {
             rpcCalls.push({ method: "gitStage", input })
             return Promise.resolve({ ok: true })
           },
-          dirSize: () => Promise.resolve({ size: 7, files: 2, truncated: false }),
+          dirSize: (input: unknown) => {
+            rpcCalls.push({ method: "dirSize", input })
+            return Promise.resolve({ size: 7, files: 2, truncated: false })
+          },
           replaceInFiles: (input: unknown) => {
             calls.push("replaceInFiles")
             rpcCalls.push({ method: "replaceInFiles", input })
@@ -563,6 +566,33 @@ describe("batch 2026: dialogs", () => {
     const retry = el.querySelector(".exp-pane-error button") as HTMLElement
     retry.dispatchEvent(new MouseEvent("click", { bubbles: true }))
     await vi.waitFor(() => expect(rpcCalls.filter((c) => c.method === "fsList").length).toBeGreaterThan(2))
+  })
+
+  it("#b7-1 copy-to asks the destination and copies", async () => {
+    const { ctx, rpcCalls } = managerCtx()
+    setMockCtx(ctx)
+    const el = mount(() => <ManagerView session={session} />)
+    await vi.waitFor(() => expect(el.querySelectorAll(".exp-row").length).toBe(4))
+    const row = el.querySelectorAll(".exp-row")[1] as HTMLElement
+    row.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    const container = el.querySelector(".exp-manager")!
+    row.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, button: 2, clientX: 10, clientY: 10 }))
+    await vi.waitFor(() => expect(document.querySelectorAll(".exp-context-item").length).toBeGreaterThan(0))
+    const item = Array.from(document.querySelectorAll(".exp-context-item")).find((entry) =>
+      entry.querySelector(".exp-context-label")?.textContent === "menu.copyTo",
+    ) as HTMLElement
+    item.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await vi.waitFor(() => expect(rpcCalls.some((c) => c.method === "fsCopy" && (c.input as { destDir: string }).destDir === "n")).toBe(true))
+  })
+
+  it("#b7-2 Alt+S reports the folder size", async () => {
+    const { ctx, rpcCalls } = managerCtx()
+    setMockCtx(ctx)
+    const el = mount(() => <ManagerView session={session} />)
+    await vi.waitFor(() => expect(el.querySelectorAll(".exp-row").length).toBe(4))
+    const container = el.querySelector(".exp-manager")!
+    container.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "s", altKey: true }))
+    await vi.waitFor(() => expect(rpcCalls.some((c) => c.method === "dirSize")).toBe(true))
   })
 
   it("#b5-11 copy name list menu item", async () => {

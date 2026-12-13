@@ -36,6 +36,8 @@ const KEYS_OPS: KeyRow[] = [
   { keys: "F2", what: { en: "Rename the cursor entry", ca: "Reanomena l'element del cursor" } },
   { keys: "Ctrl+C / X / V", what: { en: "Internal clipboard: copy / cut / paste", ca: "Portapapers intern: copia / retalla / enganxa" } },
   { keys: "right click", what: { en: "Context menu (open, edit, diff, shell…)", ca: "Menú contextual (obre, edita, diff, shell…)" } },
+  { keys: "Alt+S", what: { en: "Recursive size of the current folder", ca: "Mida recursiva de la carpeta actual" } },
+  { keys: "Ctrl+P", what: { en: "Pin the cursor file to the hotlist", ca: "Fixa el fitxer del cursor a la llista calenta" } },
 ]
 
 const KEYS_VIEW: KeyRow[] = [

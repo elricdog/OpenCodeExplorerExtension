@@ -32,7 +32,7 @@ async function afterOperation(deps: OpsDeps, result: FsOpResult | { ok: boolean;
 }
 
 /** Runs a batch transfer; on collisions, asks to overwrite and retries. */
-async function transfer(
+export async function transfer(
   deps: OpsDeps,
   method: "fsCopy" | "fsMove",
   sources: string[],
