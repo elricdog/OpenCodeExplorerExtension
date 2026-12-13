@@ -1,15 +1,63 @@
-import { For, Show, createEffect, createSignal, onMount } from "solid-js"
+import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount } from "solid-js"
 import { usePlugin } from "@opencode/plugin/gui"
 import { Explorer } from "../../rpc.js"
 import type { FsReadTextResult } from "../../rpc.js"
 import type { definition } from "../definition.js"
 import { highlightLine } from "./highlight.js"
 import { languageOf } from "./kind.js"
+import { shikiLangOf, shikiLine } from "./shiki.js"
 
-const MAX_LINES = 3000
 const CONFLICT = "conflict"
+const OVERSCAN = 8
 
-/** Code/text viewer with an inline editor (F4, Ctrl+S) and external editor launch. */
+/** Per-line highlight cache: "lang|dark|line" → html. */
+const lineCache = new Map<string, string>()
+
+interface LineProps {
+  line: string
+  index: number
+  lang: string | undefined
+  dark: boolean
+  matched: boolean
+}
+
+/** One virtualized line: Shiki html when available, custom tokenizer otherwise. */
+function Line(props: LineProps) {
+  let code: HTMLSpanElement | undefined
+  const [html, setHtml] = createSignal<string | undefined>(undefined)
+
+  createEffect(() => {
+    const key = `${props.lang ?? "custom"}|${props.dark}|${props.line}`
+    const cached = lineCache.get(key)
+    if (cached !== undefined) {
+      setHtml(cached)
+      return
+    }
+    let alive = true
+    void shikiLine(props.line, props.lang, props.dark).then((result) => {
+      if (!alive) return
+      const value = result ?? highlightLine(props.line)
+      lineCache.set(key, value)
+      setHtml(value)
+    })
+    onCleanup(() => {
+      alive = false
+    })
+  })
+
+  createEffect(() => {
+    if (code && html() !== undefined) code.innerHTML = html()!
+  })
+
+  return (
+    <div class="exp-line" classList={{ "exp-line-match": props.matched }}>
+      <span class="exp-lineno">{props.index + 1}</span>
+      <span class="exp-code" ref={code} />
+    </div>
+  )
+}
+
+/** Code/text viewer: virtualized lines, Shiki highlighting, search, editing. */
 export function TextViewer(props: { path: string; edit?: boolean }) {
   const ctx = usePlugin<typeof definition>()
   const [result, setResult] = createSignal<FsReadTextResult | undefined>(undefined)
@@ -19,6 +67,16 @@ export function TextViewer(props: { path: string; edit?: boolean }) {
   const [dirty, setDirty] = createSignal(false)
   const [baseMtime, setBaseMtime] = createSignal(0)
   const [saving, setSaving] = createSignal(false)
+  const [query, setQuery] = createSignal("")
+  const [matchIndex, setMatchIndex] = createSignal(0)
+  const [gotoText, setGotoText] = createSignal("")
+  const [scrollTop, setScrollTop] = createSignal(0)
+  const [viewport, setViewport] = createSignal(600)
+  let scrollRef: HTMLDivElement | undefined
+
+  const dark = () => ctx.appearance.mode() === "dark"
+  const fontSize = () => ctx.stores.prefs.value.viewerFontSize
+  const rowHeight = () => Math.round(fontSize() * 1.5) + 3
 
   const load = async () => {
     setLoading(true)
@@ -36,7 +94,50 @@ export function TextViewer(props: { path: string; edit?: boolean }) {
 
   onMount(() => {
     void load()
+    setViewport(scrollRef?.offsetHeight ?? 600)
   })
+
+  const lines = createMemo(() => (result()?.text ?? "").split("\n"))
+  const lang = createMemo(() => shikiLangOf(props.path))
+
+  const matches = createMemo(() => {
+    const text = query().trim().toLowerCase()
+    if (!text) return [] as number[]
+    const found: number[] = []
+    lines().forEach((line, index) => {
+      if (line.toLowerCase().includes(text)) found.push(index)
+    })
+    return found
+  })
+
+  const matchedSet = createMemo(() => new Set(matches()))
+
+  const scrollToLine = (index: number) => {
+    const top = Math.max(0, index * rowHeight() - viewport() / 3)
+    setScrollTop(top)
+    scrollRef?.scrollTo({ top })
+  }
+
+  const stepMatch = (step: number) => {
+    const list = matches()
+    if (list.length === 0) return
+    const next = (matchIndex() + step + list.length) % list.length
+    setMatchIndex(next)
+    scrollToLine(list[next])
+  }
+
+  const gotoLine = () => {
+    const number = Number.parseInt(gotoText(), 10)
+    if (!Number.isFinite(number)) return
+    scrollToLine(Math.min(Math.max(number - 1, 0), lines().length - 1))
+  }
+
+  const copyAll = () => {
+    void navigator.clipboard
+      .writeText(result()?.text ?? "")
+      .then(() => ctx.toast.show({ title: ctx.t("edit.copied") }))
+      .catch(() => ctx.toast.show({ title: ctx.t("edit.copyFailed"), variant: "error" }))
+  }
 
   const startEdit = () => {
     setDraft(result()?.text ?? "")
@@ -109,15 +210,17 @@ export function TextViewer(props: { path: string; edit?: boolean }) {
     }
   }
 
-  const lines = () => (result()?.text ?? "").split("\n").slice(0, MAX_LINES)
-  const wrapClass = () => (ctx.stores.prefs.value.viewerWrap ? "exp-viewer-code-wrap" : "")
+  const total = () => lines().length
+  const firstVisible = () => Math.max(0, Math.floor(scrollTop() / rowHeight()) - OVERSCAN)
+  const lastVisible = () => Math.min(total(), Math.ceil((scrollTop() + viewport()) / rowHeight()) + OVERSCAN)
+  const visible = createMemo(() => lines().slice(firstVisible(), lastVisible()))
 
   return (
     <div class="exp-viewer" tabIndex={0} onKeyDown={onKeyDown}>
       <div class="exp-viewer-bar">
         <span>{languageOf(props.path)}</span>
         <Show when={result()}>
-          <span>{lines().length} línies</span>
+          <span>{total()} línies</span>
           <span>{result()!.encoding}</span>
           <span>{result()!.size} B</span>
           <Show when={result()!.truncated}>
@@ -131,6 +234,56 @@ export function TextViewer(props: { path: string; edit?: boolean }) {
           <span class="exp-viewer-warn">{result()!.error}</span>
         </Show>
         <span class="exp-viewer-actions">
+          <input
+            class="exp-viewer-search"
+            type="text"
+            placeholder={ctx.t("viewer.search")}
+            value={query()}
+            onInput={(event) => {
+              setQuery(event.currentTarget.value)
+              setMatchIndex(0)
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") stepMatch(event.shiftKey ? -1 : 1)
+            }}
+          />
+          <Show when={query().trim() && !editing()}>
+            <span class="exp-viewer-count">
+              {matches().length === 0 ? "0" : `${matchIndex() + 1}/${matches().length}`}
+            </span>
+            <button type="button" title={ctx.t("viewer.prev")} disabled={matches().length === 0} onClick={() => stepMatch(-1)}>
+              ↑
+            </button>
+            <button type="button" title={ctx.t("viewer.next")} disabled={matches().length === 0} onClick={() => stepMatch(1)}>
+              ↓
+            </button>
+          </Show>
+          <input
+            class="exp-viewer-goto"
+            type="text"
+            placeholder={ctx.t("viewer.goto")}
+            value={gotoText()}
+            onInput={(event) => setGotoText(event.currentTarget.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") gotoLine()
+            }}
+          />
+          <button
+            type="button"
+            title={ctx.t("viewer.wrap")}
+            onClick={() => ctx.stores.prefs.update((p) => { p.viewerWrap = !p.viewerWrap })}
+          >
+            ↵
+          </button>
+          <button type="button" title={ctx.t("viewer.fontMinus")} onClick={() => ctx.stores.prefs.update((p) => { p.viewerFontSize = Math.max(8, p.viewerFontSize - 1) })}>
+            A-
+          </button>
+          <button type="button" title={ctx.t("viewer.fontPlus")} onClick={() => ctx.stores.prefs.update((p) => { p.viewerFontSize = Math.min(32, p.viewerFontSize + 1) })}>
+            A+
+          </button>
+          <button type="button" title={ctx.t("viewer.copy")} onClick={copyAll}>
+            ⧉
+          </button>
           <Show when={!editing()}>
             <button
               type="button"
@@ -175,6 +328,7 @@ export function TextViewer(props: { path: string; edit?: boolean }) {
           class="exp-viewer-editor"
           spellcheck={false}
           value={draft()}
+          style={{ "font-size": `${fontSize()}px` }}
           onInput={(event) => {
             setDraft(event.currentTarget.value)
             setDirty(true)
@@ -182,21 +336,30 @@ export function TextViewer(props: { path: string; edit?: boolean }) {
         />
       </Show>
       <Show when={!editing() && !loading() && result()?.text !== undefined}>
-        <div class={`exp-viewer-code ${wrapClass()}`}>
-          <For each={lines()}>
-            {(line, index) => {
-              let code: HTMLSpanElement | undefined
-              createEffect(() => {
-                if (code) code.innerHTML = highlightLine(line)
-              })
-              return (
-                <div class="exp-line">
-                  <span class="exp-lineno">{index() + 1}</span>
-                  <span class="exp-code" ref={code} />
-                </div>
-              )
-            }}
-          </For>
+        <div
+          ref={scrollRef}
+          class="exp-viewer-scroll"
+          style={{ "--exp-row-h": `${rowHeight()}px` }}
+          onScroll={(event) => {
+            setScrollTop(event.currentTarget.scrollTop)
+            setViewport(event.currentTarget.offsetHeight)
+          }}
+        >
+          <div style={{ height: `${firstVisible() * rowHeight()}px` }} />
+          <div class={ctx.stores.prefs.value.viewerWrap ? "exp-viewer-code-wrap" : ""} style={{ "font-size": `${fontSize()}px` }}>
+            <For each={visible()}>
+              {(line, offset) => (
+                <Line
+                  line={line}
+                  index={firstVisible() + offset()}
+                  lang={lang()}
+                  dark={dark()}
+                  matched={matchedSet().has(firstVisible() + offset())}
+                />
+              )}
+            </For>
+          </div>
+          <div style={{ height: `${Math.max(0, total() - lastVisible()) * rowHeight()}px` }} />
         </div>
       </Show>
     </div>

@@ -746,3 +746,36 @@
   padding: 2px 8px;
   border-radius: 4px;
 }
+
+/* Virtualized viewer: scroll container, row height, match highlight, toolbar. */
+
+.exp-viewer-scroll {
+  flex: 1;
+  overflow: auto;
+}
+
+.exp-viewer-scroll .exp-line {
+  height: var(--exp-row-h, 21px);
+  line-height: var(--exp-row-h, 21px);
+}
+
+.exp-line-match {
+  background: rgba(214, 182, 60, 0.18);
+}
+
+.exp-viewer-search {
+  width: 110px;
+  padding: 1px 5px;
+  font-size: 11px;
+}
+
+.exp-viewer-goto {
+  width: 46px;
+  padding: 1px 5px;
+  font-size: 11px;
+}
+
+.exp-viewer-count {
+  font-size: 11px;
+  opacity: 0.7;
+}

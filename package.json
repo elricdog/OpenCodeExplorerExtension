@@ -21,8 +21,10 @@
   },
   "dependencies": {
     "@opencode/plugin": "2.5.1",
+    "@shikijs/engine-javascript": "^4.6.1",
     "dompurify": "^3.5.1",
-    "marked": "^18.4.0"
+    "marked": "^18.4.0",
+    "shiki": "^4.6.1"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
