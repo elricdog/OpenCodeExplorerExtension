@@ -39,14 +39,21 @@ if (Get-Command npm -ErrorAction SilentlyContinue) {
 }
 
 # 3. Register in the app config (idempotent).
-$candidates = @(
-  (Join-Path $env:APPDATA "com.smi2000.smio-pencode\config\opencode.jsonc"),
-  (Join-Path $env:APPDATA "com.smi2000.smio-pencode\config\opencode.json"),
-  (Join-Path $HOME ".config\opencode\opencode.jsonc"),
-  (Join-Path $HOME ".config\opencode\opencode.json")
-)
+# Prefer the official OpenCode config; then any rebrand config dir under
+# %APPDATA%\<app-id>\config (e.g. com.smi2000.smio-pencode); then create the
+# official one if nothing exists.
+$candidates = @()
+$rebrands = Get-ChildItem $env:APPDATA -Directory -ErrorAction SilentlyContinue |
+  Where-Object { Test-Path (Join-Path $_.FullName "config\opencode.jsonc") -or (Test-Path (Join-Path $_.FullName "config\opencode.json")) }
+foreach ($app in $rebrands) {
+  $c = Join-Path $app.FullName "config\opencode.jsonc"
+  if (-not (Test-Path $c)) { $c = Join-Path $app.FullName "config\opencode.json" }
+  $candidates += $c
+}
+$candidates += (Join-Path $HOME ".config\opencode\opencode.jsonc")
+$candidates += (Join-Path $HOME ".config\opencode\opencode.json")
 $config = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
-if (-not $config) { $config = $candidates[0]; New-Item -ItemType Directory -Force (Split-Path $config) | Out-Null }
+if (-not $config) { $config = Join-Path $HOME ".config\opencode\opencode.jsonc"; New-Item -ItemType Directory -Force (Split-Path $config) | Out-Null }
 
 $pkg = ($Target -replace "\\", "/")
 $raw = if (Test-Path $config) { Get-Content $config -Raw } else { $null }
