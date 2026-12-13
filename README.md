@@ -47,7 +47,7 @@ Everything runs locally: files are read through the OpenCode server API. The plu
 | Agent tools | `project_tree` (compact project tree) and `open_file` (opens a file in the viewer panel, optional line) |
 | Commands | `Ctrl+Shift+E` toggles the Files panel; `Ctrl+Shift+G` search; `Ctrl+Shift+U` quick open; `F1` help; `F2` rename; `F4` edit; `Ctrl+C`/`X`/`V` internal clipboard (the app owns `Ctrl+Shift+F`/`Ctrl+Shift+O`/`Ctrl+Shift+P`); all also in the panel's **+** menu and reassignable in Settings › Shortcuts |
 | Settings | Own page: hidden files, external editor, home folder, viewer font size and word wrap |
-| Languages | English and Catalan, following the app language |
+| Languages | English, Catalan and Spanish, following the app language; the help and UI strings are keyed by locale so developers can add more languages |
 
 ### New in this release (20 improvements)
 

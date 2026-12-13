@@ -833,11 +833,13 @@ describe("batch 2026: dialogs", () => {
     await vi.waitFor(() => expect((ctx.stores.prefs.value.favorites as unknown[]).length).toBe(0))
   })
 
-  it("#b6-7 i18n en/ca key parity", async () => {
+  it("#b6-7 i18n en/ca/es key parity", async () => {
     const { definition } = await import("../src/gui/definition.js")
-    const en = Object.keys((definition as { i18n: { en: Record<string, string> } }).i18n.en).sort()
-    const ca = Object.keys((definition as { i18n: { ca: Record<string, string> } }).i18n.ca).sort()
-    expect(ca).toEqual(en)
+    const i18n = (definition as { i18n: Record<string, Record<string, string>> }).i18n
+    const en = Object.keys(i18n.en).sort()
+    for (const locale of ["ca", "es"]) {
+      expect(Object.keys(i18n[locale]).sort()).toEqual(en)
+    }
   })
 
   it("#b5-13 media viewer embeds audio", async () => {

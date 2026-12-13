@@ -47,7 +47,7 @@ Tot s'executa localment: els fitxers es llegeixen a través de l'API del servido
 | Tools d'agent | `project_tree` (arbre compacte del projecte) i `open_file` (obre un fitxer al panell del visor, línia opcional) |
 | Comandes | `Ctrl+Shift+E` commuta el panell de fitxers; `Ctrl+Shift+G` cerca; `Ctrl+Shift+U` obertura ràpida; `F1` ajuda; `F2` reanomena; `F4` edita; `Ctrl+C`/`X`/`V` portapapers intern (l'app es queda `Ctrl+Shift+F`/`Ctrl+Shift+O`/`Ctrl+Shift+P`); totes també al menú **+** del panell i reassignables a Settings › Shortcuts |
 | Settings | Pàgina pròpia: fitxers ocults, editor extern, carpeta d'inici, mida de lletra del visor i ajust de línia |
-| Idiomes | Anglès i català, seguint l'idioma de l'app |
+| Idiomes | Anglès, català i castellà, seguint l'idioma de l'app; les cadenes d'ajuda i UI van clau per idioma perquè els desenvolupadors puguin afegir-ne més |
 
 ### Novetats d'aquesta versió (20 millores)
 
