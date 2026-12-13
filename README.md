@@ -36,12 +36,16 @@ Everything runs locally: files are read through the OpenCode server API. The plu
 | Quick filter | Per-pane incremental filter (`Filtre…` box); `Esc` clears it |
 | File operations | `F5` copy to the other pane, `F6` move to the other pane (rename when it is the same folder), `F7` new folder, `F8`/`Del` delete — always behind the app's native confirmation dialog, with per-item results |
 | Quick view | `F3` toggles a preview strip under the panes: text head or image thumbnail of the cursor entry |
-| Viewers | One tab per open file: code/text (line numbers + highlighting), Markdown (GFM, sanitized), image (fit/100% zoom), CSV/TSV (table), JSON (pretty-printed), binary (hex dump with ASCII pane) |
+| Pane toolbars | Each pane has a button bar (new folder, copy, move, delete, edit, quick view, refresh, hidden files, help) and a draggable splitter between the panes |
+| Context menu | Right click opens a Windows-style menu: open, edit, quick view, copy/cut/paste (internal clipboard), rename, delete, properties, git diff, open with the default app, show in Explorer |
+| Editing | `F4` turns the text and hex viewers into editors: `Ctrl+S` saves with an mtime conflict guard and encoding/BOM preservation; an external-editor button launches the configured editor |
+| Viewers | One tab per open file: code/text (Shiki highlighting, virtualized lines, find, go-to-line, wrap, font size, copy), Markdown (GFM, sanitized), image (fit/100% zoom), CSV/TSV (table), JSON (pretty-printed), binary (hex dump with ASCII pane and byte editor) |
+| Help | `F1`, the `?` toolbar button or the panel menu open a floating help window: TOC, search and keyboard tables in English/Catalan |
 | Search | `Ctrl+Shift+G`: content search over the project (plain, regex, case-sensitive) with per-file groups and highlighted previews; click opens the file |
 | Quick open | `Ctrl+Shift+U`: fuzzy search over the project's files |
 | Git | Change markers in both panes from `git status`; the app's own review stays available for diffs |
 | Agent tools | `project_tree` (compact project tree) and `open_file` (opens a file in the viewer panel, optional line) |
-| Commands | `Ctrl+Shift+E` toggles the Files panel; `Ctrl+Shift+G` search; `Ctrl+Shift+U` quick open (the app owns `Ctrl+Shift+F`/`Ctrl+Shift+O`/`Ctrl+Shift+P`); all also in the panel's **+** menu and reassignable in Settings › Shortcuts |
+| Commands | `Ctrl+Shift+E` toggles the Files panel; `Ctrl+Shift+G` search; `Ctrl+Shift+U` quick open; `F1` help; `F2` rename; `F4` edit; `Ctrl+C`/`X`/`V` internal clipboard (the app owns `Ctrl+Shift+F`/`Ctrl+Shift+O`/`Ctrl+Shift+P`); all also in the panel's **+** menu and reassignable in Settings › Shortcuts |
 | Settings | Own page: hidden files, external editor, home folder, viewer font size and word wrap |
 | Languages | English and Catalan, following the app language |
 
@@ -119,6 +123,11 @@ The repository ships the **prebuilt GUI bundle**, so after `npm install` the plu
 | `searchInFiles` | Text search over a directory (plain or regex) | 500 results, 5000 files, 2 MiB per file |
 | `projectFiles` | Flat file list for quick open | 10 000 files |
 | `gitStatus` | Working-tree changes with absolute paths | 2000 changes |
+| `gitDiff` | Unified diff of one file against HEAD | 8 MiB |
+| `fsWriteText` | Save text with encoding (utf-8 family) and mtime conflict guard | — |
+| `fsWriteBytes` | Write a byte chunk at an offset (hex editor) | — |
+| `shellOpen` / `showInExplorer` | Open with the default app / reveal in Explorer | — |
+| `openInEditor` | Launch the configured external editor | — |
 | `openFile` (event) | The agent asks the GUI to open a project file in the viewer panel | — |
 
 ## 5. Third-party dependencies and licences
@@ -146,7 +155,9 @@ All dependencies are free and open source.
 ## 7. Notes and limitations
 
 - The GUI API (`@opencode/plugin/gui`) is **experimental** and may change between app versions; the dependency is pinned to 2.5.1. If a future app version breaks the plugin, the fix is usually a version bump.
-- Viewers truncate very large files (code 3000 lines, CSV 1000 rows, hex 64 KiB); use the app's own open action for larger files.
+- The GUI bundle is ~2.7 MB (376 kB gzip) because Shiki grammars are inlined; the app loads it once per window.
+- CSV viewers truncate at 1000 rows and hex at 64 KiB; the text viewer is virtualized and has no line cap.
+- `fsWriteText` writes utf-8 family encodings only; windows-1252 files open read-only.
 - Delete is **permanent** (no recycle bin), always behind a confirmation dialog.
 - The Windows drive list shells out to PowerShell once per 30 s (cached); if PowerShell is unavailable it falls back to parallel stat probes.
 - Content search skips binaries and huge files; results are capped.

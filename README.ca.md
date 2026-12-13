@@ -36,12 +36,16 @@ Tot s'executa localment: els fitxers es llegeixen a través de l'API del servido
 | Filtre ràpid | Filtra incremental per panell (caixa «Filtre…»); `Esc` el neteja |
 | Operacions de fitxers | `F5` copia a l'altre panell, `F6` mou a l'altre panell (reanomena si és la mateixa carpeta), `F7` nova carpeta, `F8`/`Supr` elimina — sempre darrere del diàleg de confirmació natiu de l'app, amb resultats per element |
 | Vista ràpida | `F3` commuta una franja de previsualització sota els panells: capçalera de text o miniatura d'imatge de l'element del cursor |
-| Visors | Una pestanya per fitxer obert: codi/text (numeració + ressaltat), Markdown (GFM, sanititzat), imatge (ajust/100%), CSV/TSV (taula), JSON (bonificat), binari (abocament hex amb panell ASCII) |
+| Barres d'eines | Cada panell té una barra de botons (nova carpeta, copiar, moure, eliminar, editar, vista ràpida, refrescar, ocults, ajuda) i un divisor arrossegable entre panells |
+| Menú contextual | El clic dret obre un menú estilo Windows: obrir, editar, vista ràpida, copiar/retallar/enganxar (portapapers intern), reanomenar, eliminar, propietats, diff git, obrir amb l'app per defecte, mostra a l'Explorador |
+| Edició | `F4` converteix els visors de text i hex en editors: `Ctrl+S` desa amb guard de conflicte per mtime i preservació d'encoding/BOM; un botó obre l'editor extern configurat |
+| Visors | Una pestanya per fitxer obert: codi/text (ressaltat Shiki, línies virtualitzades, cerca, anar a línia, ajust, mida de lletra, còpia), Markdown (GFM, sanititzat), imatge (ajust/100%), CSV/TSV (taula), JSON (bonificat), binari (abocament hex amb panell ASCII i editor de bytes) |
+| Ajuda | `F1`, el botó `?` de la barra d'eines o el menú del panell obren una finestra flotant d'ajuda: TOC, cerca i taules de teclat en anglès/català |
 | Cerca | `Ctrl+Shift+G`: cerca de contingut al projecte (plana, regex, sensibilitat a majúscules) amb grups per fitxer i previsualitzacions ressaltades; el clic obre el fitxer |
 | Obertura ràpida | `Ctrl+Shift+U`: cerca difusa sobre els fitxers del projecte |
 | Git | Marcadors de canvis als dos panells des de `git status`; la revisió pròpia de l'app continua disponible per als diffs |
 | Tools d'agent | `project_tree` (arbre compacte del projecte) i `open_file` (obre un fitxer al panell del visor, línia opcional) |
-| Comandes | `Ctrl+Shift+E` commuta el panell de fitxers; `Ctrl+Shift+G` cerca; `Ctrl+Shift+U` obertura ràpida (l'app es queda `Ctrl+Shift+F`/`Ctrl+Shift+O`/`Ctrl+Shift+P`); totes també al menú **+** del panell i reassignables a Settings › Shortcuts |
+| Comandes | `Ctrl+Shift+E` commuta el panell de fitxers; `Ctrl+Shift+G` cerca; `Ctrl+Shift+U` obertura ràpida; `F1` ajuda; `F2` reanomena; `F4` edita; `Ctrl+C`/`X`/`V` portapapers intern (l'app es queda `Ctrl+Shift+F`/`Ctrl+Shift+O`/`Ctrl+Shift+P`); totes també al menú **+** del panell i reassignables a Settings › Shortcuts |
 | Settings | Pàgina pròpia: fitxers ocults, editor extern, carpeta d'inici, mida de lletra del visor i ajust de línia |
 | Idiomes | Anglès i català, seguint l'idioma de l'app |
 
@@ -88,7 +92,9 @@ Totes les dependències són lliures i de codi obert: `@opencode/plugin` 2.5.1 (
 ## 6. Notes i limitacions
 
 - L'API GUI (`@opencode/plugin/gui`) és **experimental** i pot canviar entre versions de l'app; la dependència està pinjada a 2.5.1.
-- Els visors tallen fitxers molt grans (codi 3000 línies, CSV 1000 files, hex 64 KiB).
+- El bundle GUI fa ~2,7 MB (376 kB gzip) perquè les gramàtiques de Shiki van incloses; l'app el carrega una vegada per finestra.
+- Els visors de CSV tallen a 1000 files i l'hex a 64 KiB; el visor de text és virtualitzat i no té límit de línies.
+- `fsWriteText` només escriu codificacions de la família utf-8; els fitxers windows-1252 s'obren només lectura.
 - Eliminar és **permanent** (sense paperera), sempre darrere d'un diàleg de confirmació.
 - La cerca de contingut salta binaris i fitxers enormes; els resultats tenen límit.
 
