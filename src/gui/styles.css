@@ -897,8 +897,25 @@
 /* Column resize handle and fixed name width. */
 
 .exp-col-resize {
-  flex: 0 0 4px;
+  /* Zero-width so header columns line up with rows; the ::after keeps a 4px hit area. */
+  flex: 0 0 0;
+  width: 0;
+  position: relative;
   cursor: col-resize;
+}
+
+.exp-col-resize::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -2px;
+  width: 4px;
+  cursor: col-resize;
+}
+
+.exp-pane-columns .exp-col-name {
+  text-align: left;
 }
 
 .exp-pane-columns .exp-col-name,

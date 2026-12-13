@@ -108,10 +108,14 @@ export function Pane(props: PaneProps) {
       class="exp-pane"
       classList={{ active: props.active }}
       onMouseDown={() => props.onActivate()}
-      style={{
-        "--exp-col-name-w": store.nameWidth() ? `${store.nameWidth()}px` : "auto",
-        "--exp-col-size-w": store.sizeWidth() ? `${store.sizeWidth()}px` : "auto",
-      }}
+      style={(() => {
+        // Only emit the column-width vars once the user has resized; otherwise the
+        // CSS defaults apply so header and rows share the same column model.
+        const vars: Record<string, string> = {}
+        if (store.nameWidth()) vars["--exp-col-name-w"] = `${store.nameWidth()}px`
+        if (store.sizeWidth()) vars["--exp-col-size-w"] = `${store.sizeWidth()}px`
+        return vars
+      })()}
       onDblClick={(event) => {
         // Double click on empty space creates a folder (Total Commander F7).
         if ((event.target as HTMLElement).closest(".exp-row")) return
