@@ -68,6 +68,11 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
       prefs.update((draft) => {
         draft.paneCursor[side] = name
       }),
+    lastPath: (side: "left" | "right") => prefs.value.lastPaths[side],
+    saveLastPath: (side: "left" | "right", path: string) =>
+      prefs.update((draft) => {
+        draft.lastPaths[side] = path
+      }),
   }
 
   const left = createPane("left", { showHidden, saved, rpc: (method, input) => call(method, input) as Promise<never> })
@@ -92,8 +97,8 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
   const focus = () => container?.focus()
 
   onMount(() => {
-    void left.load(props.session.directory)
-    void right.load(props.session.directory)
+    void left.load(saved.lastPath("left") ?? props.session.directory)
+    void right.load(saved.lastPath("right") ?? props.session.directory)
     focus()
     window.addEventListener(FOCUS_EVENT, focus)
     container?.addEventListener("contextmenu", onContextCapture, true)
@@ -219,6 +224,18 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
       { separator: true },
       { label: ctx.t("menu.copyPath"), disabled: !one, run: () => one && actions.copyPath(one.path) },
       { label: ctx.t("menu.copyName"), disabled: !one, run: () => one && actions.copyPath(one.name) },
+      {
+        label: ctx.t("menu.copyRelPath"),
+        disabled: !one,
+        run: () => {
+          const dir = store.path()
+          if (!one || !dir) return
+          const dirN = dir.split("\\").join("/")
+          const pathN = one.path.split("\\").join("/")
+          const relative = pathN.startsWith(dirN) ? pathN.slice(dirN.length).replace(/^[\\/]+/, "") : one.path
+          actions.copyPath(relative)
+        },
+      },
       {
         label: ctx.t("menu.rename"),
         hint: "F2",
@@ -395,7 +412,9 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
     }
     if (ctrl && (key === "a" || key === "A")) {
       event.preventDefault()
-      store.selectAll()
+      // Toggle: pressing again clears the selection.
+      if (store.selected().size === store.entries().length && store.entries().length > 0) store.clearSelection()
+      else store.selectAll()
       return
     }
     if (key === "Escape") {

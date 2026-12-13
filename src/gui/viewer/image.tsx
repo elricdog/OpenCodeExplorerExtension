@@ -101,6 +101,7 @@ export function ImageViewer(props: { path: string }) {
           classList={{ full: zoom() === "full" }}
           onWheel={onWheel}
           onMouseDown={onDown}
+          onDblClick={() => setZoom(zoom() === "fit" ? "full" : "fit")}
         >
           <img
             src={url()}

@@ -14,6 +14,19 @@ interface PaneProps {
   actions: PaneActions
 }
 
+/** Splits a name around the first case-insensitive filter match. */
+function nameChunks(name: string, filter: string): { text: string; bold: boolean }[] {
+  const text = filter.trim()
+  if (!text) return [{ text: name, bold: false }]
+  const index = name.toLowerCase().indexOf(text.toLowerCase())
+  if (index < 0) return [{ text: name, bold: false }]
+  return [
+    { text: name.slice(0, index), bold: false },
+    { text: name.slice(index, index + text.length), bold: true },
+    { text: name.slice(index + text.length), bold: false },
+  ].filter((chunk) => chunk.text !== "")
+}
+
 /** Total size of the pane's selection, from the loaded details. */
 function selectedBytes(store: PaneStore): number {
   let total = 0
@@ -67,6 +80,7 @@ export function Pane(props: PaneProps) {
       class="exp-pane"
       classList={{ active: props.active }}
       onMouseDown={() => props.onActivate()}
+      style={{ "--exp-col-name-w": store.nameWidth() ? `${store.nameWidth()}px` : "auto" }}
       onDblClick={(event) => {
         // Double click on empty space creates a folder (Total Commander F7).
         if ((event.target as HTMLElement).closest(".exp-row")) return
@@ -114,6 +128,7 @@ export function Pane(props: PaneProps) {
                       if (event.button === 1) props.actions.copyPath(crumb.path)
                       else void store.load(crumb.path)
                     }}
+                    onDblClick={() => props.actions.copyPath(crumb.path)}
                   >
                     {crumb.name}
                   </button>
@@ -128,6 +143,22 @@ export function Pane(props: PaneProps) {
         <button type="button" class="exp-col-name" onClick={() => store.setSort("name")}>
           {ctx.t("column.name")} {store.sortColumn() === "name" ? (store.sortDirection() === 1 ? "▲" : "▼") : ""}
         </button>
+        <span
+          class="exp-col-resize"
+          title={ctx.t("col.resize")}
+          onMouseDown={(event) => {
+            event.preventDefault()
+            const startX = event.clientX
+            const startWidth = store.nameWidth() ?? 200
+            const onMove = (move: MouseEvent) => store.setNameWidth(startWidth + (move.clientX - startX))
+            const onUp = () => {
+              window.removeEventListener("mousemove", onMove)
+              window.removeEventListener("mouseup", onUp)
+            }
+            window.addEventListener("mousemove", onMove)
+            window.addEventListener("mouseup", onUp)
+          }}
+        />
         <button type="button" class="exp-col-size" onClick={() => store.setSort("size")}>
           {ctx.t("column.size")} {store.sortColumn() === "size" ? (store.sortDirection() === 1 ? "▲" : "▼") : ""}
         </button>
@@ -159,7 +190,9 @@ export function Pane(props: PaneProps) {
               >
                 <span class="exp-col-name">
                   <span class="exp-row-icon">{entry.type === "directory" ? "📁" : "📄"}</span>
-                  {entry.name}
+                  <For each={nameChunks(entry.name, store.filter())}>
+                    {(chunk) => (chunk.bold ? <b>{chunk.text}</b> : <span>{chunk.text}</span>)}
+                  </For>
                   <Show when={store.gitStatusOf(entry.path)}>
                     {(status) => (
                       <span class={`exp-git-marker exp-git-${status()}`} title={status()}>
@@ -190,7 +223,7 @@ export function Pane(props: PaneProps) {
           }}
         />
         <span class="exp-pane-count">
-          {store.entries().length}
+          {store.filter().trim() ? `${store.entries().length} de ${store.visibleCount()}` : store.entries().length}
           <Show when={store.selected().size > 0}>
             {" · "}
             {store.selected().size} ✓ {formatSize(selectedBytes(store))}

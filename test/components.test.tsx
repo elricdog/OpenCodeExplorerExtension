@@ -1,4 +1,4 @@
-import { render } from "solid-js/web"
+﻿import { render } from "solid-js/web"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { setMockCtx } from "./mocks/plugin-gui.js"
 import { ManagerView } from "../src/gui/manager.js"
@@ -22,7 +22,7 @@ const dir = (name: string, path: string): FsEntry => ({ name, path, type: "direc
 const file = (name: string, path: string, hidden = false): FsEntry => ({ name, path, type: "file", hidden })
 
 // fsList yields native (backslash) paths on Windows; gitStatus yields slash
-// paths — the pane must match markers across both formats.
+// paths â€” the pane must match markers across both formats.
 const listings: Record<string, { entries: FsEntry[]; parent: string; home: string; truncated: boolean }> = {
   "C:/proj": {
     entries: [dir("docs", "C:\\proj\\docs"), file("readme.md", "C:\\proj\\readme.md"), file(".env", "C:\\proj\\.env", true)],
@@ -99,7 +99,7 @@ function makeCtx(overrides: Record<string, (input: never) => Promise<unknown>> =
     client,
     stores: {
       prefs: {
-        value: { showHidden: false, paneSort: {}, paneFilterHistory: {}, paneCursor: {}, lastSearch: "" },
+        value: { showHidden: false, paneSort: {}, paneFilterHistory: {}, paneCursor: {}, lastSearch: "", lastPaths: {}, recentFiles: [] },
         update: (fn: (draft: Record<string, unknown>) => void) => fn(ctx.stores.prefs.value),
       },
     },
@@ -144,7 +144,7 @@ describe("ManagerView", () => {
     const el = mount(() => <ManagerView session={session} />)
     await vi.waitFor(() => {
       const rows = el.querySelectorAll(".exp-row")
-      expect(rows.length).toBe(4) // two panes × (docs + readme.md); .env hidden
+      expect(rows.length).toBe(4) // two panes Ã— (docs + readme.md); .env hidden
     })
     expect(el.querySelectorAll(".exp-pane").length).toBe(2)
     const marker = el.querySelector(".exp-git-modified")
@@ -175,7 +175,7 @@ describe("ManagerView", () => {
     const el = mount(() => <ManagerView session={session} />)
     await vi.waitFor(() => expect(el.querySelectorAll(".exp-row").length).toBe(4))
     const container = el.querySelector(".exp-manager")!
-    key(el, container, { key: "ArrowDown" }) // cursor → readme.md
+    key(el, container, { key: "ArrowDown" }) // cursor â†’ readme.md
     await vi.waitFor(() => expect(el.querySelector(".exp-row.cursor")?.textContent).toContain("readme.md"))
     key(el, container, { key: "F8" })
     await vi.waitFor(() => {

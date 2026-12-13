@@ -64,7 +64,7 @@ export function CsvViewer(props: { path: string }) {
       const result = (await ctx.client.rpc(Explorer).fsReadText({ path: props.path })) as FsReadTextResult
       const text = result.text
       if (result.error || result.encoding === "binary") return
-      const delimiter = text.includes("\t") ? "\t" : ","
+      const delimiter = text.includes("\t") ? "\t" : text.includes(";") ? ";" : ","
       const lines = text.split(/\r?\n/).filter((line) => line.trim() !== "")
       setRows(lines.slice(0, MAX_ROWS).map((line) => parseLine(line, delimiter)))
     } finally {

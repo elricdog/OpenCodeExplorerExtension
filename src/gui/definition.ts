@@ -37,7 +37,29 @@ export const PrefsSchema = Schema.Struct({
   paneCursor: Schema.Record(Schema.String, Schema.String),
   /** Last content-search query. */
   lastSearch: Schema.String,
+  /** Per-side last visited path, restored on remount. */
+  lastPaths: Schema.Record(Schema.String, Schema.String),
 })
+
+/** Factory defaults of the preferences store (used by «Restore defaults»). */
+export function defaultPrefs(): Prefs {
+  return {
+    showHidden: false,
+    editorApp: "code",
+    homePath: "",
+    recentFiles: [],
+    pinnedFiles: [],
+    favorites: [],
+    viewerFontSize: 13,
+    viewerWrap: false,
+    useRecycleBin: false,
+    paneSort: {},
+    paneFilterHistory: {},
+    paneCursor: {},
+    lastSearch: "",
+    lastPaths: {},
+  }
+}
 
 export type Prefs = typeof PrefsSchema.Type
 
@@ -103,6 +125,10 @@ export const definition = Plugin.define({
       "menu.copy": "Copy",
       "menu.copyPath": "Copy path",
       "menu.copyName": "Copy name",
+      "menu.copyRelPath": "Copy relative path",
+      "col.resize": "Resize name column",
+      "settings.reset": "Restore defaults",
+      "settings.reset.desc": "Reset every Explorer preference to its factory value.",
       "menu.cut": "Cut",
       "menu.paste": "Paste",
       "menu.rename": "Rename",
@@ -228,6 +254,10 @@ export const definition = Plugin.define({
       "menu.copy": "Copiar",
       "menu.copyPath": "Copia camí",
       "menu.copyName": "Copia nom",
+      "menu.copyRelPath": "Copia camí relatiu",
+      "col.resize": "Redimensiona la columna de nom",
+      "settings.reset": "Restaura valors per defecte",
+      "settings.reset.desc": "Reinicia totes les preferències de l'Explorador als valors de fàbrica.",
       "menu.cut": "Retallar",
       "menu.paste": "Enganxar",
       "menu.rename": "Reanomenar",
@@ -309,6 +339,7 @@ export const definition = Plugin.define({
       paneFilterHistory: {},
       paneCursor: {},
       lastSearch: "",
+      lastPaths: {},
     }),
   },
 })

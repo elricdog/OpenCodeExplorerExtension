@@ -1,4 +1,4 @@
-import { For, Show, createSignal, onMount } from "solid-js"
+import { For, Show, createMemo, createSignal, onMount } from "solid-js"
 import { usePlugin } from "@opencode/plugin/gui"
 import { Explorer } from "../../rpc.js"
 import type { FsReadTextResult } from "../../rpc.js"
@@ -37,6 +37,31 @@ export function JsonViewer(props: { path: string }) {
     else next.add(index)
     setCollapsed(next)
   }
+
+  /** JSON path ("a.b") per line, for copy-on-click. */
+  const paths = createMemo(() => {
+    const stack: string[] = []
+    const out: (string | undefined)[] = []
+    let depth = 0
+    for (const line of lines()) {
+      const trimmed = line.trim()
+      const keyMatch = /^\s*"((?:[^"\\]|\\.)*)"\s*:/.exec(line)
+      if (trimmed.startsWith("}") || trimmed.startsWith("]")) {
+        depth = Math.max(0, depth - 1)
+        out.push(undefined)
+        continue
+      }
+      if (keyMatch) {
+        stack[depth] = keyMatch[1]
+        stack.length = depth + 1
+        out.push(stack.slice(0, depth + 1).join("."))
+        if (trimmed.endsWith("{") || trimmed.endsWith("[")) depth += 1
+      } else {
+        out.push(undefined)
+      }
+    }
+    return out
+  })
 
   /** Lines to render, skipping the bodies of collapsed nodes. */
   const visible = (): { line: string; index: number; depth: number; open: boolean }[] => {
@@ -83,7 +108,19 @@ export function JsonViewer(props: { path: string }) {
               class="exp-json-line"
               classList={{ open: item.open }}
               style={{ "padding-left": `${item.depth * 12}px` }}
-              onClick={() => item.open && toggle(item.index)}
+              onClick={() => {
+                if (item.open) {
+                  toggle(item.index)
+                  return
+                }
+                const path = paths()[item.index]
+                if (path) {
+                  void navigator.clipboard
+                    .writeText(path)
+                    .then(() => ctx.toast.show({ title: ctx.t("edit.copied") }))
+                    .catch(() => ctx.toast.show({ title: ctx.t("edit.copyFailed"), variant: "error" }))
+                }
+              }}
             >
               <Show when={item.open}>
                 <span class="exp-json-toggle">{collapsed().has(item.index) ? "▸" : "▾"}</span>

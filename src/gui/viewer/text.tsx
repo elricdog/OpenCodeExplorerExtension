@@ -1,4 +1,5 @@
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount } from "solid-js"
+import { markDirty } from "./dirty.js"
 import { usePlugin } from "@opencode/plugin/gui"
 import { Explorer } from "../../rpc.js"
 import type { FsReadTextResult } from "../../rpc.js"
@@ -72,7 +73,37 @@ export function TextViewer(props: { path: string; edit?: boolean }) {
   const [gotoText, setGotoText] = createSignal("")
   const [scrollTop, setScrollTop] = createSignal(0)
   const [viewport, setViewport] = createSignal(600)
+  const [caret, setCaret] = createSignal("1:1")
   let scrollRef: HTMLDivElement | undefined
+  let editorRef: HTMLTextAreaElement | undefined
+
+  const updateCaret = () => {
+    const el = editorRef
+    if (!el) return
+    const before = el.value.slice(0, el.selectionStart)
+    const line = before.split("\n").length
+    const col = before.length - before.lastIndexOf("\n")
+    setCaret(`${line}:${col}`)
+  }
+
+  createEffect(() => {
+    markDirty(props.path, dirty())
+  })
+
+  // Auto-reload when the file changes outside and we have no local edits.
+  const watchTimer = setInterval(async () => {
+    if (editing() || dirty()) return
+    try {
+      const stat = (await ctx.client.rpc(Explorer).fsStat({ path: props.path })) as { mtimeMs: number }
+      if (stat.mtimeMs !== baseMtime()) void load()
+    } catch {
+      // ignore transient stat failures
+    }
+  }, 5000)
+  onCleanup(() => {
+    clearInterval(watchTimer)
+    markDirty(props.path, false)
+  })
 
   const dark = () => ctx.appearance.mode() === "dark"
   const fontSize = () => ctx.stores.prefs.value.viewerFontSize
@@ -230,7 +261,9 @@ export function TextViewer(props: { path: string; edit?: boolean }) {
             <span class="exp-viewer-warn">{ctx.t("viewer.truncated")}</span>
           </Show>
           <Show when={editing()}>
-            <span class="exp-viewer-edit-badge">{dirty() ? ctx.t("edit.dirty") : ctx.t("edit.editing")}</span>
+            <span class="exp-viewer-edit-badge">
+              {caret()} · {dirty() ? ctx.t("edit.dirty") : ctx.t("edit.editing")}
+            </span>
           </Show>
         </Show>
         <Show when={result()?.error}>
@@ -274,6 +307,7 @@ export function TextViewer(props: { path: string; edit?: boolean }) {
           <button
             type="button"
             title={ctx.t("viewer.wrap")}
+            classList={{ active: ctx.stores.prefs.value.viewerWrap }}
             onClick={() => ctx.stores.prefs.update((p) => { p.viewerWrap = !p.viewerWrap })}
           >
             ↵
@@ -328,7 +362,9 @@ export function TextViewer(props: { path: string; edit?: boolean }) {
       </Show>
       <Show when={editing()}>
         <textarea
+          ref={editorRef}
           class="exp-viewer-editor"
+          classList={{ wrap: ctx.stores.prefs.value.viewerWrap }}
           spellcheck={false}
           value={draft()}
           style={{ "font-size": `${fontSize()}px` }}
@@ -336,6 +372,8 @@ export function TextViewer(props: { path: string; edit?: boolean }) {
             setDraft(event.currentTarget.value)
             setDirty(true)
           }}
+          onKeyUp={updateCaret}
+          onClick={updateCaret}
         />
       </Show>
       <Show when={!editing() && !loading() && result()?.text !== undefined}>

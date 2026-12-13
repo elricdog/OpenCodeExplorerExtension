@@ -1,4 +1,4 @@
-import { render } from "solid-js/web"
+﻿import { render } from "solid-js/web"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { setMockCtx } from "./mocks/plugin-gui.js"
 import { createPane } from "../src/gui/paneState.js"
@@ -115,7 +115,7 @@ describe("manager interactions (#4-#6)", () => {
       },
       stores: {
         prefs: {
-          value: { showHidden: false, paneSort: {}, paneFilterHistory: {}, paneCursor: {}, lastSearch: "" },
+          value: { showHidden: false, paneSort: {}, paneFilterHistory: {}, paneCursor: {}, lastSearch: "", lastPaths: {}, recentFiles: [] },
           update: (fn: (draft: Record<string, unknown>) => void) => fn(ctx.stores.prefs.value),
         },
       },
@@ -193,7 +193,7 @@ describe("viewers (#10, #11, #16)", () => {
           return api
         },
       },
-      stores: { prefs: { value: { viewerFontSize: 13, viewerWrap: false } } },
+      stores: { prefs: { value: { viewerFontSize: 13, viewerWrap: false, recentFiles: [], lastPaths: {} } } },
       desktop: { os: "windows" },
       ui: {},
     }

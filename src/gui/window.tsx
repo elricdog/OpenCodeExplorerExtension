@@ -15,6 +15,8 @@ import { ManagerView } from "./manager.js"
 import { SearchView } from "./search.js"
 import { QuickOpenView } from "./quickopen.js"
 import { ViewerHost } from "./viewer/index.js"
+import { dirtyPaths } from "./viewer/dirty.js"
+import { defaultPrefs } from "./definition.js"
 import css from "./styles.css?inline"
 
 import { basenameOf, joinPath, viewerIsEdit, viewerPathOf, viewerTabId } from "./paths.js"
@@ -98,7 +100,13 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
         if (!path) return []
         const cached = viewerTabs.get(id)
         if (cached) return [cached]
-        const tab: PanelTab = { id, title: basenameOf(path), closable: "hover" }
+        const tab: PanelTab = {
+          id,
+          get title() {
+            return basenameOf(path) + (dirtyPaths().has(path) ? " ●" : "")
+          },
+          closable: "hover",
+        }
         viewerTabs.set(id, tab)
         return [tab]
       }),
@@ -282,6 +290,11 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
                 checked={prefs.value.viewerWrap}
                 onChange={(checked) => prefs.update((draft) => { draft.viewerWrap = checked })}
               />
+            </ctx.ui.SettingsRow>
+            <ctx.ui.SettingsRow id="explorer.reset" title={ctx.t("settings.reset")} description={ctx.t("settings.reset.desc")}>
+              <ctx.ui.Button variant="ghost-muted" onClick={() => prefs.set(defaultPrefs())}>
+                {ctx.t("settings.reset")}
+              </ctx.ui.Button>
             </ctx.ui.SettingsRow>
             <ctx.ui.SettingsRow id="explorer.font" title={ctx.t("settings.font")} description={ctx.t("settings.font.desc")}>
               <ctx.ui.TextInput

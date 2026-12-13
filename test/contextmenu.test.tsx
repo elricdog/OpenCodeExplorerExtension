@@ -1,4 +1,4 @@
-import { render } from "solid-js/web"
+﻿import { render } from "solid-js/web"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { setMockCtx } from "./mocks/plugin-gui.js"
 import { ManagerView } from "../src/gui/manager.js"
@@ -44,7 +44,7 @@ function makeCtx() {
     },
     stores: {
       prefs: {
-        value: { showHidden: false, paneSort: {}, paneFilterHistory: {}, paneCursor: {}, lastSearch: "" },
+        value: { showHidden: false, paneSort: {}, paneFilterHistory: {}, paneCursor: {}, lastSearch: "", lastPaths: {}, recentFiles: [] },
         update: (fn: (draft: Record<string, unknown>) => void) => fn(ctx.stores.prefs.value),
       },
     },

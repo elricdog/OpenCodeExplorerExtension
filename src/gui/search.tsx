@@ -74,6 +74,12 @@ export function SearchView(props: SearchViewProps) {
           placeholder={ctx.t("search.placeholder")}
           onInput={(event) => setQuery(event.currentTarget.value)}
           onKeyDown={(event) => {
+            if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+              event.preventDefault()
+              const first = groups()[0]?.matches[0]
+              if (first) open(first)
+              return
+            }
             if (event.key === "Enter") void run()
           }}
         />

@@ -232,7 +232,17 @@ export function HexViewer(props: { path: string; edit?: boolean }) {
                 </For>
               </span>
               <span class="exp-hex-ascii">
-                {row.bytes.map((byte) => (byte >= 32 && byte <= 126 ? String.fromCharCode(byte) : ".")).join("")}
+                <For each={row.bytes}>
+                  {(byte, index) => (
+                    <span
+                      class="exp-hex-ascii-byte"
+                      classList={{ selected: row.offset + index() === selOffset() }}
+                      onClick={() => selectByte(row.offset + index())}
+                    >
+                      {byte >= 32 && byte <= 126 ? String.fromCharCode(byte) : "."}
+                    </span>
+                  )}
+                </For>
               </span>
             </div>
           )}

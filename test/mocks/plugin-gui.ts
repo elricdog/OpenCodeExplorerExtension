@@ -13,6 +13,7 @@ export function usePlugin(): unknown {
 }
 
 // Registries and helpers the components import but never call in tests.
+export const Plugin = { define: (def: unknown) => def }
 export const Command = { __name: "Command" }
 export const MenuItem = { __name: "MenuItem" }
 export const Panel = { __name: "Panel" }

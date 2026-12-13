@@ -1,4 +1,4 @@
-import { createSignal, type Accessor } from "solid-js"
+﻿import { createSignal, type Accessor } from "solid-js"
 import { Explorer } from "../rpc.js"
 import type { FsDetailsEntry, FsEntry, FsListResult, GitStatusResult } from "../rpc.js"
 
@@ -53,6 +53,11 @@ export interface PaneStore {
   /** Cycles the quick-filter history; returns the new value. */
   cycleFilter(step: number): string | undefined
   rememberFilter(value: string): void
+  /** Width of the name column in px; undefined means auto. */
+  nameWidth(): number | undefined
+  setNameWidth(width: number): void
+  /** Entries before the quick filter (after hidden), for "X of Y" counts. */
+  visibleCount(): number
   cursorEntry(): FsEntry | undefined
   selectedEntries(): FsEntry[]
 }
@@ -83,6 +88,8 @@ interface LoadContext {
     saveFilterHistory(side: PaneSide, list: string[]): void
     cursorName(side: PaneSide): string | undefined
     saveCursorName(side: PaneSide, name: string): void
+    lastPath(side: PaneSide): string | undefined
+    saveLastPath(side: PaneSide, path: string): void
   }
 }
 
@@ -91,7 +98,7 @@ interface LoadContext {
  * selection, quick filter, history and detail columns.
  */
 export function createPane(side: PaneSide, context: LoadContext): PaneStore {
-  const [path, setPath] = createSignal("")
+  const [path, setPath] = createSignal(context.saved?.lastPath?.(side) ?? "")
   const [rawEntries, setRawEntries] = createSignal<FsEntry[]>([])
   const [parent, setParent] = createSignal("")
   const [home, setHome] = createSignal("")
@@ -104,11 +111,12 @@ export function createPane(side: PaneSide, context: LoadContext): PaneStore {
   const [history, setHistory] = createSignal<string[]>([])
   const [historyIndex, setHistoryIndex] = createSignal(-1)
   const [git, setGit] = createSignal<ReadonlyMap<string, string>>(new Map())
-  const savedSort = context.saved?.sort(side)
+  const savedSort = context.saved?.sort?.(side)
   const [sortCol, setSortCol] = createSignal<"name" | "size" | "date">(savedSort?.col ?? "name")
   const [sortDir, setSortDir] = createSignal<1 | -1>(savedSort?.dir ?? 1)
-  const [filterHistory, setFilterHistory] = createSignal<string[]>(context.saved?.filterHistory(side) ?? [])
+  const [filterHistory, setFilterHistory] = createSignal<string[]>(context.saved?.filterHistory?.(side) ?? [])
   const [disk, setDisk] = createSignal<{ free: number; total: number } | undefined>(undefined)
+  const [nameWidthPx, setNameWidthPx] = createSignal<number | undefined>(undefined)
 
   // Plain derived reads (not memos): they stay correct under every solid-js
   // build and the lists are small enough to filter per render.
@@ -125,7 +133,7 @@ export function createPane(side: PaneSide, context: LoadContext): PaneStore {
       dir = 1
     }
     setSortDir(dir)
-    context.saved?.saveSort(side, column, dir)
+    context.saved?.saveSort?.(side, column, dir)
   }
 
   const entries = () => {
@@ -163,8 +171,12 @@ export function createPane(side: PaneSide, context: LoadContext): PaneStore {
     history.push(trimmed)
     const kept = history.slice(-10)
     setFilterHistory(kept)
-    context.saved?.saveFilterHistory(side, kept)
+    context.saved?.saveFilterHistory?.(side, kept)
   }
+
+  const setNameWidth = (width: number) => setNameWidthPx(Math.min(480, Math.max(80, Math.round(width))))
+
+  const visibleCount = () => visible().length
 
   const atDrives = () => path() === ""
 
@@ -208,12 +220,13 @@ export function createPane(side: PaneSide, context: LoadContext): PaneStore {
     try {
       const result = await context.rpc<FsListResult>("fsList", { path: next })
       setPath(next)
+      if (next) context.saved?.saveLastPath?.(side, next)
       setRawEntries(result.entries)
       setParent(result.parent)
       setHome(result.home)
       setError(result.error)
       // Restore the cursor by entry name when the pane remembers it.
-      const remembered = context.saved?.cursorName(side)
+      const remembered = context.saved?.cursorName?.(side)
       const restored = remembered ? result.entries.findIndex((entry) => entry.name === remembered) : -1
       setCursor(restored >= 0 ? restored : 0)
       setSelected(new Set<string>())
@@ -265,7 +278,7 @@ export function createPane(side: PaneSide, context: LoadContext): PaneStore {
     const next = clampCursor(index, entries().length)
     setCursor(next)
     const name = entries()[next]?.name
-    if (name) context.saved?.saveCursorName(side, name)
+    if (name) context.saved?.saveCursorName?.(side, name)
   }
 
   const moveCursor = (delta: number) => setCursorSafe(cursor() + delta)
@@ -353,6 +366,9 @@ export function createPane(side: PaneSide, context: LoadContext): PaneStore {
     setSort,
     cycleFilter,
     rememberFilter,
+    nameWidth: nameWidthPx,
+    setNameWidth,
+    visibleCount,
     cursorEntry,
     selectedEntries,
   }

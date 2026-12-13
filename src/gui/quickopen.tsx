@@ -76,7 +76,11 @@ export function QuickOpenView(props: QuickOpenViewProps) {
 
   const matches = () => {
     const text = query().trim()
-    if (!text) return files().slice(0, MAX_SHOWN)
+    if (!text) {
+      // Empty query: recently opened files first.
+      const recent = ctx.stores.prefs.value.recentFiles.slice(0, MAX_SHOWN).map((entry) => entry.split(/[\\/]/).pop() ?? entry)
+      return recent.length > 0 ? recent : files().slice(0, MAX_SHOWN)
+    }
     const scored: { name: string; score: number }[] = []
     for (const file of files()) {
       const score = fuzzyScore(file, text)
@@ -86,9 +90,16 @@ export function QuickOpenView(props: QuickOpenViewProps) {
     return scored.slice(0, MAX_SHOWN).map((item) => item.name)
   }
 
-  const open = (relative: string) => {
-    const absolute = `${props.session.directory.replace(/[\\/]$/, "")}\\${relative.split("/").join("\\")}`
-    ctx.layout.open(`${ctx.id}:${viewerTabId(absolute)}`, props.session, { tab: "select", background: true })
+  const open = (relative: string, edit = false) => {
+    const absolute = /^[a-zA-Z]:[\\/]/.test(relative) || relative.startsWith("/")
+      ? relative
+      : `${props.session.directory.replace(/[\\/]$/, "")}\\${relative.split("/").join("\\")}`
+    ctx.layout.open(`${ctx.id}:${viewerTabId(absolute, edit)}`, props.session, { tab: "select", background: true })
+    ctx.stores.prefs.update((draft) => {
+      const recent = draft.recentFiles.filter((entry) => entry !== absolute)
+      recent.unshift(absolute)
+      draft.recentFiles = recent.slice(0, 10)
+    })
   }
 
   const onKeyDown = (event: KeyboardEvent) => {
@@ -102,7 +113,9 @@ export function QuickOpenView(props: QuickOpenViewProps) {
     } else if (event.key === "Enter") {
       event.preventDefault()
       const name = list[cursor()]
-      if (name) open(name)
+      if (!name) return
+      if (event.ctrlKey || event.metaKey) open(name, true)
+      else open(name)
     }
   }
 

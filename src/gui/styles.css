@@ -877,3 +877,37 @@
 .exp-help-toc-item.cursor {
   background: var(--hover, rgba(128, 128, 128, 0.12));
 }
+
+/* Column resize handle and fixed name width. */
+
+.exp-col-resize {
+  flex: 0 0 4px;
+  cursor: col-resize;
+}
+
+.exp-pane-columns .exp-col-name,
+.exp-row .exp-col-name {
+  width: var(--exp-col-name-w, auto);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Wrap in the editor, active toolbar button, ascii bytes. */
+
+.exp-viewer-editor-wrap {
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.exp-viewer-actions button.active {
+  background: var(--selection, rgba(74, 144, 217, 0.35));
+}
+
+.exp-hex-ascii-byte {
+  cursor: pointer;
+}
+
+.exp-hex-ascii-byte.selected {
+  background: var(--selection, rgba(74, 144, 217, 0.4));
+}
