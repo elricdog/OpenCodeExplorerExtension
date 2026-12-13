@@ -1,0 +1,36 @@
+<h2>OpenCode Explorer — full improvement list</h2>
+<p>English / Català / Español — dual-pane file manager for OpenCode Desktop (Total Commander / Midnight Commander style). Final version <strong>v1.2.0</strong>, published on GitHub for distribution.</p>
+<h3>Core &amp; navigation</h3>
+<ul>
+<li>Dual independent panes with TC-style columns (name/size/date), directories first, git change markers (M/A/D/U/R).</li>
+<li>Total Commander path bar: editable path, per-pane history dropdown, drive combobox.</li>
+<li>Sortable columns, resizable name &amp; size columns, quick filter with history, cursor/last-path persistence, disk-free footer.</li>
+<li>Synced panes, auto-refresh, tree/flat mode with collapsible directories.</li>
+<li>Drag &amp; drop between panes and onto folders (Ctrl+drop moves); drop-target highlight.</li>
+</ul>
+<h3>File operations</h3>
+<ul>
+<li>Copy/move (F5/F6) with overwrite confirmation; mkdir; delete with confirmation + optional recycle bin; permanent delete (Shift+Del).</li>
+<li>Batch rename with live preview, prefix/regex modes, counter, keep-extension and collision detection.</li>
+<li>Undo (copy/move/rename/new-folder), internal clipboard (Ctrl+C/X/V), copy path/name/relative/name-list.</li>
+<li>Context menu: open, edit, quick view, properties, git diff/stage/unstage, dir size, archives, open-with, copy-to/move-to, shell actions.</li>
+</ul>
+<h3>Viewers &amp; editor</h3>
+<ul>
+<li>Code/text (Shiki, virtualized), Markdown (GFM + TOC), image (zoom/rotate/EXIF, prev/next), CSV (sortable), JSON (collapsible + find), hex (virtualized + streaming + byte editor), PDF/audio/video.</li>
+<li>F4 editor: find (Ctrl+F), find &amp; replace, save with mtime conflict guard, revert, external editor; hex byte editing.</li>
+</ul>
+<h3>Tools</h3>
+<ul>
+<li>Content search (plain/regex/case/glob) + search &amp; replace with preview and .bak backups.</li>
+<li>Quick open (fuzzy) with pinning; hotlist (favorites/pinned/recent); duplicates finder with delete/move actions; directory size; zip/tar archive list &amp; extract; recycle bin browser; preferences export/import.</li>
+<li>Global toolbar: hotlist, undo, sync, auto-refresh, replace, duplicates, recycle, prefs.</li>
+</ul>
+<h3>Quality</h3>
+<ul>
+<li>English / Catalan / Spanish UI &amp; help, keyed by locale (extensible for more languages); help reflects every editor capability.</li>
+<li>Accessible (ARIA roles/labels, focus rings); virtualized listings; 123 tests; typecheck &amp; build clean.</li>
+<li>Visual harness for pixel-level review; live RPC + browser verification.</li>
+</ul>
+<p>Repo: https://github.com/elricdog/OpenCodeExplorerExtension — Release: https://github.com/elricdog/OpenCodeExplorerExtension/releases/tag/v1.2.0</p>
+<p>Install: see install.md / install.ca.md (ships prebuilt dist/gui-experimental.cjs).</p>
