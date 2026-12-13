@@ -7,7 +7,7 @@ import { Pane } from "./pane.js"
 import { QuickView } from "./quickview.js"
 import { opCopy, opDelete, opMkdir, opMove, opRename, opProperties, opDiff } from "./ops.js"
 import { ContextMenu, type MenuEntry } from "./contextmenu.js"
-import { openHelp } from "./help.js"
+import { HelpOverlay } from "./help.js"
 import { viewerTabId } from "./paths.js"
 import { Explorer } from "../rpc.js"
 import type { definition } from "./definition.js"
@@ -79,11 +79,13 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
   const [ratio, setRatio] = createSignal(0.5)
   const [clip, setClip] = createSignal<{ mode: "copy" | "move"; paths: string[] } | undefined>(undefined)
   const [menu, setMenu] = createSignal<{ x: number; y: number; targets: FsEntry[] } | undefined>(undefined)
+  const [helpOpen, setHelpOpen] = createSignal(false)
   let typeAheadTimer: ReturnType<typeof setTimeout> | undefined
 
   const current = (): PaneStore => (active() === "left" ? left : right)
   const other = (): PaneStore => (active() === "left" ? right : left)
   const deps = () => ({ ctx, active: current(), other: other() })
+  const openHelp = () => setHelpOpen(true)
 
   let container: HTMLDivElement | undefined
 
@@ -95,11 +97,13 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
     focus()
     window.addEventListener(FOCUS_EVENT, focus)
     container?.addEventListener("contextmenu", onContextCapture, true)
+    window.addEventListener("opencode-explorer:help", openHelp)
   })
   onCleanup(() => {
     clearTimeout(typeAheadTimer)
     window.removeEventListener(FOCUS_EVENT, focus)
     container?.removeEventListener("contextmenu", onContextCapture, true)
+    window.removeEventListener("opencode-explorer:help", openHelp)
   })
 
   const typeAheadPush = (char: string) => {
@@ -286,7 +290,7 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
     toggleHidden: () => ctx.stores.prefs.update((draft) => {
       draft.showHidden = !draft.showHidden
     }),
-    help: () => openHelp(ctx),
+    help: () => setHelpOpen(true),
     copyPath: (text: string) => {
       void navigator.clipboard
         .writeText(text)
@@ -429,7 +433,7 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
     // File operations.
     if (key === "F1") {
       event.preventDefault()
-      openHelp(ctx)
+      setHelpOpen((value) => !value)
       return
     }
     if (key === "F2") {
@@ -504,6 +508,9 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
         </div>
       </div>
       <QuickView entry={current().cursorEntry} open={quickView} />
+      <Show when={helpOpen()}>
+        <HelpOverlay onClose={() => setHelpOpen(false)} />
+      </Show>
       <Show when={menu()}>
         {(state) => (
           <ContextMenu x={state().x} y={state().y} entries={menuEntries} onClose={() => setMenu(undefined)} />

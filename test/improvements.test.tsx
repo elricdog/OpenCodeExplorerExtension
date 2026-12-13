@@ -6,7 +6,7 @@ import { ManagerView } from "../src/gui/manager.js"
 import { CsvViewer } from "../src/gui/viewer/table.js"
 import { JsonViewer } from "../src/gui/viewer/json.js"
 import { QuickOpenView } from "../src/gui/quickopen.js"
-import { openHelp } from "../src/gui/help.js"
+import { HelpOverlay } from "../src/gui/help.js"
 import type { FsEntry } from "../src/rpc.js"
 
 const session = { id: "ses_1", directory: "C:/proj" }
@@ -237,21 +237,13 @@ describe("viewers (#10, #11, #16)", () => {
 describe("help keyboard (#18)", () => {
   it("escape closes and arrows move the TOC", () => {
     const close = vi.fn()
-    const ctx = {
+    setMockCtx({
       id: "explorer",
       t: (key: string) => key,
       locale: { locale: () => "en", direction: () => "ltr" },
-      dialogs: {
-        open: vi.fn((renderFn: (dialog: unknown) => unknown) => {
-          const el = document.createElement("div")
-          document.body.append(el)
-          disposers.push(render(() => renderFn({ close }) as never, el))
-          return { close }
-        }),
-      },
-    }
-    openHelp(ctx as never)
-    const root = document.querySelector(".exp-help") as HTMLElement
+    })
+    const el = mount(() => <HelpOverlay onClose={close} />)
+    const root = el.querySelector(".exp-help") as HTMLElement
     expect(root).toBeTruthy()
     root.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "ArrowDown" }))
     root.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "Escape" }))

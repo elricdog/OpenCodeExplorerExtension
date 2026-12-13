@@ -1,9 +1,6 @@
-import { For, Show, createSignal, createMemo, onMount } from "solid-js"
+import { For, Show, createMemo, createSignal, onMount, onCleanup } from "solid-js"
 import { usePlugin } from "@opencode/plugin/gui"
 import type { definition } from "./definition.js"
-import type { SetupContext } from "@opencode/plugin/gui"
-
-type Ctx = SetupContext<typeof definition>
 
 interface KeyRow {
   keys: string
@@ -19,7 +16,7 @@ interface HelpSection {
 
 const KEYS_NAV: KeyRow[] = [
   { keys: "Tab", what: { en: "Switch pane", ca: "Canvia de panell" } },
-  { keys: "↑ ↓ PgUp PgDn Home End", what: { en: "Move the cursor", ca: " Mou el cursor" } },
+  { keys: "↑ ↓ PgUp PgDn Home End", what: { en: "Move the cursor", ca: "Mou el cursor" } },
   { keys: "Enter", what: { en: "Open (folder: enter, file: viewer)", ca: "Obre (carpeta: hi entra, fitxer: visor)" } },
   { keys: "Backspace", what: { en: "Go up one folder", ca: "Puja una carpeta" } },
   { keys: "Alt+← / Alt+→", what: { en: "Pane history back / forward", ca: "Historial del panell enrere / avant" } },
@@ -64,8 +61,8 @@ const SECTIONS: HelpSection[] = [
     title: { en: "File operations", ca: "Operacions de fitxers" },
     keys: KEYS_OPS,
     text: {
-      en: "The toolbar above each pane repeats these actions as buttons. Delete is permanent and always confirmed; the context menu adds shell actions (open with the default app, reveal in Explorer) and git diff.",
-      ca: "La barra d'eines sobre cada panell repeteix aquestes accions com a botons. Eliminar és permanent i sempre es confirma; el menú contextual afegeix accions shell (obre amb l'app per defecte, mostra a l'Explorador) i diff git.",
+      en: "The toolbar above each pane repeats these actions as buttons. Delete is behind a confirmation dialog (recycle bin optional); the context menu adds shell actions (open with the default app, reveal in Explorer) and git diff.",
+      ca: "La barra d'eines sobre cada panell repeteix aquestes accions com a botons. Eliminar va darrere d'un diàleg de confirmació (paperera opcional); el menú contextual afegeix accions shell (obre amb l'app per defecte, mostra a l'Explorador) i diff git.",
     },
   },
   {
@@ -73,8 +70,8 @@ const SECTIONS: HelpSection[] = [
     title: { en: "Viewers & editing", ca: "Visors i edició" },
     keys: KEYS_VIEW,
     text: {
-      en: "One viewer tab per file: code with syntax highlighting, Markdown, image, CSV, JSON and hex. F4 turns the text and hex viewers into editors; saving checks the file's mtime and offers to overwrite on conflict. The external editor from Settings opens the file outside the app.",
-      ca: "Una pestanya de visor per fitxer: codi amb ressaltat de sintaxi, Markdown, imatge, CSV, JSON i hex. F4 converteix els visors de text i hex en editors; en desar es comprova el mtime del fitxer i s'oferix sobreescriure en conflicte. L'editor extern de Settings obre el fitxer fora de l'app.",
+      en: "One viewer tab per file: code with Shiki highlighting and virtualized lines, Markdown, image, CSV, JSON and hex. F4 turns the text and hex viewers into editors; saving checks the file's mtime and offers to overwrite on conflict. The external editor from Settings opens the file outside the app.",
+      ca: "Una pestanya de visor per fitxer: codi amb ressaltat Shiki i línies virtualitzades, Markdown, imatge, CSV, JSON i hex. F4 converteix els visors de text i hex en editors; en desar es comprova el mtime del fitxer i s'oferix sobreescriure en conflicte. L'editor extern de Settings obre el fitxer fora de l'app.",
     },
   },
   {
@@ -97,78 +94,81 @@ const SECTIONS: HelpSection[] = [
     id: "settings",
     title: { en: "Settings", ca: "Settings" },
     text: {
-      en: "Explorer's settings page: hidden files, external editor command, home folder, viewer font size and word wrap. Languages follow the app (English / Catalan).",
-      ca: "La pàgina de settings de l'Explorador: fitxers ocults, comanda de l'editor extern, carpeta d'inici, mida de lletra del visor i ajust de línia. Els idiomes segueixen l'app (anglès / català).",
+      en: "Explorer's settings page: hidden files, recycle bin, external editor command, home folder, viewer font size and word wrap. Languages follow the app (English / Catalan).",
+      ca: "La pàgina de settings de l'Explorador: fitxers ocults, paperera, comanda de l'editor extern, carpeta d'inici, mida de lletra del visor i ajust de línia. Els idiomes segueixen l'app (anglès / català).",
     },
   },
 ]
 
-/** Opens the floating help window (Dialogs.open) with TOC, search and key tables. */
-export function openHelp(ctx: Ctx): void {
-  ctx.dialogs.open((dialog) => {
-    const lang = () => (ctx.locale.locale().startsWith("ca") ? "ca" : "en")
-    const [query, setQuery] = createSignal("")
-    const sections = createMemo(() => {
-      const text = query().trim().toLowerCase()
-      if (!text) return SECTIONS
-      return SECTIONS.filter((section) => {
-        const haystack = [
-          section.title.en,
-          section.title.ca,
-          section.text?.en ?? "",
-          section.text?.ca ?? "",
-          ...(section.keys ?? []).flatMap((row) => [row.keys, row.what.en, row.what.ca]),
-        ]
-          .join(" ")
-          .toLowerCase()
-        return haystack.includes(text)
-      })
-    })
-    const refs = new Map<string, HTMLElement>()
-    const jump = (id: string) => refs.get(id)?.scrollIntoView({ behavior: "smooth", block: "start" })
-    let root: HTMLDivElement | undefined
+/** Floating help overlay: rendered inside the plugin's own DOM, above everything. */
+export function HelpOverlay(props: { onClose: () => void }) {
+  const ctx = usePlugin<typeof definition>()
+  const lang = () => (ctx.locale.locale().startsWith("ca") ? "ca" : "en")
+  const [query, setQuery] = createSignal("")
+  const [tocIndex, setTocIndex] = createSignal(0)
+  let panel: HTMLDivElement | undefined
 
-    onMount(() => {
-      root?.focus()
-    })
+  onMount(() => {
+    panel?.focus()
+  })
 
-    // Keep keyboard focus inside the dialog: clicks on plain text would
-    // otherwise blur to the app window and the composer would steal typing.
-    // stopPropagation keeps the host's outside-click close from seeing them.
-    const keepFocus = (event: MouseEvent) => {
-      event.stopPropagation()
-      const target = event.target as HTMLElement | null
-      if (target?.closest("input, button, textarea, select, a, [tabindex]")) return
+  const sections = createMemo(() => {
+    const text = query().trim().toLowerCase()
+    if (!text) return SECTIONS
+    return SECTIONS.filter((section) => {
+      const haystack = [
+        section.title.en,
+        section.title.ca,
+        section.text?.en ?? "",
+        section.text?.ca ?? "",
+        ...(section.keys ?? []).flatMap((row) => [row.keys, row.what.en, row.what.ca]),
+      ]
+        .join(" ")
+        .toLowerCase()
+      return haystack.includes(text)
+    })
+  })
+
+  const refs = new Map<string, HTMLElement>()
+  const jump = (id: string) => refs.get(id)?.scrollIntoView({ behavior: "smooth", block: "start" })
+
+  // Window-level keys while the overlay is open: a click inside can blur the
+  // panel root, so Escape must not depend on focus.
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.key === "Escape") {
       event.preventDefault()
+      props.onClose()
+      return
     }
-
-    const [tocIndex, setTocIndex] = createSignal(0)
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.preventDefault()
-        dialog.close()
-        return
-      }
-      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-        event.preventDefault()
-        setTocIndex((value) => (value + (event.key === "ArrowDown" ? 1 : -1) + SECTIONS.length) % SECTIONS.length)
-        return
-      }
-      if (event.key === "Enter") {
-        event.preventDefault()
-        jump(SECTIONS[tocIndex()].id)
-      }
+    const target = event.target as HTMLElement | null
+    if (target?.closest("input, textarea")) return
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault()
+      setTocIndex((value) => (value + (event.key === "ArrowDown" ? 1 : -1) + SECTIONS.length) % SECTIONS.length)
+      return
     }
+    if (event.key === "Enter") {
+      event.preventDefault()
+      jump(SECTIONS[tocIndex()].id)
+    }
+  }
 
-    return (
-      <div
-        ref={root}
-        class="exp-help"
-        tabIndex={-1}
-        onMouseDown={keepFocus}
-        onClick={(event) => event.stopPropagation()}
-        onKeyDown={onKeyDown}
-      >
+  onMount(() => {
+    window.addEventListener("keydown", onKeyDown, true)
+  })
+  onCleanup(() => {
+    window.removeEventListener("keydown", onKeyDown, true)
+  })
+
+  return (
+    <div
+      class="exp-help-overlay"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) props.onClose()
+      }}
+      onContextMenu={(event) => event.preventDefault()}
+    >
+      <div ref={panel} class="exp-help" tabIndex={-1}>
         <div class="exp-help-side">
           <input
             class="exp-help-search"
@@ -229,10 +229,10 @@ export function openHelp(ctx: Ctx): void {
             <p class="exp-help-empty">{ctx.t("help.empty")}</p>
           </Show>
         </div>
-        <button type="button" class="exp-help-close" onClick={() => dialog.close()}>
+        <button type="button" class="exp-help-close" onClick={() => props.onClose()}>
           ✕
         </button>
       </div>
-    )
-  })
+    </div>
+  )
 }

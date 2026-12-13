@@ -15,7 +15,6 @@ import { ManagerView } from "./manager.js"
 import { SearchView } from "./search.js"
 import { QuickOpenView } from "./quickopen.js"
 import { ViewerHost } from "./viewer/index.js"
-import { openHelp } from "./help.js"
 import css from "./styles.css?inline"
 
 import { basenameOf, joinPath, viewerIsEdit, viewerPathOf, viewerTabId } from "./paths.js"
@@ -163,7 +162,9 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
     },
     keywords: "help documentation keyboard shortcuts guide",
     section: "session",
-    run: () => openHelp(ctx),
+    run: () => {
+      window.dispatchEvent(new CustomEvent("opencode-explorer:help"))
+    },
   }))
 
   // Items in the side panel's + menu.
@@ -213,7 +214,9 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
     icon: "help",
     keybind: `${ctx.id}.help`,
     opened: false,
-    run: () => openHelp(ctx),
+    run: () => {
+      window.dispatchEvent(new CustomEvent("opencode-explorer:help"))
+    },
   }))
 
   // The plugin's settings page.

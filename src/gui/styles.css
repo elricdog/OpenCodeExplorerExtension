@@ -668,21 +668,30 @@
   border-radius: 4px;
 }
 
-/* Floating help window. */
+/* Floating help window: the plugin's own overlay, above everything. */
+
+.exp-help-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  background: rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
 
 .exp-help {
   display: flex;
   gap: 12px;
   position: relative;
-  /* Opaque surface that fits the host dialog: a fixed height larger than the
-     surface would push content outside it (clicks close the dialog) and clip
-     the scrollbars. */
   background: var(--panel, rgba(24, 24, 24, 0.98));
   border: 1px solid var(--border, rgba(128, 128, 128, 0.3));
   border-radius: 10px;
   padding: 12px;
-  width: min(880px, 92vw);
+  width: min(980px, 92vw);
+  height: min(680px, 86vh);
   box-sizing: border-box;
+  outline: none;
 }
 
 .exp-help-side {
