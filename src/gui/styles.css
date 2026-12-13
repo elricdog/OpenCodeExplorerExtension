@@ -623,6 +623,15 @@
 
 /* Properties and diff dialogs. */
 
+.exp-props,
+.exp-diff {
+  background: var(--panel, rgba(24, 24, 24, 0.98));
+  border: 1px solid var(--border, rgba(128, 128, 128, 0.3));
+  border-radius: 10px;
+  padding: 12px;
+  max-width: 90vw;
+}
+
 .exp-props table {
   border-collapse: collapse;
   font-size: 12px;
@@ -665,7 +674,17 @@
   display: flex;
   gap: 12px;
   position: relative;
-  max-height: 70vh;
+  /* Opaque surface filling the dialog: a transparent background would make
+     clicks land "outside" the dialog and close it. */
+  background: var(--panel, rgba(24, 24, 24, 0.98));
+  border: 1px solid var(--border, rgba(128, 128, 128, 0.3));
+  border-radius: 10px;
+  padding: 12px;
+  width: 880px;
+  max-width: 92vw;
+  height: 620px;
+  max-height: 82vh;
+  box-sizing: border-box;
 }
 
 .exp-help-side {

@@ -1,4 +1,4 @@
-import { For, Show, createSignal, createMemo } from "solid-js"
+import { For, Show, createSignal, createMemo, onMount } from "solid-js"
 import { usePlugin } from "@opencode/plugin/gui"
 import type { definition } from "./definition.js"
 import type { SetupContext } from "@opencode/plugin/gui"
@@ -126,9 +126,22 @@ export function openHelp(ctx: Ctx): void {
     })
     const refs = new Map<string, HTMLElement>()
     const jump = (id: string) => refs.get(id)?.scrollIntoView({ behavior: "smooth", block: "start" })
+    let root: HTMLDivElement | undefined
+
+    onMount(() => {
+      root?.focus()
+    })
+
+    // Keep keyboard focus inside the dialog: clicks on plain text would
+    // otherwise blur to the app window and the composer would steal typing.
+    const keepFocus = (event: MouseEvent) => {
+      const target = event.target as HTMLElement | null
+      if (target?.closest("input, button, textarea, select, a, [tabindex]")) return
+      event.preventDefault()
+    }
 
     return (
-      <div class="exp-help">
+      <div ref={root} class="exp-help" tabIndex={-1} onMouseDown={keepFocus}>
         <div class="exp-help-side">
           <input
             class="exp-help-search"
