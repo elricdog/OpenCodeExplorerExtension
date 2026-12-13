@@ -1,164 +1,86 @@
 import { Rpc } from "@opencode/plugin/rpc"
 
-/** Una entrada del sistema de fitxers, tal com la llista el servidor. */
+/** An entry of the file system, as listed by the server. */
 export interface FsEntry {
   name: string
-  /** Ruta absoluta. */
+  /** Absolute path. */
   path: string
   type: "file" | "directory"
-  /** Comença per "." (convenció Unix); la GUI els pot filtrar. */
+  /** Starts with "." (Unix convention); the GUI can filter them. */
   hidden: boolean
 }
 
-/** Resultat del mètode RPC `fsList`. */
+/** Result of the `fsList` RPC method. */
 export interface FsListResult {
   entries: FsEntry[]
-  /** Directori pare; "" quan no en té (arrel d'unitat o llista d'unitats). */
+  /** Parent directory; "" when it has none (drive root or drive list). */
   parent: string
-  /** Directori personal de l'usuari al servidor. */
+  /** The server user's home folder. */
   home: string
-  /** La llista s'ha tallat pel límit d'entrades. */
+  /** The listing was cut at the entry limit. */
   truncated: boolean
-  /** Missatge d'error legible (directori no trobat, accés denegat…). */
+  /** Readable error message (directory not found, access denied…). */
   error?: string
 }
 
-/** Resultat del mètode RPC `fsStat`. */
+/** Result of the `fsStat` RPC method. */
 export interface FsStatResult {
   size: number
-  /** Última modificació, en ms des de l'època. */
+  /** Last modification, in ms since the epoch. */
   mtimeMs: number
   isFile: boolean
   isDirectory: boolean
   error?: string
 }
 
-/** Detalls d'una entrada (resultat del mètode `fsDetails`). */
-export interface FsDetailsEntry {
-  path: string
-  size: number
-  /** Última modificació, en ms des de l'època. */
-  mtimeMs: number
-  /** Creació, en ms des de l'època. */
-  birthtimeMs: number
-  /** Cert quan els bits d'escriptura són desactivats (Windows: atribut de només lectura). */
-  readonly: boolean
-  isFile: boolean
-  isDirectory: boolean
-  error?: string
-}
-
-/** Resultat del mètode RPC `fsDetails`. */
-export interface FsDetailsResult {
-  entries: FsDetailsEntry[]
-}
-
-/** Resultat del mètode RPC `fsReadText`. */
+/** Result of the `fsReadText` RPC method. */
 export interface FsReadTextResult {
   text: string
   /**
-   * Codificació detectada: "utf-8", "utf-8-bom", "utf-16le", "utf-16be",
-   * "windows-1252" o "binary" (el fitxer conté bytes NUL: no és text).
+   * Detected encoding: "utf-8", "utf-8-bom", "utf-16le", "utf-16be",
+   * "windows-1252" or "binary" (the file contains NUL bytes: not text).
    */
   encoding: string
-  /** Mida total del fitxer al disc. */
+  /** Total size of the file on disk. */
   size: number
-  /** El fitxer és més gran que el que s'ha llegit (tall per `maxBytes`). */
+  /** The file is larger than what was read (cut at `maxBytes`). */
   truncated: boolean
   error?: string
 }
 
-/** Resultat del mètode RPC `fsReadBytes`. */
+/** Result of the `fsReadBytes` RPC method. */
 export interface FsReadBytesResult {
-  /** Bytes llegits, en base64. */
+  /** Bytes read, in base64. */
   data: string
-  /** Mida total del fitxer al disc. */
+  /** Total size of the file on disk. */
   size: number
-  /** Inici del tram llegit (inclòs). */
+  /** Start of the read chunk (inclusive). */
   start: number
-  /** Fi del tram llegit (exclòs). */
+  /** End of the read chunk (exclusive). */
   end: number
-  /** Queden bytes per llegir després de `end`. */
-  truncated: boolean
-  error?: string
-}
-
-/** Una coincidència trobada pel mètode `searchInFiles`. */
-export interface SearchMatch {
-  /** Ruta absoluta del fitxer. */
-  path: string
-  /** Ruta relativa a l'arrel de cerca, amb separadors "/". */
-  relative: string
-  /** Línia on es produeix la coincidència (base 1). */
-  line: number
-  /** Columna (base 1) on comença la coincidència dins la línia. */
-  column: number
-  /** Previsualització de la línia (com a màxim ~300 caràcters). */
-  text: string
-  /** Inici i fi de la coincidència dins `text` (unitats de codi UTF-16). */
-  matchStart: number
-  matchEnd: number
-}
-
-/** Resultat del mètode RPC `searchInFiles`. */
-export interface SearchInFilesResult {
-  results: SearchMatch[]
-  /** Nombre de fitxers explorats realment. */
-  scanned: number
-  /** S'ha assolit el límit de resultats o de fitxers explorats. */
-  truncated: boolean
-  error?: string
-}
-
-/** Un commit de l'historial d'un fitxer (resultat de `gitFileHistory`). */
-export interface GitCommit {
-  hash: string
-  /** Data ISO 8601 de l'autor. */
-  date: string
-  author: string
-  subject: string
-}
-
-/** Resultat del mètode RPC `gitFileHistory`. */
-export interface GitFileHistoryResult {
-  commits: GitCommit[]
-  error?: string
-}
-
-/** Resultat del mètode RPC `gitDiff`. */
-export interface GitDiffResult {
-  /** Text del diff unificat (pot ser buit: sense canvis). */
-  diff: string
-  /** El fitxer no és seguit per git: el diff el mostra com a addició pura. */
-  untracked: boolean
-  /** El diff s'ha tallat pel límit de bytes o de línies. */
-  truncated: boolean
   error?: string
 }
 
 /**
- * Contracte RPC del plugin.
+ * RPC contract of the explorer plugin.
  *
- * - `openFile` (esdeveniment): la GUI obre un fitxer al panell lateral quan
- *   l'eina del servidor `open_file` ho demana.
- * - `fsList` (mètode): llista unitats o entrades d'un directori absolut del
- *   disc, per a l'explorador general del sistema de fitxers.
- * - `fsStat`, `fsReadText`, `fsReadBytes` (mètodes): informació i contingut
- *   de fitxers qualsevol del disc, per als visualitzadors del panell.
- * - `fsDetails` (mètode): metadades de diversos camins (mida, dates, atributs),
- *   per a la vista de detalls de l'explorador.
- * - `searchInFiles` (mètode): cerca de text dins dels fitxers d'un directori.
- * - `gitDiff`, `gitFileHistory` (mètodes): diff d'un fitxer contra una base
- *   (HEAD o un commit) i historial de commits d'un fitxer, via git.
+ * Methods:
+ * - `fsList`: drive list (Windows) or entries of an absolute directory.
+ * - `fsStat`: size, modification time and type of a path.
+ * - `fsReadText`: text with encoding detection (BOM, strict UTF-8, windows-1252 fallback).
+ * - `fsReadBytes`: base64 byte chunk with offset and limit (images, binaries, media).
+ *
+ * Events:
+ * - `openFile`: the agent asks the GUI to open a project file in the viewer panel.
  */
-export const PersonalTools = Rpc.define({
-  id: "personal-tools",
+export const Explorer = Rpc.define({
+  id: "explorer",
   methods: {
     fsList: {
       input: {
         type: "object",
         properties: {
-          /** Ruta absoluta; "" returns la llista d'unitats (Windows) o l'arrel (d'altres). */
+          /** Absolute path; "" returns the drive list (Windows) or the root. */
           path: { type: "string" },
         },
         required: ["path"],
@@ -212,51 +134,11 @@ export const PersonalTools = Rpc.define({
         additionalProperties: false,
       },
     },
-    fsDetails: {
-      input: {
-        type: "object",
-        properties: {
-          /** Rutes absolutes a estatitzar (fins a 2000). */
-          paths: {
-            type: "array",
-            items: { type: "string" },
-          },
-        },
-        required: ["paths"],
-        additionalProperties: false,
-      },
-      output: {
-        type: "object",
-        properties: {
-          entries: {
-            type: "array",
-            items: {
-              type: "object",
-              properties: {
-                path: { type: "string" },
-                size: { type: "number" },
-                mtimeMs: { type: "number" },
-                birthtimeMs: { type: "number" },
-                readonly: { type: "boolean" },
-                isFile: { type: "boolean" },
-                isDirectory: { type: "boolean" },
-                error: { type: "string" },
-              },
-              required: ["path", "size", "mtimeMs", "birthtimeMs", "readonly", "isFile", "isDirectory"],
-              additionalProperties: false,
-            },
-          },
-        },
-        required: ["entries"],
-        additionalProperties: false,
-      },
-    },
     fsReadText: {
       input: {
         type: "object",
         properties: {
           path: { type: "string" },
-          /** Límit de bytes a llegir (per defecte 2 MiB, màxim 16 MiB). */
           maxBytes: { type: "number" },
         },
         required: ["path"],
@@ -280,9 +162,7 @@ export const PersonalTools = Rpc.define({
         type: "object",
         properties: {
           path: { type: "string" },
-          /** Desplaçament en bytes (per defecte 0). */
           offset: { type: "number" },
-          /** Bytes a llegir (per defecte 256 KiB, màxim 16 MiB). */
           maxBytes: { type: "number" },
         },
         required: ["path"],
@@ -295,119 +175,9 @@ export const PersonalTools = Rpc.define({
           size: { type: "number" },
           start: { type: "number" },
           end: { type: "number" },
-          truncated: { type: "boolean" },
           error: { type: "string" },
         },
-        required: ["data", "size", "start", "end", "truncated"],
-        additionalProperties: false,
-      },
-    },
-    searchInFiles: {
-      input: {
-        type: "object",
-        properties: {
-          /** Consulta de cerca (text pla o expressió regular). */
-          query: { type: "string" },
-          /** Directori arrel on cercar (ruta absoluta). */
-          directory: { type: "string" },
-          /** Interpreta la consulta com a expressió regular (per defecte, fals). */
-          isRegex: { type: "boolean" },
-          /** Distingix majúscules/minúscules (per defecte, fals). */
-          caseSensitive: { type: "boolean" },
-          /** Límit de coincidències (per defecte 500, màxim 500). */
-          maxResults: { type: "number" },
-        },
-        required: ["query", "directory"],
-        additionalProperties: false,
-      },
-      output: {
-        type: "object",
-        properties: {
-          results: {
-            type: "array",
-            items: {
-              type: "object",
-              properties: {
-                path: { type: "string" },
-                relative: { type: "string" },
-                line: { type: "number" },
-                column: { type: "number" },
-                text: { type: "string" },
-                matchStart: { type: "number" },
-                matchEnd: { type: "number" },
-              },
-              required: ["path", "relative", "line", "column", "text", "matchStart", "matchEnd"],
-              additionalProperties: false,
-            },
-          },
-          scanned: { type: "number" },
-          truncated: { type: "boolean" },
-          error: { type: "string" },
-        },
-        required: ["results", "scanned", "truncated"],
-        additionalProperties: false,
-      },
-    },
-    gitDiff: {
-      input: {
-        type: "object",
-        properties: {
-          /** Ruta absoluta del fitxer. */
-          path: { type: "string" },
-          /** Base del diff: hash d'un commit (per defecte, HEAD: arbre de treball vs HEAD). */
-          base: { type: "string" },
-          /** Segon fitxer per comparar (`git diff --no-index`; ignora la base i el repositori). */
-          otherPath: { type: "string" },
-          /** Límit de bytes del diff (per defecte i màxim 2 MiB). */
-          maxBytes: { type: "number" },
-        },
-        required: ["path"],
-        additionalProperties: false,
-      },
-      output: {
-        type: "object",
-        properties: {
-          diff: { type: "string" },
-          untracked: { type: "boolean" },
-          truncated: { type: "boolean" },
-          error: { type: "string" },
-        },
-        required: ["diff", "untracked", "truncated"],
-        additionalProperties: false,
-      },
-    },
-    gitFileHistory: {
-      input: {
-        type: "object",
-        properties: {
-          /** Ruta absoluta del fitxer. */
-          path: { type: "string" },
-          /** Nombre màxim de commits (per defecte 50, màxim 100). */
-          maxCount: { type: "number" },
-        },
-        required: ["path"],
-        additionalProperties: false,
-      },
-      output: {
-        type: "object",
-        properties: {
-          commits: {
-            type: "array",
-            items: {
-              type: "object",
-              properties: {
-                hash: { type: "string" },
-                date: { type: "string" },
-                author: { type: "string" },
-                subject: { type: "string" },
-              },
-              required: ["hash", "date", "author", "subject"],
-              additionalProperties: false,
-            },
-          },
-          error: { type: "string" },
-        },
-        required: ["commits"],
+        required: ["data", "size", "start", "end"],
         additionalProperties: false,
       },
     },
@@ -417,13 +187,13 @@ export const PersonalTools = Rpc.define({
       schema: {
         type: "object",
         properties: {
-          /** Ruta relativa al directori de treball de la sessió, amb separadors "/". */
+          /** Path relative to the session's working directory, with "/" separators. */
           path: { type: "string" },
-          /** Directori absolut de la sessió que va demanar l'obertura. */
+          /** Absolute directory of the session that asked for the opening. */
           directory: { type: "string" },
-          /** Id de la sessió que va demanar l'obertura. */
+          /** Id of the session that asked for the opening. */
           sessionID: { type: "string" },
-          /** Línia (base 1) on focusar en obrir el fitxer; opcional. */
+          /** Line (1-based) to focus when opening; optional. */
           line: { type: "number" },
         },
         required: ["path", "directory", "sessionID"],

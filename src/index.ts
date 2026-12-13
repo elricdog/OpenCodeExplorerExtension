@@ -5,19 +5,12 @@ import os from "node:os"
 import path from "node:path"
 import { promisify } from "node:util"
 import {
-  PersonalTools,
-  type FsDetailsEntry,
-  type FsDetailsResult,
+  Explorer,
   type FsEntry,
   type FsListResult,
   type FsReadBytesResult,
   type FsReadTextResult,
   type FsStatResult,
-  type GitCommit,
-  type GitDiffResult,
-  type GitFileHistoryResult,
-  type SearchInFilesResult,
-  type SearchMatch,
 } from "./rpc.js"
 
 const execFileAsync = promisify(execFile)
@@ -42,9 +35,9 @@ const IGNORED_DIRECTORIES = new Set([
   "vendor",
 ])
 
-const MAX_ENTRIES_PER_DIRECTORY = 50
-const MAX_DEPTH_DEFAULT = 3
-const MAX_DEPTH_LIMIT = 8
+const MAX_TREE_ENTRIES = 50
+const MAX_TREE_DEPTH_DEFAULT = 3
+const MAX_TREE_DEPTH_LIMIT = 8
 
 interface DirentLike {
   name: string
@@ -59,7 +52,7 @@ function compareByName(a: DirentLike, b: DirentLike): number {
 /**
  * Builds a compact, indented tree of `relDir` inside `root`.
  * Directories come first, ignored directories are skipped, and each directory
- * lists at most `MAX_ENTRIES_PER_DIRECTORY` entries.
+ * lists at most `MAX_TREE_ENTRIES` entries.
  */
 async function buildTree(root: string, relDir: string, maxDepth: number, depth = 0, prefix = ""): Promise<string> {
   const absolute = path.resolve(root, relDir)
@@ -67,13 +60,15 @@ async function buildTree(root: string, relDir: string, maxDepth: number, depth =
   try {
     entries = (await fs.readdir(absolute, { withFileTypes: true })) as DirentLike[]
   } catch {
-    return `${prefix}(no es pot llegir ${relDir || "."})`
+    return `${prefix}(cannot read ${relDir || "."})`
   }
 
-  const directories = entries.filter((entry) => entry.isDirectory() && !IGNORED_DIRECTORIES.has(entry.name)).sort(compareByName)
+  const directories = entries
+    .filter((entry) => entry.isDirectory() && !IGNORED_DIRECTORIES.has(entry.name))
+    .sort(compareByName)
   const files = entries.filter((entry) => entry.isFile()).sort(compareByName)
   const shown = [...directories, ...files]
-  const limited = shown.slice(0, MAX_ENTRIES_PER_DIRECTORY)
+  const limited = shown.slice(0, MAX_TREE_ENTRIES)
   const lines: string[] = []
 
   for (const [index, entry] of limited.entries()) {
@@ -92,7 +87,7 @@ async function buildTree(root: string, relDir: string, maxDepth: number, depth =
   }
 
   if (shown.length > limited.length) {
-    lines.push(`${prefix}… (+${shown.length - limited.length} més)`)
+    lines.push(`${prefix}… (+${shown.length - limited.length} more)`)
   }
 
   return lines.join("\n")
@@ -101,6 +96,15 @@ async function buildTree(root: string, relDir: string, maxDepth: number, depth =
 /** Normalizes a Windows or POSIX relative path to slash-separated form. */
 function toSlashPath(value: string): string {
   return value.split("\\").join("/")
+}
+
+/** Returns the workspace-relative path of `target` inside `root`, or null when outside. */
+function relativeInside(root: string, target: string): string | null {
+  const resolvedRoot = path.resolve(root)
+  const resolvedTarget = path.resolve(target)
+  const relative = path.relative(resolvedRoot, resolvedTarget)
+  if (!relative || relative === ".." || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) return null
+  return toSlashPath(relative)
 }
 
 const MAX_FS_ENTRIES = 2000
@@ -126,12 +130,7 @@ async function listDrives(): Promise<FsEntry[]> {
   try {
     const { stdout } = await execFileAsync(
       "powershell.exe",
-      [
-        "-NoProfile",
-        "-NonInteractive",
-        "-Command",
-        "[System.IO.DriveInfo]::GetDrives() | ForEach-Object { $_.Name }",
-      ],
+      ["-NoProfile", "-NonInteractive", "-Command", "[System.IO.DriveInfo]::GetDrives() | ForEach-Object { $_.Name }"],
       { timeout: 8000, windowsHide: true },
     )
     const names = stdout
@@ -142,7 +141,7 @@ async function listDrives(): Promise<FsEntry[]> {
       entries = names.map((name) => ({
         name: name.replace(/[\\\/]$/, ""),
         path: name,
-        type: "directory",
+        type: "directory" as const,
         hidden: false,
       }))
     }
@@ -160,7 +159,7 @@ async function listDrives(): Promise<FsEntry[]> {
             fs.stat(root),
             new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), 600)),
           ])
-          return { name: `${letter}:`, path: root, type: "directory", hidden: false }
+          return { name: `${letter}:`, path: root, type: "directory" as const, hidden: false }
         } catch {
           return undefined
         }
@@ -180,8 +179,8 @@ function compareEntries(a: FsEntry, b: FsEntry): number {
 }
 
 /**
- * Llista unitats (Windows) o l'arrel, o les entrades d'un directori absolut.
- * Mai no llança: els problemes es retornen com a `error` legible.
+ * Lists drives (Windows) or the root, or the entries of an absolute directory.
+ * Never throws: problems are returned as a readable `error`.
  */
 async function listDirectory(requested: string): Promise<FsListResult> {
   const home = os.homedir()
@@ -195,7 +194,7 @@ async function listDirectory(requested: string): Promise<FsListResult> {
     }
 
     const stat = await fs.stat(requested)
-    if (!stat.isDirectory()) return { ...base, error: "No és un directori." }
+    if (!stat.isDirectory()) return { ...base, error: "Not a directory." }
 
     const dirents = await fs.readdir(requested, { withFileTypes: true })
     const entries: FsEntry[] = []
@@ -236,21 +235,12 @@ async function listDirectory(requested: string): Promise<FsListResult> {
     const code = (error as { code?: string }).code
     const message =
       code === "ENOENT"
-        ? "Directori no trobat."
+        ? "Directory not found."
         : code === "EPERM" || code === "EACCES"
-          ? "Accés denegat."
+          ? "Access denied."
           : `Error: ${error instanceof Error ? error.message : String(error)}`
     return { ...base, error: message }
   }
-}
-
-/** Returns the workspace-relative path of `target` inside `root`, or null when outside. */
-function relativeInside(root: string, target: string): string | null {
-  const resolvedRoot = path.resolve(root)
-  const resolvedTarget = path.resolve(target)
-  const relative = path.relative(resolvedRoot, resolvedTarget)
-  if (!relative || relative === ".." || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) return null
-  return toSlashPath(relative)
 }
 
 const MAX_TEXT_BYTES_DEFAULT = 2 * 1024 * 1024
@@ -258,12 +248,12 @@ const MAX_TEXT_BYTES_LIMIT = 16 * 1024 * 1024
 const MAX_READ_BYTES_DEFAULT = 256 * 1024
 const MAX_READ_BYTES_LIMIT = 16 * 1024 * 1024
 
-/** Missatge d'error legible a partir d'un error de node:fs. */
+/** Readable error message from a node:fs error. */
 function fsErrorMessage(error: unknown): string {
   const code = (error as { code?: string }).code
-  if (code === "ENOENT") return "No s'ha trobat el fitxer."
-  if (code === "EPERM" || code === "EACCES") return "Accés denegat."
-  if (code === "EISDIR") return "La ruta és un directori."
+  if (code === "ENOENT") return "File not found."
+  if (code === "EPERM" || code === "EACCES") return "Access denied."
+  if (code === "EISDIR") return "The path is a directory."
   return `Error: ${error instanceof Error ? error.message : String(error)}`
 }
 
@@ -272,7 +262,7 @@ function clampBytes(value: number | undefined, fallback: number, limit: number):
   return Math.min(Math.max(requested, 1), limit)
 }
 
-/** Indica si una mostra de bytes conté NUL (senyal fort de fitxer binari). */
+/** Whether a byte sample contains NUL (strong signal of a binary file). */
 function containsNul(bytes: Uint8Array): boolean {
   const limit = Math.min(bytes.length, 8192)
   for (let index = 0; index < limit; index += 1) {
@@ -297,62 +287,17 @@ async function statFile(requested: string): Promise<FsStatResult> {
   }
 }
 
-const MAX_DETAILS_PATHS = 2000
-const DETAILS_CONCURRENCY = 16
-
 /**
- * Estatitza un lot de camins amb concurrència limitada (vista de detalls de
- * l'explorador). Retorna una entrada per camí, en ordre de finalització;
- * mai no llança.
- */
-async function detailsForPaths(requested: string[]): Promise<FsDetailsResult> {
-  const paths = requested.slice(0, MAX_DETAILS_PATHS)
-  const entries: FsDetailsEntry[] = []
-  let next = 0
-  const worker = async (): Promise<void> => {
-    while (next < paths.length) {
-      const target = paths[next]
-      next += 1
-      const base: FsDetailsEntry = {
-        path: target,
-        size: 0,
-        mtimeMs: 0,
-        birthtimeMs: 0,
-        readonly: false,
-        isFile: false,
-        isDirectory: false,
-      }
-      try {
-        const stats = await fs.stat(target)
-        entries.push({
-          ...base,
-          size: stats.size,
-          mtimeMs: stats.mtimeMs,
-          birthtimeMs: stats.birthtimeMs,
-          readonly: (stats.mode & 0o222) === 0,
-          isFile: stats.isFile(),
-          isDirectory: stats.isDirectory(),
-        })
-      } catch (error) {
-        entries.push({ ...base, error: fsErrorMessage(error) })
-      }
-    }
-  }
-  await Promise.all(Array.from({ length: Math.min(DETAILS_CONCURRENCY, paths.length) }, () => worker()))
-  return { entries }
-}
-
-/**
- * Llegeix un fitxer com a text: detecta BOM i codificació (UTF-8 estricte amb
- * reserva windows-1252), marca els fitxers amb NUL com a "binary" i talla per
- * `maxBytes`. Mai no llança.
+ * Reads a file as text: detects BOM and encoding (strict UTF-8 with
+ * windows-1252 fallback), marks files with NUL as "binary" and cuts at
+ * `maxBytes`. Never throws.
  */
 async function readTextFile(requested: string, maxBytes?: number): Promise<FsReadTextResult> {
   const base: FsReadTextResult = { text: "", encoding: "binary", size: 0, truncated: false }
   const limit = clampBytes(maxBytes, MAX_TEXT_BYTES_DEFAULT, MAX_TEXT_BYTES_LIMIT)
   try {
     const stats = await fs.stat(requested)
-    if (!stats.isFile()) return { ...base, size: stats.size, error: "La ruta no és un fitxer." }
+    if (!stats.isFile()) return { ...base, size: stats.size, error: "The path is not a file." }
     const handle = await fs.open(requested, "r")
     try {
       const length = Math.min(stats.size, limit)
@@ -363,12 +308,12 @@ async function readTextFile(requested: string, maxBytes?: number): Promise<FsRea
 
       if (containsNul(chunk)) return { ...base, size: stats.size, truncated }
 
-      // BOM UTF-8.
+      // UTF-8 BOM.
       if (chunk[0] === 0xef && chunk[1] === 0xbb && chunk[2] === 0xbf) {
         const text = new TextDecoder("utf-8", { fatal: false }).decode(chunk.subarray(3))
         return { text, encoding: "utf-8-bom", size: stats.size, truncated }
       }
-      // BOM UTF-16.
+      // UTF-16 BOMs.
       if (chunk[0] === 0xff && chunk[1] === 0xfe) {
         const text = new TextDecoder("utf-16le", { fatal: false }).decode(chunk.subarray(2))
         return { text, encoding: "utf-16le", size: stats.size, truncated }
@@ -378,8 +323,8 @@ async function readTextFile(requested: string, maxBytes?: number): Promise<FsRea
         return { text, encoding: "utf-16be", size: stats.size, truncated }
       }
 
-      // UTF-8 estricte; si falla (fitxer no UTF-8), reserva windows-1252.
-      // En cas de tall, el mode stream no falla per un caràcter multibyte partit.
+      // Strict UTF-8; on failure (non UTF-8 file) fall back to windows-1252.
+      // When cut, stream mode does not fail on a split multibyte character.
       try {
         const decoder = new TextDecoder("utf-8", { fatal: true })
         const text = decoder.decode(chunk, { stream: true })
@@ -396,380 +341,37 @@ async function readTextFile(requested: string, maxBytes?: number): Promise<FsRea
   }
 }
 
-/** Llegeix un tram de bytes d'un fitxer (base64), amb desplaçament i límit. Mai no llança. */
+/** Reads a byte chunk of a file (base64), with offset and limit. Never throws. */
 async function readBytesFile(requested: string, offset?: number, maxBytes?: number): Promise<FsReadBytesResult> {
-  const base: FsReadBytesResult = { data: "", size: 0, start: 0, end: 0, truncated: false }
+  const base: FsReadBytesResult = { data: "", size: 0, start: 0, end: 0 }
   const limit = clampBytes(maxBytes, MAX_READ_BYTES_DEFAULT, MAX_READ_BYTES_LIMIT)
-  const start = offset === undefined || !Number.isFinite(offset) ? 0 : Math.max(0, Math.trunc(offset))
   try {
     const stats = await fs.stat(requested)
-    if (!stats.isFile()) return { ...base, size: stats.size, start, end: start, error: "La ruta no és un fitxer." }
-    if (start >= stats.size) return { ...base, size: stats.size, start, end: stats.size }
-    const length = Math.min(limit, stats.size - start)
+    if (!stats.isFile()) return { ...base, size: stats.size, error: "The path is not a file." }
+    const start = Math.max(0, Math.trunc(offset ?? 0))
+    if (start >= stats.size) return { ...base, size: stats.size, start, end: start }
     const handle = await fs.open(requested, "r")
     try {
+      const length = Math.min(limit, stats.size - start)
       const buffer = Buffer.alloc(length)
       const { bytesRead } = await handle.read(buffer, 0, length, start)
       const chunk = buffer.subarray(0, bytesRead)
-      const end = start + bytesRead
-      return {
-        data: chunk.toString("base64"),
-        size: stats.size,
-        start,
-        end,
-        truncated: end < stats.size,
-      }
+      return { data: chunk.toString("base64"), size: stats.size, start, end: start + bytesRead }
     } finally {
       await handle.close()
     }
-  } catch (error) {
-    return { ...base, start, error: fsErrorMessage(error) }
-  }
-}
-
-// --- Cerca de contingut (searchInFiles) -------------------------------------
-
-const SEARCH_RESULT_LIMIT = 500
-const SEARCH_FILE_LIMIT = 5000
-const SEARCH_MAX_FILE_BYTES = 2 * 1024 * 1024
-const SEARCH_CONCURRENCY = 8
-const SEARCH_MATCHES_PER_LINE = 20
-const SEARCH_MATCHES_PER_FILE = 200
-const SEARCH_PREVIEW_CHARS = 300
-
-interface SearchFileTask {
-  absolute: string
-  relative: string
-}
-
-/**
- * Cerca `query` dins dels fitxers de text de `directory` (recorregut depth-first
- * omissant IGNORED_DIRECTORIES). Els binaris (NUL) i els fitxers grans es salten.
- * Mai no llança: els problemes es retornen com a `error` legible.
- */
-async function searchInFilesImpl(input: {
-  query?: string
-  directory?: string
-  isRegex?: boolean
-  caseSensitive?: boolean
-  maxResults?: number
-}): Promise<SearchInFilesResult> {
-  const base: SearchInFilesResult = { results: [], scanned: 0, truncated: false }
-  const query = typeof input.query === "string" ? input.query : ""
-  const directory = typeof input.directory === "string" ? input.directory : ""
-  if (!query.trim()) return { ...base, error: "Consulta buida." }
-  if (!directory) return { ...base, error: "Directori no indicat." }
-
-  try {
-    const stats = await fs.stat(directory)
-    if (!stats.isDirectory()) return { ...base, error: "No és un directori." }
-  } catch (error) {
-    return { ...base, error: fsErrorMessage(error) }
-  }
-
-  const caseSensitive = input.caseSensitive === true
-  const isRegex = input.isRegex === true
-  let regex: RegExp | undefined
-  if (isRegex) {
-    try {
-      regex = new RegExp(query, caseSensitive ? "" : "i")
-    } catch {
-      return { ...base, error: "Expressió regular no vàlida." }
-    }
-  }
-  const needle = caseSensitive ? query : query.toLowerCase()
-  const limit =
-    input.maxResults === undefined || !Number.isFinite(input.maxResults)
-      ? SEARCH_RESULT_LIMIT
-      : Math.min(Math.max(Math.trunc(input.maxResults), 1), SEARCH_RESULT_LIMIT)
-
-  // Recull els fitxers candidats (recorregut iteratiu, amb límit).
-  const files: SearchFileTask[] = []
-  let walkTruncated = false
-  const queue: Array<{ dir: string; rel: string }> = [{ dir: directory, rel: "" }]
-  while (queue.length > 0 && !walkTruncated) {
-    const { dir, rel } = queue.shift()!
-    let dirents: DirentLike[]
-    try {
-      dirents = (await fs.readdir(dir, { withFileTypes: true })) as DirentLike[]
-    } catch {
-      continue
-    }
-    for (const dirent of dirents) {
-      if (dirent.isDirectory()) {
-        if (IGNORED_DIRECTORIES.has(dirent.name)) continue
-        queue.push({ dir: path.join(dir, dirent.name), rel: rel ? `${rel}/${dirent.name}` : dirent.name })
-      } else if (dirent.isFile()) {
-        files.push({ absolute: path.join(dir, dirent.name), relative: rel ? `${rel}/${dirent.name}` : dirent.name })
-        if (files.length >= SEARCH_FILE_LIMIT) {
-          walkTruncated = true
-          break
-        }
-      }
-    }
-  }
-
-  // Explora els fitxers amb concurrència limitada i atura-nos quan cal.
-  const results: SearchMatch[] = []
-  let scanned = 0
-  let stop = false
-  let next = 0
-  const worker = async (): Promise<void> => {
-    while (next < files.length && !stop) {
-      const task = files[next]
-      next += 1
-      scanned += 1
-      try {
-        const stats = await fs.stat(task.absolute)
-        if (!stats.isFile() || stats.size === 0 || stats.size > SEARCH_MAX_FILE_BYTES) continue
-        const handle = await fs.open(task.absolute, "r")
-        let text: string
-        try {
-          const buffer = Buffer.alloc(Math.min(stats.size, SEARCH_MAX_FILE_BYTES))
-          const { bytesRead } = await handle.read(buffer, 0, buffer.length, 0)
-          const chunk = buffer.subarray(0, bytesRead)
-          if (containsNul(chunk)) continue
-          text = new TextDecoder("utf-8", { fatal: false }).decode(chunk)
-          // El BOM inicial desplaçaria les columnes de la primera línia.
-          if (text.charCodeAt(0) === 0xfeff) text = text.slice(1)
-        } finally {
-          await handle.close()
-        }
-        const lines = text.split("\n")
-        let fileMatches = 0
-        for (let index = 0; index < lines.length && fileMatches < SEARCH_MATCHES_PER_FILE; index += 1) {
-          const raw = lines[index]
-          const line = raw.endsWith("\r") ? raw.slice(0, -1) : raw
-          const haystack = caseSensitive ? line : line.toLowerCase()
-          const spans: Array<{ start: number; end: number }> = []
-          if (regex) {
-            const global = new RegExp(regex.source, regex.flags.includes("g") ? regex.flags : `${regex.flags}g`)
-            let match: RegExpExecArray | null
-            while ((match = global.exec(line)) !== null && spans.length < SEARCH_MATCHES_PER_LINE) {
-              if (match[0].length === 0) {
-                global.lastIndex += 1
-                continue
-              }
-              spans.push({ start: match.index, end: match.index + match[0].length })
-            }
-          } else {
-            let cursor = haystack.indexOf(needle)
-            while (cursor >= 0 && spans.length < SEARCH_MATCHES_PER_LINE) {
-              spans.push({ start: cursor, end: cursor + needle.length })
-              cursor = haystack.indexOf(needle, cursor + needle.length)
-            }
-          }
-          for (const span of spans) {
-            if (results.length >= limit) {
-              stop = true
-              break
-            }
-            const preview = line.length > SEARCH_PREVIEW_CHARS ? line.slice(0, SEARCH_PREVIEW_CHARS) : line
-            results.push({
-              path: task.absolute,
-              relative: task.relative,
-              line: index + 1,
-              column: span.start + 1,
-              text: preview,
-              matchStart: Math.min(span.start, preview.length),
-              matchEnd: Math.min(span.end, preview.length),
-            })
-            fileMatches += 1
-          }
-          if (stop) break
-        }
-      } catch {
-        // Fitxer il·legit: continua amb el següent.
-      }
-    }
-  }
-  await Promise.all(Array.from({ length: Math.min(SEARCH_CONCURRENCY, files.length) }, () => worker()))
-
-  results.sort((a, b) => {
-    const byPath = a.relative.localeCompare(b.relative, undefined, { sensitivity: "base" })
-    return byPath !== 0 ? byPath : a.line - b.line || a.column - b.column
-  })
-
-  return {
-    results,
-    scanned,
-    truncated: walkTruncated || stop || next < files.length,
-  }
-}
-
-// --- Integració amb git (gitDiff, gitFileHistory) ----------------------------
-
-const GIT_TIMEOUT_MS = 15_000
-const GIT_MAX_BUFFER = 16 * 1024 * 1024
-const GIT_DIFF_MAX_BYTES = 2 * 1024 * 1024
-const GIT_DIFF_MAX_LINES = 4000
-const COMMIT_HASH_RE = /^[0-9a-fA-F]{4,40}$/
-const HISTORY_MAX_COUNT = 100
-const HISTORY_DEFAULT_COUNT = 50
-
-interface GitRunResult {
-  stdout: string
-  code: number
-}
-
-/** Executa git amb argument vector (sense shell). Mai no llança per codi de sortida. */
-async function runGit(args: string[], cwd: string): Promise<GitRunResult> {
-  try {
-    const result = await execFileAsync("git", args, {
-      cwd,
-      timeout: GIT_TIMEOUT_MS,
-      maxBuffer: GIT_MAX_BUFFER,
-      windowsHide: true,
-    })
-    return { stdout: result.stdout, code: 0 }
-  } catch (error) {
-    const failure = error as { code?: unknown; stdout?: unknown }
-    // Codi de sortida no zero amb stdout disponible: git ha funcionat (p. ex. diff amb canvis → 1).
-    if (typeof failure.code === "number" && typeof failure.stdout === "string") {
-      return { stdout: failure.stdout, code: failure.code }
-    }
-    throw error
-  }
-}
-
-/** Arrel del repositori git que conté `filePath`, o null si no n'hi ha. */
-async function findRepoRoot(filePath: string): Promise<string | null> {
-  try {
-    const { stdout, code } = await runGit(["rev-parse", "--show-toplevel"], path.dirname(filePath))
-    if (code !== 0) return null
-    return stdout.trim() || null
-  } catch {
-    return null
-  }
-}
-
-/** Construeix un diff d'addició pura per a un fitxer no seguit per git. */
-async function syntheticAdditionDiff(relative: string, absolute: string): Promise<{ diff: string; truncated: boolean }> {
-  const header = [
-    `diff --git a/${relative} b/${relative}`,
-    "new file mode 100644",
-    "--- /dev/null",
-    `+++ b/${relative}`,
-  ]
-  const stats = await fs.stat(absolute)
-  const handle = await fs.open(absolute, "r")
-  try {
-    const buffer = Buffer.alloc(Math.min(stats.size, GIT_DIFF_MAX_BYTES))
-    const { bytesRead } = await handle.read(buffer, 0, buffer.length, 0)
-    const chunk = buffer.subarray(0, bytesRead)
-    if (containsNul(chunk)) return { diff: "", truncated: false }
-    let text = new TextDecoder("utf-8", { fatal: false }).decode(chunk)
-    if (text.charCodeAt(0) === 0xfeff) text = text.slice(1)
-    const all = text.split("\n")
-    if (all.length > 0 && all[all.length - 1] === "") all.pop()
-    const shown = all.slice(0, GIT_DIFF_MAX_LINES)
-    const body = [
-      `@@ -0,0 +1,${shown.length} @@`,
-      ...shown.map((line) => `+${line.endsWith("\r") ? line.slice(0, -1) : line}`),
-    ]
-    return { diff: [...header, ...body].join("\n"), truncated: all.length > shown.length }
-  } finally {
-    await handle.close()
-  }
-}
-
-/** Diff unificat d'un fitxer contra `base` (per defecte HEAD); fitxers no seguit → addició pura. */
-async function gitDiffForFile(requested: string, base?: string, maxBytes?: number, otherPath?: string): Promise<GitDiffResult> {
-  const baseResult: GitDiffResult = { diff: "", untracked: false, truncated: false }
-  try {
-    const stats = await fs.stat(requested)
-    if (!stats.isFile()) return { ...baseResult, error: "La ruta no és un fitxer." }
-
-    // Comparació directa de dos fitxers (sense repositori): git diff --no-index.
-    if (otherPath) {
-      const otherStats = await fs.stat(otherPath)
-      if (!otherStats.isFile()) return { ...baseResult, error: "L'altra ruta no és un fitxer." }
-      const { stdout, code } = await runGit(
-        ["diff", "--no-index", "--no-color", "--unified=3", "--", requested, otherPath],
-        path.dirname(requested),
-      )
-      if (code > 1) return { ...baseResult, error: "git diff ha fallat." }
-      const limit = clampBytes(maxBytes, GIT_DIFF_MAX_BYTES, GIT_DIFF_MAX_BYTES)
-      let diff = stdout
-      let truncated = false
-      if (diff.length > limit) {
-        diff = diff.slice(0, limit)
-        truncated = true
-      }
-      return { diff, untracked: false, truncated }
-    }
-
-    const root = await findRepoRoot(requested)
-    if (!root) return { ...baseResult, error: "El fitxer no és dins d'un repositori git." }
-    const relative = toSlashPath(path.relative(root, requested))
-    const revision = base && COMMIT_HASH_RE.test(base) ? base : "HEAD"
-    const { stdout, code } = await runGit(["diff", "--no-color", "--unified=3", revision, "--", relative], root)
-    if (code > 1) return { ...baseResult, error: "git diff ha fallat." }
-    let diff = stdout
-    let untracked = false
-    let lineTruncated = false
-    if (!diff.trim() && revision === "HEAD") {
-      const status = await runGit(["status", "--porcelain", "--", relative], root)
-      const isUntracked = status.code === 0 && status.stdout.split("\n").some((line) => line.startsWith("??"))
-      if (isUntracked) {
-        untracked = true
-        const synthetic = await syntheticAdditionDiff(relative, requested)
-        diff = synthetic.diff
-        lineTruncated = synthetic.truncated
-      }
-    }
-    const limit = clampBytes(maxBytes, GIT_DIFF_MAX_BYTES, GIT_DIFF_MAX_BYTES)
-    let truncated = lineTruncated
-    if (diff.length > limit) {
-      diff = diff.slice(0, limit)
-      truncated = true
-    }
-    return { diff, untracked, truncated }
-  } catch (error) {
-    return { ...baseResult, error: fsErrorMessage(error) }
-  }
-}
-
-/** Historial de commits d'un fitxer (`git log --follow`). */
-async function gitFileHistoryForFile(requested: string, maxCount?: number): Promise<GitFileHistoryResult> {
-  const base: GitFileHistoryResult = { commits: [] }
-  try {
-    const stats = await fs.stat(requested)
-    if (!stats.isFile()) return { ...base, error: "La ruta no és un fitxer." }
-    const root = await findRepoRoot(requested)
-    if (!root) return { ...base, error: "El fitxer no és dins d'un repositori git." }
-    const relative = toSlashPath(path.relative(root, requested))
-    const requestedCount =
-      maxCount === undefined || !Number.isFinite(maxCount) ? HISTORY_DEFAULT_COUNT : Math.trunc(maxCount)
-    const count = Math.min(Math.max(requestedCount, 1), HISTORY_MAX_COUNT)
-    const { stdout, code } = await runGit(
-      ["log", "--follow", "--no-color", `--max-count=${count}`, "--format=%H%x1f%aI%x1f%an%x1f%s", "--", relative],
-      root,
-    )
-    if (code !== 0) return { ...base, error: "git log ha fallat." }
-    const commits: GitCommit[] = []
-    for (const line of stdout.split("\n")) {
-      if (!line.trim()) continue
-      const parts = line.split("\x1f")
-      const [hash, date, author] = parts
-      if (!hash) continue
-      commits.push({ hash, date: date ?? "", author: author ?? "", subject: parts.slice(3).join("\x1f") })
-    }
-    return { ...base, commits }
   } catch (error) {
     return { ...base, error: fsErrorMessage(error) }
   }
 }
 
 export default Plugin.define({
-  id: "personal-tools",
+  id: "explorer",
   async setup(ctx) {
-    // RPC registration: the GUI listens to `openFile` and opens the file in its side panel;
-    // `fsList` powers the general file-system explorer; `fsStat`/`fsReadText`/`fsReadBytes`
-    // feed the plugin's own file viewers; `fsDetails` feeds the explorer's details rows;
-    // `searchInFiles` powers the content search panel; `gitDiff`/`gitFileHistory` feed the
-    // viewer's diff and history views.
-    const registration = await ctx.rpc.register(PersonalTools, {
+    // RPC registration: `fsList` powers the dual-pane file manager; `fsStat`,
+    // `fsReadText` and `fsReadBytes` feed the plugin's file viewers; the
+    // `openFile` event lets the agent open a project file in the viewer panel.
+    const registration = await ctx.rpc.register(Explorer, {
       fsList: async (input) => {
         const { path: requested } = (input ?? {}) as { path?: string }
         return listDirectory(requested ?? "")
@@ -777,10 +379,6 @@ export default Plugin.define({
       fsStat: async (input) => {
         const { path: requested } = (input ?? {}) as { path?: string }
         return statFile(requested ?? "")
-      },
-      fsDetails: async (input) => {
-        const { paths } = (input ?? {}) as { paths?: string[] }
-        return detailsForPaths(Array.isArray(paths) ? paths : [])
       },
       fsReadText: async (input) => {
         const { path: requested, maxBytes } = (input ?? {}) as { path?: string; maxBytes?: number }
@@ -794,48 +392,25 @@ export default Plugin.define({
         }
         return readBytesFile(requested ?? "", offset, maxBytes)
       },
-      searchInFiles: async (input) => {
-        const { query, directory, isRegex, caseSensitive, maxResults } = (input ?? {}) as {
-          query?: string
-          directory?: string
-          isRegex?: boolean
-          caseSensitive?: boolean
-          maxResults?: number
-        }
-        return searchInFilesImpl({ query, directory, isRegex, caseSensitive, maxResults })
-      },
-      gitDiff: async (input) => {
-        const { path: requested, base, otherPath, maxBytes } = (input ?? {}) as {
-          path?: string
-          base?: string
-          otherPath?: string
-          maxBytes?: number
-        }
-        return gitDiffForFile(requested ?? "", base, maxBytes, otherPath)
-      },
-      gitFileHistory: async (input) => {
-        const { path: requested, maxCount } = (input ?? {}) as { path?: string; maxCount?: number }
-        return gitFileHistoryForFile(requested ?? "", maxCount)
-      },
     })
 
     await ctx.tool.transform((editor) => {
       editor.add({
         name: "project_tree",
         description:
-          "Mostra un arbre compacte del directori del projecte (carpetes primer, amb profunditat màxima). " +
-          "Fes-lo servir per tenir una visió ràpida de l'estructura del projecte en lloc de fer `ls` repetits. " +
-          "Omet node_modules, .git, dist i similars.",
+          "Show a compact tree of the project directory (folders first, with a maximum depth). " +
+          "Use it for a quick view of the project structure instead of repeated `ls` calls. " +
+          "Omits node_modules, .git, dist and similar.",
         input: {
           type: "object",
           properties: {
             path: {
               type: "string",
-              description: "Directori relatiu a l'arrel del projecte (per defecte, l'arrel).",
+              description: "Directory relative to the project root (defaults to the root).",
             },
             depth: {
               type: "number",
-              description: "Profunditat màxima de l'arbre (per defecte 3, màxim 8).",
+              description: "Maximum tree depth (default 3, max 8).",
             },
           },
           required: [],
@@ -854,10 +429,10 @@ export default Plugin.define({
 
           const target = path.resolve(root, relativePath ?? "")
           if (relativeInside(root, target) === null && path.resolve(target) !== path.resolve(root)) {
-            return { content: "Error: la ruta és fora del projecte." }
+            return { content: "Error: the path is outside the project." }
           }
 
-          const maxDepth = Math.min(Math.max(Math.trunc(depth ?? MAX_DEPTH_DEFAULT), 1), MAX_DEPTH_LIMIT)
+          const maxDepth = Math.min(Math.max(Math.trunc(depth ?? MAX_TREE_DEPTH_DEFAULT), 1), MAX_TREE_DEPTH_LIMIT)
           const relativeTarget = relativeInside(root, target) ?? ""
           const tree = await buildTree(root, relativeTarget, maxDepth)
           const header = relativeTarget ? `${toSlashPath(relativeTarget)}/` : `${path.basename(root)}/`
@@ -868,20 +443,20 @@ export default Plugin.define({
       editor.add({
         name: "open_file",
         description:
-          "Obre un fitxer del projecte al panell lateral d'OpenCode Desktop de l'usuari (codi, imatges, PDF, Markdown...). " +
-          "Fes-la servir quan vulguis mostrar-li un fitxer concret o quan l'usuari demani obrir/veure un fitxer. " +
-          "La ruta és relativa a l'arrel del projecte. Pots passar una línia (base 1) per focusar-s'hi. " +
-          "No modifica res: només demana obrir el fitxer a la interfície.",
+          "Open a project file in the user's OpenCode Desktop side panel (code, images, PDF, Markdown…). " +
+          "Use it when you want to show the user a specific file or when the user asks to open/see a file. " +
+          "The path is relative to the project root. You can pass a line (1-based) to focus it. " +
+          "It does not modify anything: it only asks the interface to open the file.",
         input: {
           type: "object",
           properties: {
             path: {
               type: "string",
-              description: "Ruta del fitxer relativa a l'arrel del projecte (també s'accepten barres invertides).",
+              description: "Path of the file relative to the project root (backslashes also accepted).",
             },
             line: {
               type: "number",
-              description: "Línia (base 1) on focusar el fitxer; opcional.",
+              description: "Line (1-based) to focus in the file; optional.",
             },
           },
           required: ["path"],
@@ -901,17 +476,18 @@ export default Plugin.define({
           const normalized = toSlashPath(relativePath).replace(/^\.\//, "")
           const absolute = path.resolve(root, normalized)
           if (relativeInside(root, absolute) === null) {
-            return { content: "Error: la ruta és fora del projecte." }
+            return { content: "Error: the path is outside the project." }
           }
 
           try {
             const stat = await fs.stat(absolute)
-            if (!stat.isFile()) return { content: `Error: ${normalized} no és un fitxer.` }
+            if (!stat.isFile()) return { content: `Error: ${normalized} is not a file.` }
           } catch {
-            return { content: `Error: no s'ha trobat el fitxer ${normalized}.` }
+            return { content: `Error: file ${normalized} not found.` }
           }
 
-          const focusLine = typeof line === "number" && Number.isFinite(line) && line >= 1 ? Math.trunc(line) : undefined
+          const focusLine =
+            typeof line === "number" && Number.isFinite(line) && line >= 1 ? Math.trunc(line) : undefined
           await registration.events.emit("openFile", {
             path: normalized,
             directory: root,
@@ -920,8 +496,8 @@ export default Plugin.define({
           })
           return {
             content: focusLine !== undefined
-              ? `Demanat obrir ${normalized} (línia ${focusLine}) al panell de l'escriptori de l'usuari.`
-              : `Demanat obrir ${normalized} al panell de l'escriptori de l'usuari.`,
+              ? `Asked to open ${normalized} (line ${focusLine}) in the user's desktop panel.`
+              : `Asked to open ${normalized} in the user's desktop panel.`,
           }
         },
       })
