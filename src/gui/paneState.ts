@@ -58,6 +58,10 @@ export interface PaneStore {
   setNameWidth(width: number): void
   /** Entries before the quick filter (after hidden), for "X of Y" counts. */
   visibleCount(): number
+  /** Navigation history (newest first for display). */
+  historyList(): string[]
+  /** Drive list for the path-bar combobox (Windows) or roots. */
+  fetchDrives(): Promise<FsEntry[]>
   cursorEntry(): FsEntry | undefined
   selectedEntries(): FsEntry[]
 }
@@ -369,6 +373,11 @@ export function createPane(side: PaneSide, context: LoadContext): PaneStore {
     nameWidth: nameWidthPx,
     setNameWidth,
     visibleCount,
+    historyList: () => [...history()].reverse(),
+    fetchDrives: async () => {
+      const result = await context.rpc<FsListResult>("fsList", { path: "" })
+      return result.entries
+    },
     cursorEntry,
     selectedEntries,
   }

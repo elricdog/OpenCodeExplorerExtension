@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Rellotge Analògic</title>
+<style>
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+  }
+
+  body {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    gap: 30px;
+  }
+
+  .clock {
+    position: relative;
+    width: 320px;
+    height: 320px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 30% 30%, #ffffff, #e8e8e8);
+    box-shadow:
+      0 0 0 10px #2c3e50,
+      0 0 0 14px #34495e,
+      0 15px 40px rgba(0, 0, 0, 0.6),
+      inset 0 0 20px rgba(0, 0, 0, 0.1);
+  }
+
+  /* Marques de minuts */
+  .tick {
+    position: absolute;
+    top: 6px;
+    left: 50%;
+    width: 2px;
+    height: 10px;
+    background: #95a5a6;
+    transform-origin: 50% 154px;
+  }
+
+  .tick.hour {
+    width: 4px;
+    height: 18px;
+    background: #2c3e50;
+  }
+
+  /* Números */
+  .number {
+    position: absolute;
+    width: 40px;
+    height: 40px;
+    text-align: center;
+    line-height: 40px;
+    font-size: 22px;
+    font-weight: bold;
+    color: #2c3e50;
+    top: 50%;
+    left: 50%;
+  }
+
+  /* Agulles */
+  .hand {
+    position: absolute;
+    left: 50%;
+    bottom: 50%;
+    transform-origin: 50% 100%;
+    border-radius: 10px;
+    z-index: 10;
+  }
+
+  .hour-hand {
+    width: 8px;
+    height: 80px;
+    margin-left: -4px;
+    background: #2c3e50;
+    z-index: 12;
+  }
+
+  .minute-hand {
+    width: 5px;
+    height: 115px;
+    margin-left: -2.5px;
+    background: #34495e;
+    z-index: 13;
+  }
+
+  .second-hand {
+    width: 2px;
+    height: 130px;
+    margin-left: -1px;
+    background: #e74c3c;
+    z-index: 14;
+  }
+
+  .center-dot {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 16px;
+    height: 16px;
+    margin: -8px 0 0 -8px;
+    background: #e74c3c;
+    border: 3px solid #2c3e50;
+    border-radius: 50%;
+    z-index: 15;
+  }
+
+  /* Marcador digital */
+  .digital {
+    padding: 15px 40px;
+    background: rgba(0, 0, 0, 0.4);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 12px;
+    color: #4ecca3;
+    font-size: 42px;
+    font-family: 'Courier New', monospace;
+    font-weight: bold;
+    letter-spacing: 4px;
+    text-shadow: 0 0 15px rgba(78, 204, 163, 0.6);
+  }
+
+  .date {
+    color: rgba(255, 255, 255, 0.7);
+    font-size: 16px;
+    letter-spacing: 2px;
+    margin-top: -18px;
+  }
+</style>
+</head>
+<body>
+
+  <div class="clock" id="clock">
+    <div class="hand hour-hand" id="hourHand"></div>
+    <div class="hand minute-hand" id="minuteHand"></div>
+    <div class="hand second-hand" id="secondHand"></div>
+    <div class="center-dot"></div>
+  </div>
+
+  <div class="digital" id="digital">00:00:00</div>
+  <div class="date" id="date"></div>
+
+<script>
+  const clock = document.getElementById('clock');
+  const hourHand = document.getElementById('hourHand');
+  const minuteHand = document.getElementById('minuteHand');
+  const secondHand = document.getElementById('secondHand');
+  const digital = document.getElementById('digital');
+  const dateEl = document.getElementById('date');
+
+  // Generar marques de minuts i hores
+  for (let i = 0; i < 60; i++) {
+    const tick = document.createElement('div');
+    tick.className = 'tick' + (i % 5 === 0 ? ' hour' : '');
+    tick.style.transform = `translateX(-50%) rotate(${i * 6}deg)`;
+    clock.appendChild(tick);
+  }
+
+  // Generar números del 1 al 12
+  for (let n = 1; n <= 12; n++) {
+    const angle = (n * 30 - 90) * (Math.PI / 180);
+    const radius = 118;
+    const num = document.createElement('div');
+    num.className = 'number';
+    num.textContent = n;
+    num.style.transform =
+      `translate(-50%, -50%) translate(${Math.cos(angle) * radius}px, ${Math.sin(angle) * radius}px)`;
+    clock.appendChild(num);
+  }
+
+  function updateClock() {
+    const now = new Date();
+    const hours = now.getHours();
+    const minutes = now.getMinutes();
+    const seconds = now.getSeconds();
+    const milliseconds = now.getMilliseconds();
+
+    // Càlcul dels angles (graus)
+    const secondDeg = (seconds + milliseconds / 1000) * 6;        // 360/60
+    const minuteDeg = (minutes + seconds / 60) * 6;               // 360/60
+    const hourDeg = ((hours % 12) + minutes / 60) * 30;           // 360/12
+
+    secondHand.style.transform = `rotate(${secondDeg}deg)`;
+    minuteHand.style.transform = `rotate(${minuteDeg}deg)`;
+    hourHand.style.transform = `rotate(${hourDeg}deg)`;
+
+    // Marcador digital
+    const pad = n => String(n).padStart(2, '0');
+    digital.textContent = `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`;
+
+    // Data en català
+    const dies = ['Diumenge', 'Dilluns', 'Dimarts', 'Dimecres', 'Dijous', 'Divendres', 'Dissabte'];
+    const mesos = ['gener', 'febrer', 'març', 'abril', 'maig', 'juny',
+                   'juliol', 'agost', 'setembre', 'octubre', 'novembre', 'desembre'];
+    dateEl.textContent = `${dies[now.getDay()]}, ${now.getDate()} de ${mesos[now.getMonth()]} de ${now.getFullYear()}`;
+
+    requestAnimationFrame(updateClock);
+  }
+
+  updateClock();
+</script>
+</body>
+</html>

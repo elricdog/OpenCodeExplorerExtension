@@ -1,0 +1,5 @@
+Crea un fitxer index.html que mostri un rellotge d'agulles. Revisa el resultat per si hi ha errors.
+
+Despres, fent servir three.js, fes un rellotge igual pero en 3D rotant i rebotant per tota la pantala del navegador on es carregui la web. Fes-ho en un index3d.html. Revisa el resultat per si hi ha errors.
+
+Despres, crea un indexVolcano.html que simuli un volca en erupcio, amb controls per modificar parametres de la simulacio. Que sigui molt realista. Revisa el resultat per si hi ha errors.

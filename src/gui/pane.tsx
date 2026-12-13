@@ -1,4 +1,4 @@
-import { For, Show } from "solid-js"
+import { For, Show, createEffect, createSignal } from "solid-js"
 import type { PaneStore } from "./paneState.js"
 import { formatDate, formatSize } from "./paneState.js"
 import { usePlugin } from "@opencode/plugin/gui"
@@ -50,6 +50,10 @@ function crumbs(path: string): { name: string; path: string }[] {
 export function Pane(props: PaneProps) {
   const ctx = usePlugin<typeof definition>()
   const store = props.store
+  const [pathDraft, setPathDraft] = createSignal(store.path())
+  const [historyOpen, setHistoryOpen] = createSignal(false)
+  const [drives, setDrives] = createSignal<FsEntry[]>([])
+  createEffect(() => setPathDraft(store.path()))
 
   const onRowClick = (event: MouseEvent, index: number) => {
     props.onActivate()
@@ -125,30 +129,56 @@ export function Pane(props: PaneProps) {
           →
         </button>
         <span class="exp-pane-path" title={store.path()}>
-          {store.atDrives() ? (
-            ctx.t("drives")
-          ) : (
-            <For each={crumbs(store.path())}>
-              {(crumb) => (
-                <span class="exp-crumb-wrap">
-                  <button
-                    type="button"
-                    class="exp-crumb"
-                    title={crumb.path}
-                    onClick={(event) => {
-                      // Middle click copies the segment path.
-                      if (event.button === 1) props.actions.copyPath(crumb.path)
-                      else void store.load(crumb.path)
-                    }}
-                    onDblClick={() => props.actions.copyPath(crumb.path)}
-                  >
-                    {crumb.name}
+          <input
+            class="exp-path-input"
+            type="text"
+            spellcheck={false}
+            value={pathDraft()}
+            onInput={(event) => setPathDraft(event.currentTarget.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault()
+                void store.load(pathDraft())
+              } else if (event.key === "Escape") {
+                setPathDraft(store.path())
+              }
+            }}
+            onBlur={() => setPathDraft(store.path())}
+          />
+          <button type="button" title={ctx.t("path.history")} onClick={() => setHistoryOpen((open) => !open)}>
+            ▾
+          </button>
+          <Show when={historyOpen()}>
+            <div class="exp-path-history">
+              <For each={store.historyList()}>
+                {(entry) => (
+                  <button type="button" class="exp-path-history-item" onClick={() => { setHistoryOpen(false); void store.load(entry) }}>
+                    {entry}
                   </button>
-                  \
-                </span>
+                )}
+              </For>
+            </div>
+          </Show>
+          <select
+            class="exp-drive-select"
+            title={ctx.t("drives")}
+            onFocus={() => {
+              void store.fetchDrives().then(setDrives).catch(() => setDrives([]))
+            }}
+            onChange={(event) => {
+              const value = event.currentTarget.value
+              if (value) void store.load(value)
+            }}
+          >
+            <option value="">💻</option>
+            <For each={drives()}>
+              {(drive) => (
+                <option value={drive.path}>
+                  {drive.name}
+                </option>
               )}
             </For>
-          )}
+          </select>
         </span>
       </div>
       <div class="exp-pane-columns">

@@ -194,14 +194,16 @@ describe("new improvements batch 2", () => {
     await vi.waitFor(() => expect(el.querySelectorAll(".exp-row.selected").length).toBe(0))
   })
 
-  it("#4 breadcrumb double click copies the path", async () => {
-    const { ctx, clipboard } = managerCtx()
+  it("#4 path bar navigates on Enter", async () => {
+    const { ctx } = managerCtx()
     setMockCtx(ctx)
     const el = mount(() => <ManagerView session={session} />)
-    await vi.waitFor(() => expect(el.querySelectorAll(".exp-crumb").length).toBeGreaterThan(0))
-    const crumb = el.querySelector(".exp-crumb") as HTMLElement
-    crumb.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }))
-    await vi.waitFor(() => expect(clipboard.writeText).toHaveBeenCalled())
+    await vi.waitFor(() => expect(el.querySelectorAll(".exp-row").length).toBe(4))
+    const input = el.querySelector(".exp-path-input") as HTMLInputElement
+    input.value = "C:/"
+    input.dispatchEvent(new Event("input", { bubbles: true }))
+    input.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "Enter" }))
+    await vi.waitFor(() => expect((el.querySelector(".exp-path-input") as HTMLInputElement).value).toBe("C:/"))
   })
 
   it("#13 footer shows X of Y when filtering", async () => {

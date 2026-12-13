@@ -170,13 +170,13 @@ describe("manager keys batch 3", () => {
     const container = el.querySelector(".exp-manager")!
     container.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "ArrowUp", altKey: true }))
     await vi.waitFor(() => {
-      const path = el.querySelector(".exp-pane-path")
-      expect(path?.textContent).toContain("C:")
+      const input = el.querySelector(".exp-path-input") as HTMLInputElement
+      expect(input.value).toBe("C:/")
     })
     container.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "Home", altKey: true }))
     await vi.waitFor(() => {
-      const path = el.querySelector(".exp-pane-path")
-      expect(path?.textContent).toContain("home")
+      const input = el.querySelector(".exp-path-input") as HTMLInputElement
+      expect(input.value).toContain("home")
     })
   })
 

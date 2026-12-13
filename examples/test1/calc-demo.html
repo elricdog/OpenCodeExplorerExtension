@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<title>Calculadora</title>
+<style>
+  body { background:#202020; font-family:"Segoe UI",sans-serif; display:flex; justify-content:center; padding:40px; }
+  .calc { width:320px; background:#393939; border-radius:8px; padding:12px; }
+  #display { width:100%; height:70px; background:#202020; color:#fff; border:none;
+            font-size:40px; text-align:right; padding:0 12px; border-radius:4px; box-sizing:border-box; }
+  .keys { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-top:12px; }
+  button { height:48px; font-size:18px; border:none; border-radius:4px; background:#3b3b3b; color:#fff; cursor:pointer; }
+  button:hover { background:#4b4b4b; }
+  button.op { background:#323232; }
+  button.eq { background:#76b9ed; color:#000; }
+</style>
+</head>
+<body>
+  <div class="calc">
+    <input id="display" value="0" readonly>
+    <div class="keys">
+      <button class="op" id="c">C</button><button class="op" id="back">⌫</button>
+      <button class="op">%</button><button class="op">÷</button>
+      <button id="b7">7</button><button id="b8">8</button><button id="b9">9</button><button class="op">×</button>
+      <button id="b4">4</button><button id="b5">5</button><button id="b6">6</button><button class="op">−</button>
+      <button id="b1">1</button><button id="b2">2</button><button id="b3">3</button><button class="op">+</button>
+      <button id="bneg">±</button><button id="b0">0</button><button id="bdot">,</button><button class="eq" id="beq">=</button>
+    </div>
+  </div>
+<script>
+  const d = document.getElementById('display');
+  let cur = '0';
+  function render(){ d.value = cur; }
+  document.querySelectorAll('button').forEach(b => {
+    b.addEventListener('click', () => {
+      const t = b.textContent.trim();
+      if (/^[0-9]$/.test(t)) cur = (cur === '0' ? '' : cur) + t;
+      else if (t === 'C') cur = '0';
+      render();
+    });
+  });
+  render();
+</script>
+</body>
+</html>
