@@ -61,6 +61,40 @@ export interface FsReadBytesResult {
   error?: string
 }
 
+/** Details of one entry (result of the `fsDetails` method). */
+export interface FsDetailsEntry {
+  path: string
+  size: number
+  /** Last modification, in ms since the epoch. */
+  mtimeMs: number
+  /** Creation, in ms since the epoch. */
+  birthtimeMs: number
+  /** True when the write bits are off (Windows: read-only attribute). */
+  readonly: boolean
+  isFile: boolean
+  isDirectory: boolean
+  error?: string
+}
+
+/** Result of the `fsDetails` RPC method. */
+export interface FsDetailsResult {
+  entries: FsDetailsEntry[]
+}
+
+/** Result of one item in a batch operation (`fsCopy`, `fsMove`, `fsDelete`). */
+export interface FsOpItemResult {
+  /** Source path the item refers to. */
+  path: string
+  ok: boolean
+  error?: string
+}
+
+/** Result of a batch file operation. */
+export interface FsOpResult {
+  results: FsOpItemResult[]
+  error?: string
+}
+
 /**
  * RPC contract of the explorer plugin.
  *
@@ -69,6 +103,10 @@ export interface FsReadBytesResult {
  * - `fsStat`: size, modification time and type of a path.
  * - `fsReadText`: text with encoding detection (BOM, strict UTF-8, windows-1252 fallback).
  * - `fsReadBytes`: base64 byte chunk with offset and limit (images, binaries, media).
+ * - `fsMkdir`: create a directory.
+ * - `fsRename`: rename a file or directory in place.
+ * - `fsDelete`: delete files and directories (the GUI always confirms first).
+ * - `fsCopy` / `fsMove`: batch copy or move of files and directories.
  *
  * Events:
  * - `openFile`: the agent asks the GUI to open a project file in the viewer panel.
@@ -178,6 +216,189 @@ export const Explorer = Rpc.define({
           error: { type: "string" },
         },
         required: ["data", "size", "start", "end"],
+        additionalProperties: false,
+      },
+    },
+    fsDetails: {
+      input: {
+        type: "object",
+        properties: {
+          /** Absolute paths to stat (batch). */
+          paths: { type: "array", items: { type: "string" } },
+        },
+        required: ["paths"],
+        additionalProperties: false,
+      },
+      output: {
+        type: "object",
+        properties: {
+          entries: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                path: { type: "string" },
+                size: { type: "number" },
+                mtimeMs: { type: "number" },
+                birthtimeMs: { type: "number" },
+                readonly: { type: "boolean" },
+                isFile: { type: "boolean" },
+                isDirectory: { type: "boolean" },
+                error: { type: "string" },
+              },
+              required: ["path", "size", "mtimeMs", "birthtimeMs", "readonly", "isFile", "isDirectory"],
+              additionalProperties: false,
+            },
+          },
+        },
+        required: ["entries"],
+        additionalProperties: false,
+      },
+    },
+    fsMkdir: {
+      input: {
+        type: "object",
+        properties: {
+          /** Absolute path of the directory to create. */
+          path: { type: "string" },
+        },
+        required: ["path"],
+        additionalProperties: false,
+      },
+      output: {
+        type: "object",
+        properties: {
+          ok: { type: "boolean" },
+          error: { type: "string" },
+        },
+        required: ["ok"],
+        additionalProperties: false,
+      },
+    },
+    fsRename: {
+      input: {
+        type: "object",
+        properties: {
+          /** Absolute path of the file or directory to rename. */
+          path: { type: "string" },
+          /** New name (not a path). */
+          newName: { type: "string" },
+        },
+        required: ["path", "newName"],
+        additionalProperties: false,
+      },
+      output: {
+        type: "object",
+        properties: {
+          ok: { type: "boolean" },
+          newPath: { type: "string" },
+          error: { type: "string" },
+        },
+        required: ["ok"],
+        additionalProperties: false,
+      },
+    },
+    fsDelete: {
+      input: {
+        type: "object",
+        properties: {
+          /** Absolute paths to delete (files and directories, recursive). */
+          paths: { type: "array", items: { type: "string" } },
+        },
+        required: ["paths"],
+        additionalProperties: false,
+      },
+      output: {
+        type: "object",
+        properties: {
+          results: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                path: { type: "string" },
+                ok: { type: "boolean" },
+                error: { type: "string" },
+              },
+              required: ["path", "ok"],
+              additionalProperties: false,
+            },
+          },
+          error: { type: "string" },
+        },
+        required: ["results"],
+        additionalProperties: false,
+      },
+    },
+    fsCopy: {
+      input: {
+        type: "object",
+        properties: {
+          /** Absolute paths to copy. */
+          sources: { type: "array", items: { type: "string" } },
+          /** Absolute destination directory. */
+          destDir: { type: "string" },
+          /** Replace existing destinations (default false: report a collision). */
+          overwrite: { type: "boolean" },
+        },
+        required: ["sources", "destDir"],
+        additionalProperties: false,
+      },
+      output: {
+        type: "object",
+        properties: {
+          results: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                path: { type: "string" },
+                ok: { type: "boolean" },
+                error: { type: "string" },
+              },
+              required: ["path", "ok"],
+              additionalProperties: false,
+            },
+          },
+          error: { type: "string" },
+        },
+        required: ["results"],
+        additionalProperties: false,
+      },
+    },
+    fsMove: {
+      input: {
+        type: "object",
+        properties: {
+          /** Absolute paths to move. */
+          sources: { type: "array", items: { type: "string" } },
+          /** Absolute destination directory. */
+          destDir: { type: "string" },
+          /** Replace existing destinations (default false: report a collision). */
+          overwrite: { type: "boolean" },
+        },
+        required: ["sources", "destDir"],
+        additionalProperties: false,
+      },
+      output: {
+        type: "object",
+        properties: {
+          results: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                path: { type: "string" },
+                ok: { type: "boolean" },
+                error: { type: "string" },
+              },
+              required: ["path", "ok"],
+              additionalProperties: false,
+            },
+          },
+          error: { type: "string" },
+        },
+        required: ["results"],
         additionalProperties: false,
       },
     },

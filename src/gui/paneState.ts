@@ -1,0 +1,253 @@
+import { createMemo, createSignal, type Accessor } from "solid-js"
+import { Explorer } from "../rpc.js"
+import type { FsDetailsEntry, FsEntry, FsListResult } from "../rpc.js"
+
+export type PaneSide = "left" | "right"
+
+/** How many entries get their details (size/date) loaded after a listing. */
+const DETAILS_LIMIT = 500
+
+export interface PaneStore {
+  side: PaneSide
+  path: Accessor<string>
+  /** Entries after the hidden filter and the quick filter, sorted. */
+  entries: Accessor<FsEntry[]>
+  parent: Accessor<string>
+  home: Accessor<string>
+  cursor: Accessor<number>
+  selected: Accessor<ReadonlySet<string>>
+  filter: Accessor<string>
+  loading: Accessor<boolean>
+  error: Accessor<string | undefined>
+  details: Accessor<ReadonlyMap<string, FsDetailsEntry>>
+  canBack: Accessor<boolean>
+  canForward: Accessor<boolean>
+  /** True while showing the drive list (path ""). */
+  atDrives: Accessor<boolean>
+  load(target?: string, options?: { history?: boolean }): Promise<void>
+  cd(entry: FsEntry): void
+  up(): void
+  goHome(): void
+  back(): void
+  forward(): void
+  setCursor(index: number): void
+  moveCursor(delta: number): void
+  pageUp(): void
+  pageDown(): void
+  goTop(): void
+  goBottom(): void
+  toggleSelect(index: number): void
+  rangeSelect(index: number): void
+  selectAll(): void
+  clearSelection(): void
+  setFilter(text: string): void
+  cursorEntry(): FsEntry | undefined
+  selectedEntries(): FsEntry[]
+}
+
+/** Formats bytes the Total Commander way (1.234,56 KB style is locale-dependent; keep it simple). */
+export function formatSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
+  if (bytes < 1024 * 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} MB`
+  return `${(bytes / 1024 / 1024 / 1024).toFixed(2)} GB`
+}
+
+export function formatDate(mtimeMs: number): string {
+  if (!mtimeMs) return ""
+  const date = new Date(mtimeMs)
+  const pad = (value: number) => String(value).padStart(2, "0")
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`
+}
+
+interface LoadContext {
+  showHidden: () => boolean
+  rpc: <T>(method: string, input: Record<string, unknown>) => Promise<T>
+}
+
+/**
+ * Creates the reactive state of one pane: current path, listing, cursor,
+ * selection, quick filter, history and detail columns.
+ */
+export function createPane(side: PaneSide, context: LoadContext): PaneStore {
+  const [path, setPath] = createSignal("")
+  const [rawEntries, setRawEntries] = createSignal<FsEntry[]>([])
+  const [parent, setParent] = createSignal("")
+  const [home, setHome] = createSignal("")
+  const [cursor, setCursor] = createSignal(0)
+  const [selected, setSelected] = createSignal<ReadonlySet<string>>(new Set())
+  const [filter, setFilter] = createSignal("")
+  const [loading, setLoading] = createSignal(false)
+  const [error, setError] = createSignal<string | undefined>(undefined)
+  const [details, setDetails] = createSignal<ReadonlyMap<string, FsDetailsEntry>>(new Map())
+  const [history, setHistory] = createSignal<string[]>([])
+  const [historyIndex, setHistoryIndex] = createSignal(-1)
+
+  const visible = createMemo(() => {
+    const hidden = context.showHidden()
+    return rawEntries().filter((entry) => hidden || !entry.hidden)
+  })
+
+  const entries = createMemo(() => {
+    const text = filter().trim().toLowerCase()
+    const list = visible()
+    if (!text) return list
+    return list.filter((entry) => entry.name.toLowerCase().includes(text))
+  })
+
+  const atDrives = createMemo(() => path() === "")
+
+  const clampCursor = (index: number, length: number) => Math.min(Math.max(index, 0), Math.max(length - 1, 0))
+
+  const loadDetails = async (list: FsEntry[]) => {
+    const targets = list.slice(0, DETAILS_LIMIT).map((entry) => entry.path)
+    if (targets.length === 0) {
+      setDetails(new Map())
+      return
+    }
+    try {
+      const result = await context.rpc<{ entries: FsDetailsEntry[] }>("fsDetails", { paths: targets })
+      setDetails(new Map(result.entries.map((entry) => [entry.path, entry])))
+    } catch {
+      setDetails(new Map())
+    }
+  }
+
+  const load = async (target?: string, options?: { history?: boolean }) => {
+    const next = target ?? path()
+    setLoading(true)
+    setError(undefined)
+    try {
+      const result = await context.rpc<FsListResult>("fsList", { path: next })
+      setPath(next)
+      setRawEntries(result.entries)
+      setParent(result.parent)
+      setHome(result.home)
+      setError(result.error)
+      setCursor(0)
+      setSelected(new Set<string>())
+      setFilter("")
+      if (options?.history !== false) {
+        const stack = history().slice(0, historyIndex() + 1)
+        stack.push(next)
+        setHistory(stack)
+        setHistoryIndex(stack.length - 1)
+      }
+      void loadDetails(result.entries)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const cd = (entry: FsEntry) => {
+    if (entry.type === "directory") void load(entry.path)
+  }
+
+  const up = () => {
+    const target = parent()
+    void load(target)
+  }
+
+  const goHome = () => {
+    void load(home())
+  }
+
+  const back = () => {
+    const index = historyIndex()
+    if (index <= 0) return
+    setHistoryIndex(index - 1)
+    void load(history()[index - 1], { history: false })
+  }
+
+  const forward = () => {
+    const index = historyIndex()
+    if (index >= history().length - 1) return
+    setHistoryIndex(index + 1)
+    void load(history()[index + 1], { history: false })
+  }
+
+  const setCursorSafe = (index: number) => setCursor(clampCursor(index, entries().length))
+
+  const moveCursor = (delta: number) => setCursorSafe(cursor() + delta)
+
+  const pageUp = () => moveCursor(-10)
+  const pageDown = () => moveCursor(10)
+  const goTop = () => setCursorSafe(0)
+  const goBottom = () => setCursorSafe(entries().length - 1)
+
+  const toggleSelect = (index: number) => {
+    const entry = entries()[index]
+    if (!entry) return
+    const next = new Set(selected())
+    if (next.has(entry.path)) next.delete(entry.path)
+    else next.add(entry.path)
+    setSelected(next)
+  }
+
+  const rangeSelect = (index: number) => {
+    const list = entries()
+    const entry = list[index]
+    if (!entry) return
+    const from = Math.min(cursor(), index)
+    const to = Math.max(cursor(), index)
+    const next = new Set(selected())
+    for (let i = from; i <= to; i += 1) {
+      const item = list[i]
+      if (item) next.add(item.path)
+    }
+    setSelected(next)
+  }
+
+  const selectAll = () => setSelected(new Set(entries().map((entry) => entry.path)))
+
+  const clearSelection = () => setSelected(new Set<string>())
+
+  const cursorEntry = () => entries()[cursor()]
+
+  const selectedEntries = () => {
+    const chosen = selected()
+    if (chosen.size === 0) {
+      const entry = cursorEntry()
+      return entry ? [entry] : []
+    }
+    return entries().filter((entry) => chosen.has(entry.path))
+  }
+
+  return {
+    side,
+    path,
+    entries,
+    parent,
+    home,
+    cursor,
+    selected,
+    filter,
+    loading,
+    error,
+    details,
+    canBack: () => historyIndex() > 0,
+    canForward: () => historyIndex() < history().length - 1,
+    atDrives,
+    load,
+    cd,
+    up,
+    goHome,
+    back,
+    forward,
+    setCursor: setCursorSafe,
+    moveCursor,
+    pageUp,
+    pageDown,
+    goTop,
+    goBottom,
+    toggleSelect,
+    rangeSelect,
+    selectAll,
+    clearSelection,
+    setFilter,
+    cursorEntry,
+    selectedEntries,
+  }
+}

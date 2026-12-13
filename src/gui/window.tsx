@@ -2,7 +2,7 @@ import { onCleanup } from "solid-js"
 import { Command, MenuItem, Panel, Style, type PanelTab, type Plugin, type SessionPanelMenuItem } from "@opencode/plugin/gui"
 import { Explorer } from "../rpc.js"
 import { definition } from "./definition.js"
-import { FilesView } from "./files.js"
+import { ManagerView } from "./manager.js"
 import css from "./styles.css?inline"
 
 interface OpenFileEvent {
@@ -36,13 +36,14 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
     else ctx.layout.open(key, session, { tab: "select", background: true })
   }
 
-  // The side panel: the "Files" tab (dual-pane file manager, grows in later phases).
+  // The side panel: the "Files" tab (dual-pane file manager).
   ctx.add(Panel, {
     id: "files",
     region: "side",
     wide: true,
     list: (input) => (input.open.includes("files") ? [filesTab] : []),
-    render: (props) => <FilesView session={props.session} />,
+    render: (props) => <ManagerView session={props.session} />,
+    enter: () => window.dispatchEvent(new CustomEvent("opencode-explorer:focus")),
   })
 
   // Commands: command palette, keybinds and Settings > Shortcuts.

@@ -1,0 +1,112 @@
+import { For, Show } from "solid-js"
+import type { PaneStore } from "./paneState.js"
+import { formatDate, formatSize } from "./paneState.js"
+import { usePlugin } from "@opencode/plugin/gui"
+import type { definition } from "./definition.js"
+import type { FsEntry } from "../rpc.js"
+
+interface PaneProps {
+  store: PaneStore
+  active: boolean
+  onActivate: () => void
+  onOpenEntry: (entry: FsEntry) => void
+}
+
+/** One file pane: path bar, listing with TC-style columns and the quick filter. */
+export function Pane(props: PaneProps) {
+  const ctx = usePlugin<typeof definition>()
+  const store = props.store
+
+  const onRowClick = (event: MouseEvent, index: number) => {
+    props.onActivate()
+    store.setCursor(index)
+    if (event.ctrlKey) store.toggleSelect(index)
+    else if (event.shiftKey) store.rangeSelect(index)
+  }
+
+  const onRowDblClick = (entry: FsEntry) => {
+    props.onActivate()
+    props.onOpenEntry(entry)
+  }
+
+  return (
+    <div
+      class="exp-pane"
+      classList={{ active: props.active }}
+      onMouseDown={() => props.onActivate()}
+      data-side={store.side}
+    >
+      <div class="exp-pane-bar">
+        <button type="button" title={ctx.t("up")} onClick={() => store.up()} disabled={store.atDrives() && !store.parent()}>
+          ↑
+        </button>
+        <button type="button" title={ctx.t("home")} onClick={() => store.goHome()}>
+          ⌂
+        </button>
+        <button type="button" title={ctx.t("back")} onClick={() => store.back()} disabled={!store.canBack()}>
+          ←
+        </button>
+        <button type="button" title={ctx.t("forward")} onClick={() => store.forward()} disabled={!store.canForward()}>
+          →
+        </button>
+        <span class="exp-pane-path" title={store.path()}>
+          {store.atDrives() ? ctx.t("drives") : store.path()}
+        </span>
+      </div>
+      <div class="exp-pane-columns">
+        <span class="exp-col-name">{ctx.t("column.name")}</span>
+        <span class="exp-col-size">{ctx.t("column.size")}</span>
+        <span class="exp-col-date">{ctx.t("column.date")}</span>
+      </div>
+      <div class="exp-pane-list">
+        <Show when={store.loading()}>
+          <div class="exp-pane-status">…</div>
+        </Show>
+        <Show when={store.error()}>
+          <div class="exp-pane-status exp-pane-error">{store.error()}</div>
+        </Show>
+        <For each={store.entries()}>
+          {(entry, index) => {
+            const detail = () => store.details().get(entry.path)
+            return (
+              <div
+                class="exp-row"
+                classList={{
+                  cursor: index() === store.cursor(),
+                  selected: store.selected().has(entry.path),
+                  dir: entry.type === "directory",
+                }}
+                onClick={(event) => onRowClick(event, index())}
+                onDblClick={() => onRowDblClick(entry)}
+                title={entry.path}
+              >
+                <span class="exp-col-name">
+                  <span class="exp-row-icon">{entry.type === "directory" ? "📁" : "📄"}</span>
+                  {entry.name}
+                </span>
+                <span class="exp-col-size">{entry.type === "file" && detail() ? formatSize(detail()!.size) : ""}</span>
+                <span class="exp-col-date">{detail() ? formatDate(detail()!.mtimeMs) : ""}</span>
+              </div>
+            )
+          }}
+        </For>
+        <Show when={!store.loading() && !store.error() && store.entries().length === 0}>
+          <div class="exp-pane-status">{ctx.t("empty")}</div>
+        </Show>
+      </div>
+      <div class="exp-pane-footer">
+        <input
+          class="exp-filter"
+          type="text"
+          value={store.filter()}
+          placeholder={ctx.t("filter.placeholder")}
+          onInput={(event) => store.setFilter(event.currentTarget.value)}
+        />
+        <span class="exp-pane-count">
+          {store.entries().length}
+          <Show when={store.selected().size > 0}> · {store.selected().size} ✓</Show>
+        </span>
+      </div>
+    </div>
+  )
+}

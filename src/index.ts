@@ -6,8 +6,12 @@ import path from "node:path"
 import { promisify } from "node:util"
 import {
   Explorer,
+  type FsDetailsEntry,
+  type FsDetailsResult,
   type FsEntry,
   type FsListResult,
+  type FsOpItemResult,
+  type FsOpResult,
   type FsReadBytesResult,
   type FsReadTextResult,
   type FsStatResult,
@@ -365,6 +369,191 @@ async function readBytesFile(requested: string, offset?: number, maxBytes?: numb
   }
 }
 
+const MAX_DETAILS_PATHS = 2000
+const DETAILS_CONCURRENCY = 16
+
+/**
+ * Stats a batch of paths with bounded concurrency (explorer detail columns).
+ * Returns one entry per path, in completion order; never throws.
+ */
+async function detailsForPaths(requested: string[]): Promise<FsDetailsResult> {
+  const paths = requested.slice(0, MAX_DETAILS_PATHS)
+  const entries: FsDetailsEntry[] = []
+  let next = 0
+  const worker = async (): Promise<void> => {
+    while (next < paths.length) {
+      const target = paths[next]
+      next += 1
+      const base: FsDetailsEntry = {
+        path: target,
+        size: 0,
+        mtimeMs: 0,
+        birthtimeMs: 0,
+        readonly: false,
+        isFile: false,
+        isDirectory: false,
+      }
+      try {
+        const stats = await fs.stat(target)
+        entries.push({
+          ...base,
+          size: stats.size,
+          mtimeMs: stats.mtimeMs,
+          birthtimeMs: stats.birthtimeMs,
+          readonly: (stats.mode & 0o222) === 0,
+          isFile: stats.isFile(),
+          isDirectory: stats.isDirectory(),
+        })
+      } catch (error) {
+        entries.push({ ...base, error: fsErrorMessage(error) })
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(DETAILS_CONCURRENCY, paths.length) }, () => worker()))
+  return { entries }
+}
+
+/** Creates a directory. Never throws. */
+async function makeDirectory(requested: string): Promise<{ ok: boolean; error?: string }> {
+  try {
+    if (!requested) return { ok: false, error: "Empty path." }
+    await fs.mkdir(requested)
+    return { ok: true }
+  } catch (error) {
+    const code = (error as { code?: string }).code
+    if (code === "EEXIST") return { ok: false, error: "The directory already exists." }
+    return { ok: false, error: fsErrorMessage(error) }
+  }
+}
+
+/** Renames a file or directory in place. Never throws. */
+async function renameEntry(
+  requested: string,
+  newName: string,
+): Promise<{ ok: boolean; newPath?: string; error?: string }> {
+  try {
+    if (!requested) return { ok: false, error: "Empty path." }
+    if (!newName || newName === "." || newName === ".." || /[\\/:]/.test(newName)) {
+      return { ok: false, error: "Invalid new name." }
+    }
+    const target = path.join(path.dirname(requested), newName)
+    await fs.rename(requested, target)
+    return { ok: true, newPath: target }
+  } catch (error) {
+    return { ok: false, error: fsErrorMessage(error) }
+  }
+}
+
+/** Deletes files and directories (recursive). Never throws; per-item results. */
+async function deleteEntries(requested: string[]): Promise<FsOpResult> {
+  const results: FsOpItemResult[] = []
+  for (const target of requested) {
+    try {
+      if (!target) throw new Error("Empty path.")
+      await fs.rm(target, { recursive: true, force: true })
+      results.push({ path: target, ok: true })
+    } catch (error) {
+      results.push({ path: target, ok: false, error: fsErrorMessage(error) })
+    }
+  }
+  return { results }
+}
+
+/** Whether `destDir` is inside `source` (moving a directory into itself). */
+function isInside(source: string, destDir: string): boolean {
+  const resolvedSource = path.resolve(source)
+  const resolvedDest = path.resolve(destDir)
+  const relative = path.relative(resolvedSource, resolvedDest)
+  return relative === "" || (!relative.startsWith("..") && !path.isAbsolute(relative))
+}
+
+/** Copies one source into `destDir`, honoring collisions. Never throws. */
+async function copyOne(source: string, destDir: string, overwrite: boolean): Promise<FsOpItemResult> {
+  try {
+    if (!source) throw new Error("Empty path.")
+    const dest = path.join(destDir, path.basename(source))
+    if (dest === path.resolve(source)) throw new Error("The source and the destination are the same.")
+    let exists = true
+    try {
+      await fs.stat(dest)
+    } catch {
+      exists = false
+    }
+    if (exists) {
+      if (!overwrite) return { path: source, ok: false, error: "The destination already exists." }
+      await fs.rm(dest, { recursive: true, force: true })
+    }
+    await fs.cp(source, dest, { recursive: true })
+    return { path: source, ok: true }
+  } catch (error) {
+    return { path: source, ok: false, error: fsErrorMessage(error) }
+  }
+}
+
+/** Moves one source into `destDir` (rename, or copy+delete across devices). */
+async function moveOne(source: string, destDir: string, overwrite: boolean): Promise<FsOpItemResult> {
+  try {
+    if (!source) throw new Error("Empty path.")
+    const dest = path.join(destDir, path.basename(source))
+    if (dest === path.resolve(source)) return { path: source, ok: true }
+    let exists = true
+    try {
+      await fs.stat(dest)
+    } catch {
+      exists = false
+    }
+    if (exists) {
+      if (!overwrite) return { path: source, ok: false, error: "The destination already exists." }
+      await fs.rm(dest, { recursive: true, force: true })
+    }
+    try {
+      await fs.rename(source, dest)
+    } catch (error) {
+      if ((error as { code?: string }).code !== "EXDEV") throw error
+      await fs.cp(source, dest, { recursive: true })
+      await fs.rm(source, { recursive: true, force: true })
+    }
+    return { path: source, ok: true }
+  } catch (error) {
+    return { path: source, ok: false, error: fsErrorMessage(error) }
+  }
+}
+
+/** Batch copy/move: validates the destination, then processes each source. */
+async function batchTransfer(
+  sources: string[],
+  destDir: string,
+  overwrite: boolean,
+  move: boolean,
+): Promise<FsOpResult> {
+  try {
+    if (!destDir) return { results: [], error: "Empty destination." }
+    const destStat = await fs.stat(destDir)
+    if (!destStat.isDirectory()) return { results: [], error: "The destination is not a directory." }
+    for (const source of sources) {
+      if (move) {
+        let isDir = false
+        try {
+          isDir = (await fs.stat(source)).isDirectory()
+        } catch {
+          // Missing sources are reported per item below.
+        }
+        if (isDir && isInside(source, destDir)) {
+          return { results: [], error: "A source directory cannot be moved into itself." }
+        }
+      }
+    }
+    const run = move ? moveOne : copyOne
+    const results: FsOpItemResult[] = []
+    for (const source of sources) {
+      results.push(await run(source, destDir, overwrite))
+    }
+    return { results }
+  } catch (error) {
+    return { results: [], error: fsErrorMessage(error) }
+  }
+}
+
 export default Plugin.define({
   id: "explorer",
   async setup(ctx) {
@@ -391,6 +580,38 @@ export default Plugin.define({
           maxBytes?: number
         }
         return readBytesFile(requested ?? "", offset, maxBytes)
+      },
+      fsDetails: async (input) => {
+        const { paths } = (input ?? {}) as { paths?: string[] }
+        return detailsForPaths(Array.isArray(paths) ? paths : [])
+      },
+      fsMkdir: async (input) => {
+        const { path: requested } = (input ?? {}) as { path?: string }
+        return makeDirectory(requested ?? "")
+      },
+      fsRename: async (input) => {
+        const { path: requested, newName } = (input ?? {}) as { path?: string; newName?: string }
+        return renameEntry(requested ?? "", newName ?? "")
+      },
+      fsDelete: async (input) => {
+        const { paths } = (input ?? {}) as { paths?: string[] }
+        return deleteEntries(Array.isArray(paths) ? paths : [])
+      },
+      fsCopy: async (input) => {
+        const { sources, destDir, overwrite } = (input ?? {}) as {
+          sources?: string[]
+          destDir?: string
+          overwrite?: boolean
+        }
+        return batchTransfer(Array.isArray(sources) ? sources : [], destDir ?? "", overwrite === true, false)
+      },
+      fsMove: async (input) => {
+        const { sources, destDir, overwrite } = (input ?? {}) as {
+          sources?: string[]
+          destDir?: string
+          overwrite?: boolean
+        }
+        return batchTransfer(Array.isArray(sources) ? sources : [], destDir ?? "", overwrite === true, true)
       },
     })
 
