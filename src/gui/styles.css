@@ -674,16 +674,14 @@
   display: flex;
   gap: 12px;
   position: relative;
-  /* Opaque surface filling the dialog: a transparent background would make
-     clicks land "outside" the dialog and close it. */
+  /* Opaque surface that fits the host dialog: a fixed height larger than the
+     surface would push content outside it (clicks close the dialog) and clip
+     the scrollbars. */
   background: var(--panel, rgba(24, 24, 24, 0.98));
   border: 1px solid var(--border, rgba(128, 128, 128, 0.3));
   border-radius: 10px;
   padding: 12px;
-  width: 880px;
-  max-width: 92vw;
-  height: 620px;
-  max-height: 82vh;
+  width: min(880px, 92vw);
   box-sizing: border-box;
 }
 
@@ -692,6 +690,9 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
+  max-height: 62vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .exp-help-search {
@@ -719,7 +720,9 @@
 
 .exp-help-body {
   flex: 1;
+  max-height: 62vh;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding-right: 8px;
 }
 

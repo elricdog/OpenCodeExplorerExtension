@@ -134,14 +134,22 @@ export function openHelp(ctx: Ctx): void {
 
     // Keep keyboard focus inside the dialog: clicks on plain text would
     // otherwise blur to the app window and the composer would steal typing.
+    // stopPropagation keeps the host's outside-click close from seeing them.
     const keepFocus = (event: MouseEvent) => {
+      event.stopPropagation()
       const target = event.target as HTMLElement | null
       if (target?.closest("input, button, textarea, select, a, [tabindex]")) return
       event.preventDefault()
     }
 
     return (
-      <div ref={root} class="exp-help" tabIndex={-1} onMouseDown={keepFocus}>
+      <div
+        ref={root}
+        class="exp-help"
+        tabIndex={-1}
+        onMouseDown={keepFocus}
+        onClick={(event) => event.stopPropagation()}
+      >
         <div class="exp-help-side">
           <input
             class="exp-help-search"
