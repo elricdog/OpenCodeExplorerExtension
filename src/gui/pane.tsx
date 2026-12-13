@@ -162,6 +162,8 @@ export function Pane(props: PaneProps) {
             value={pathDraft()}
             onInput={(event) => setPathDraft(event.currentTarget.value)}
             onKeyDown={(event) => {
+              // Keep the manager's global keys away from the path bar.
+              event.stopPropagation()
               if (event.key === "Enter") {
                 event.preventDefault()
                 // Accept quoted paths and stray whitespace.
