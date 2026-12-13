@@ -3,7 +3,32 @@ import { Command, MenuItem, Panel, Style, type PanelTab, type Plugin, type Sessi
 import { Explorer } from "../rpc.js"
 import { definition } from "./definition.js"
 import { ManagerView } from "./manager.js"
+import { ViewerHost } from "./viewer/index.js"
 import css from "./styles.css?inline"
+
+const VIEWER_PREFIX = "view:"
+
+function basenameOf(path: string): string {
+  return path.split(/[\\/]/).pop() ?? path
+}
+
+function joinPath(directory: string, relative: string): string {
+  const clean = relative.split("/").join("\\")
+  return `${directory.replace(/[\\/]$/, "")}\\${clean}`
+}
+
+export function viewerTabId(path: string): string {
+  return `${VIEWER_PREFIX}${encodeURIComponent(path)}`
+}
+
+export function viewerPathOf(id: string): string | undefined {
+  if (!id.startsWith(VIEWER_PREFIX)) return undefined
+  try {
+    return decodeURIComponent(id.slice(VIEWER_PREFIX.length))
+  } catch {
+    return undefined
+  }
+}
 
 interface OpenFileEvent {
   path: string
@@ -46,6 +71,28 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
     enter: () => window.dispatchEvent(new CustomEvent("opencode-explorer:focus")),
   })
 
+  // The viewer panel: one tab per open file, anywhere on disk.
+  const viewerTabs = new Map<string, PanelTab>()
+  ctx.add(Panel, {
+    id: "viewer",
+    region: "side",
+    width: 720,
+    list: (input) =>
+      input.open.flatMap((id) => {
+        const path = viewerPathOf(id)
+        if (!path) return []
+        const cached = viewerTabs.get(id)
+        if (cached) return [cached]
+        const tab: PanelTab = { id, title: basenameOf(path), closable: "hover" }
+        viewerTabs.set(id, tab)
+        return [tab]
+      }),
+    render: (props) => {
+      const path = viewerPathOf(props.tab.id)
+      return path ? <ViewerHost path={path} /> : <div />
+    },
+  })
+
   // Commands: command palette, keybinds and Settings > Shortcuts.
   ctx.add(Command, (): Command => ({
     id: "files",
@@ -72,11 +119,25 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
     }
   })
 
-  // The server's `open_file` tool emits `openFile`; the viewer panel arrives in a later phase.
+  // The server's `open_file` tool emits `openFile`; open the file in the viewer panel.
   const off = ctx.client.rpc(Explorer).events.on("openFile", (event) => {
     const data = event.data as unknown as OpenFileEvent
-    void data
-    ctx.toast.show({ title: ctx.t("toast.viewerSoon") })
+    const target = ctx.sessions.list().find((session) => session.id === data.sessionID)
+    const current = ctx.sessions.current()
+    const normalizeDirectory = (value: string) => {
+      const trimmed = value.replace(/\\/g, "/").replace(/\/+$/, "")
+      return ctx.desktop?.os === "windows" ? trimmed.toLowerCase() : trimmed
+    }
+    const fallback =
+      !target && current && normalizeDirectory(current.directory) === normalizeDirectory(data.directory)
+        ? current
+        : undefined
+    const session = target ?? fallback
+    if (!session) return
+    ctx.layout.open(viewerTabId(joinPath(data.directory, data.path)), session, {
+      tab: "select",
+      background: true,
+    })
   })
   onCleanup(off)
 }

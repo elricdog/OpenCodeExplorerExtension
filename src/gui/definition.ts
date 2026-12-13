@@ -60,6 +60,9 @@ export const definition = Plugin.define({
       "op.mkdir.title": "New folder",
       "op.delete.title": "Delete {count} items?",
       "op.delete": "Delete",
+      "viewer.truncated": "truncated",
+      "viewer.fit": "Fit",
+      "viewer.binary": "Binary file",
     },
     ca: {
       "tab.files": "Fitxers",
@@ -88,6 +91,9 @@ export const definition = Plugin.define({
       "op.mkdir.title": "Nova carpeta",
       "op.delete.title": "Eliminar {count} elements?",
       "op.delete": "Eliminar",
+      "viewer.truncated": "truncat",
+      "viewer.fit": "Ajusta",
+      "viewer.binary": "Fitxer binari",
     },
   },
   stores: {

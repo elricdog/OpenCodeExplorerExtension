@@ -1,4 +1,4 @@
-import { createMemo, createSignal, type Accessor } from "solid-js"
+import { createSignal, type Accessor } from "solid-js"
 import { Explorer } from "../rpc.js"
 import type { FsDetailsEntry, FsEntry, FsListResult } from "../rpc.js"
 
@@ -25,11 +25,11 @@ export interface PaneStore {
   /** True while showing the drive list (path ""). */
   atDrives: Accessor<boolean>
   load(target?: string, options?: { history?: boolean }): Promise<void>
-  cd(entry: FsEntry): void
-  up(): void
-  goHome(): void
-  back(): void
-  forward(): void
+  cd(entry: FsEntry): Promise<void>
+  up(): Promise<void>
+  goHome(): Promise<void>
+  back(): Promise<void>
+  forward(): Promise<void>
   setCursor(index: number): void
   moveCursor(delta: number): void
   pageUp(): void
@@ -83,19 +83,21 @@ export function createPane(side: PaneSide, context: LoadContext): PaneStore {
   const [history, setHistory] = createSignal<string[]>([])
   const [historyIndex, setHistoryIndex] = createSignal(-1)
 
-  const visible = createMemo(() => {
+  // Plain derived reads (not memos): they stay correct under every solid-js
+  // build and the lists are small enough to filter per render.
+  const visible = () => {
     const hidden = context.showHidden()
     return rawEntries().filter((entry) => hidden || !entry.hidden)
-  })
+  }
 
-  const entries = createMemo(() => {
+  const entries = () => {
     const text = filter().trim().toLowerCase()
     const list = visible()
     if (!text) return list
     return list.filter((entry) => entry.name.toLowerCase().includes(text))
-  })
+  }
 
-  const atDrives = createMemo(() => path() === "")
+  const atDrives = () => path() === ""
 
   const clampCursor = (index: number, length: number) => Math.min(Math.max(index, 0), Math.max(length - 1, 0))
 
@@ -142,30 +144,26 @@ export function createPane(side: PaneSide, context: LoadContext): PaneStore {
   }
 
   const cd = (entry: FsEntry) => {
-    if (entry.type === "directory") void load(entry.path)
+    if (entry.type !== "directory") return Promise.resolve()
+    return load(entry.path)
   }
 
-  const up = () => {
-    const target = parent()
-    void load(target)
-  }
+  const up = () => load(parent())
 
-  const goHome = () => {
-    void load(home())
-  }
+  const goHome = () => load(home())
 
   const back = () => {
     const index = historyIndex()
-    if (index <= 0) return
+    if (index <= 0) return Promise.resolve()
     setHistoryIndex(index - 1)
-    void load(history()[index - 1], { history: false })
+    return load(history()[index - 1], { history: false })
   }
 
   const forward = () => {
     const index = historyIndex()
-    if (index >= history().length - 1) return
+    if (index >= history().length - 1) return Promise.resolve()
     setHistoryIndex(index + 1)
-    void load(history()[index + 1], { history: false })
+    return load(history()[index + 1], { history: false })
   }
 
   const setCursorSafe = (index: number) => setCursor(clampCursor(index, entries().length))

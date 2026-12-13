@@ -1,0 +1,35 @@
+import { Show } from "solid-js"
+import { kindOf } from "./kind.js"
+import { TextViewer } from "./text.js"
+import { MarkdownViewer } from "./markdown.js"
+import { ImageViewer } from "./image.js"
+import { CsvViewer } from "./table.js"
+import { JsonViewer } from "./json.js"
+import { HexViewer } from "./hex.js"
+
+/** Renders the viewer that matches the file kind. */
+export function ViewerHost(props: { path: string }) {
+  const kind = kindOf(props.path)
+  return (
+    <>
+      <Show when={kind === "text"}>
+        <TextViewer path={props.path} />
+      </Show>
+      <Show when={kind === "markdown"}>
+        <MarkdownViewer path={props.path} />
+      </Show>
+      <Show when={kind === "image"}>
+        <ImageViewer path={props.path} />
+      </Show>
+      <Show when={kind === "csv"}>
+        <CsvViewer path={props.path} />
+      </Show>
+      <Show when={kind === "json"}>
+        <JsonViewer path={props.path} />
+      </Show>
+      <Show when={kind === "hex"}>
+        <HexViewer path={props.path} />
+      </Show>
+    </>
+  )
+}

@@ -1,9 +1,10 @@
 import { createSignal, onCleanup, onMount } from "solid-js"
 
 const FOCUS_EVENT = "opencode-explorer:focus"
-import { usePlugin } from "@opencode/plugin/gui"
+import { usePlugin, type SessionRef } from "@opencode/plugin/gui"
 import { createPane, type PaneStore } from "./paneState.js"
 import { Pane } from "./pane.js"
+import { QuickView } from "./quickview.js"
 import { opCopy, opDelete, opMkdir, opMove } from "./ops.js"
 import { Explorer } from "../rpc.js"
 import type { definition } from "./definition.js"
@@ -12,7 +13,7 @@ import type { FsEntry } from "../rpc.js"
 const TYPE_AHEAD_MS = 500
 
 /** Dual-pane file manager, Total Commander / Midnight Commander style. */
-export function ManagerView(props: { session: { directory: string } }) {
+export function ManagerView(props: { session: SessionRef & { directory: string } }) {
   const ctx = usePlugin<typeof definition>()
 
   // The RPC client is typed per contract; keep a small dynamic helper for the pane store.
@@ -26,6 +27,7 @@ export function ManagerView(props: { session: { directory: string } }) {
   const right = createPane("right", { showHidden, rpc: (method, input) => call(method, input) as Promise<never> })
 
   const [active, setActive] = createSignal<"left" | "right">("left")
+  const [quickView, setQuickView] = createSignal(false)
   const [typeAhead, setTypeAhead] = createSignal("")
   let typeAheadTimer: ReturnType<typeof setTimeout> | undefined
 
@@ -66,11 +68,13 @@ export function ManagerView(props: { session: { directory: string } }) {
 
   const openEntry = (entry: FsEntry) => {
     if (entry.type === "directory") {
-      current().cd(entry)
+      void current().cd(entry)
       return
     }
-    // The viewers arrive in phase 4; until then, offer the native open.
-    ctx.toast.show({ title: ctx.t("toast.viewerSoon") })
+    ctx.layout.open(`${ctx.id}:view:${encodeURIComponent(entry.path)}`, props.session, {
+      tab: "select",
+      background: true,
+    })
   }
 
   const onKeyDown = (event: KeyboardEvent) => {
@@ -191,7 +195,7 @@ export function ManagerView(props: { session: { directory: string } }) {
     }
     if (key === "F3") {
       event.preventDefault()
-      ctx.toast.show({ title: ctx.t("toast.viewerSoon") })
+      setQuickView((value) => !value)
       return
     }
 
@@ -202,15 +206,18 @@ export function ManagerView(props: { session: { directory: string } }) {
   }
 
   return (
-    <div
-      ref={container}
-      class="exp-manager"
-      tabIndex={0}
-      onKeyDown={onKeyDown}
-      onMouseDown={() => focus()}
-    >
-      <Pane store={left} active={active() === "left"} onActivate={() => setActive("left")} onOpenEntry={openEntry} />
-      <Pane store={right} active={active() === "right"} onActivate={() => setActive("right")} onOpenEntry={openEntry} />
+    <div class="exp-manager-wrap">
+      <div
+        ref={container}
+        class="exp-manager"
+        tabIndex={0}
+        onKeyDown={onKeyDown}
+        onMouseDown={() => focus()}
+      >
+        <Pane store={left} active={active() === "left"} onActivate={() => setActive("left")} onOpenEntry={openEntry} />
+        <Pane store={right} active={active() === "right"} onActivate={() => setActive("right")} onOpenEntry={openEntry} />
+      </div>
+      <QuickView entry={current().cursorEntry} open={quickView} />
     </div>
   )
 }
