@@ -26,6 +26,8 @@ export interface PaneStore {
   canForward: Accessor<boolean>
   /** True while showing the drive list (path ""). */
   atDrives: Accessor<boolean>
+  /** True when the listing was cut at the entry limit. */
+  truncated: Accessor<boolean>
   /** Git status of the current directory's repository, keyed by absolute path. */
   git: Accessor<ReadonlyMap<string, string>>
   gitStatusOf(path: string): string | undefined
@@ -135,6 +137,7 @@ export function createPane(side: PaneSide, context: LoadContext): PaneStore {
   const [nameWidthPx, setNameWidthPx] = createSignal<number | undefined>(undefined)
   const [sizeWidthPx, setSizeWidthPx] = createSignal<number | undefined>(undefined)
   const [collapsed, setCollapsed] = createSignal<ReadonlySet<string>>(new Set())
+  const [truncated, setTruncated] = createSignal(false)
 
   // Plain derived reads (not memos): they stay correct under every solid-js
   // build and the lists are small enough to filter per render.
@@ -271,6 +274,7 @@ export function createPane(side: PaneSide, context: LoadContext): PaneStore {
       setParent(result.parent)
       setHome(result.home)
       setError(result.error)
+      setTruncated(result.truncated === true)
       // Restore the cursor by entry name when the pane remembers it.
       const remembered = context.saved?.cursorName?.(side)
       const restored = remembered ? result.entries.findIndex((entry) => entry.name === remembered) : -1
@@ -389,6 +393,7 @@ export function createPane(side: PaneSide, context: LoadContext): PaneStore {
     canBack: () => historyIndex() > 0,
     canForward: () => historyIndex() < history().length - 1,
     atDrives,
+    truncated,
     git,
     gitStatusOf: (path: string) => git().get(normPath(path)),
     disk,

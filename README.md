@@ -72,6 +72,14 @@ Everything runs locally: files are read through the OpenCode server API. The plu
 19. **Duplicate finder** — groups files by size and sha256 hash.
 20. **Accessibility** — ARIA roles and labels on rows/lists, aria-selected state.
 
+### Refinements (later batches)
+
+- Virtualized pane listing and hex dump: large directories and binaries stay smooth.
+- Collapsible tree mode (＋/－ buttons, `Num+`/`Num-`), drop-on-folder drag & drop, overwrite confirmation on collisions.
+- Batch-rename collision detection; editor `Ctrl+F`; JSON find bar; image zoom buttons and EXIF (orientation/date); hex copy.
+- Quick-open pin (★) and `Ctrl+P`; hotlist remove buttons; `Alt+S` folder size; «Copy to… / Move to…» with a destination prompt.
+- Truncated-listing notice, quoted-path tolerance in the path bar, visible focus rings, settings toggles for auto-refresh and sync.
+
 ## 2. Technology stack
 
 | Concern | Choice |

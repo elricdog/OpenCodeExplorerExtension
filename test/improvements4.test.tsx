@@ -568,6 +568,28 @@ describe("batch 2026: dialogs", () => {
     await vi.waitFor(() => expect(rpcCalls.filter((c) => c.method === "fsList").length).toBeGreaterThan(2))
   })
 
+  it("#b8-1 truncated listing is flagged in the footer", async () => {
+    const { ctx } = managerCtx({
+      fsList: () => ({ entries, parent: "C:/", home: "", truncated: true }),
+    })
+    setMockCtx(ctx)
+    const el = mount(() => <ManagerView session={session} />)
+    await vi.waitFor(() => expect(el.querySelectorAll(".exp-row").length).toBe(4))
+    expect(el.querySelector(".exp-pane-footer")?.textContent).toContain("search.truncated")
+  })
+
+  it("#b8-2 path input accepts quoted paths", async () => {
+    const { ctx } = managerCtx()
+    setMockCtx(ctx)
+    const el = mount(() => <ManagerView session={session} />)
+    await vi.waitFor(() => expect(el.querySelectorAll(".exp-row").length).toBe(4))
+    const input = el.querySelectorAll(".exp-path-input")[0] as HTMLInputElement
+    input.value = ' "C:/" '
+    input.dispatchEvent(new Event("input", { bubbles: true }))
+    input.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "Enter" }))
+    await vi.waitFor(() => expect((el.querySelectorAll(".exp-path-input")[0] as HTMLInputElement).value).toBe("C:/"))
+  })
+
   it("#b7-1 copy-to asks the destination and copies", async () => {
     const { ctx, rpcCalls } = managerCtx()
     setMockCtx(ctx)

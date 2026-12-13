@@ -164,7 +164,9 @@ export function Pane(props: PaneProps) {
             onKeyDown={(event) => {
               if (event.key === "Enter") {
                 event.preventDefault()
-                void store.load(pathDraft())
+                // Accept quoted paths and stray whitespace.
+                const typed = pathDraft().trim().replace(/^"(.*)"$/, "$1")
+                void store.load(typed)
               } else if (event.key === "Escape") {
                 setPathDraft(store.path())
               }
@@ -384,6 +386,12 @@ export function Pane(props: PaneProps) {
                 {formatSize(disk().free)} {ctx.t("pane.free")}
               </span>
             )}
+          </Show>
+          <Show when={store.truncated()}>
+            <span class="exp-viewer-warn">
+              {" · "}
+              {ctx.t("search.truncated")}
+            </span>
           </Show>
         </span>
       </div>

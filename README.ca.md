@@ -72,6 +72,14 @@ Tot s'executa localment: els fitxers es llegeixen a través de l'API del servido
 19. **Cercador de duplicats** — agrupa fitxers per mida i hash sha256.
 20. **Accessibilitat** — rols i etiquetes ARIA a files/llistats, estat aria-selected.
 
+### Refinaments (batches posteriors)
+
+- Llistat de panell i dump hex virtualitzats: directoris i binaris grans van fluïds.
+- Mode arbre col·lapsable (＋/－, `Num+`/`Num-`), drag & drop sobre carpetes, confirmació de sobreescriptura en col·lisions.
+- Detecció de col·lisions al reanomenar en lote; `Ctrl+F` a l'editor; cerca al visor JSON; botons de zoom i EXIF (orientació/data) a imatges; còpia hex.
+- Pin (★) a quick open i `Ctrl+P`; botons de treure a la hotlist; `Alt+S` mida de carpeta; «Copiar a… / Moure a…» amb prompt de destinació.
+- Avís de llistat truncat, tolerància de camins entre cometes a la barra de camí, anells de focus visibles, interruptors de settings per refresc automàtic i sincronització.
+
 ## 2. Stack tecnològic
 
 | Aspecte | Elecció |
