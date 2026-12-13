@@ -70,7 +70,9 @@ function managerCtx(overrides: Record<string, unknown> = {}) {
             Promise.resolve(
               input.path === "C:/proj"
                 ? { entries, parent: "C:/", home: "C:/home", truncated: false }
-                : { entries: [], parent: "", home: "", truncated: false },
+                : input.path === "C:/"
+                  ? { entries: [], parent: "", home: "C:/home", truncated: false }
+                  : { entries: [], parent: "", home: "", truncated: false },
             ),
           fsDetails: (input: { paths: string[] }) =>
             Promise.resolve({
