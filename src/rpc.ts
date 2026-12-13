@@ -8,6 +8,8 @@ export interface FsEntry {
   type: "file" | "directory"
   /** Starts with "." (Unix convention); the GUI can filter them. */
   hidden: boolean
+  /** Tree-mode indentation level; undefined in flat listings. */
+  depth?: number
 }
 
 /** Result of the `fsList` RPC method. */
@@ -184,6 +186,7 @@ export const Explorer = Rpc.define({
                 path: { type: "string" },
                 type: { type: "string", enum: ["file", "directory"] },
                 hidden: { type: "boolean" },
+                depth: { type: "number" },
               },
               required: ["name", "path", "type", "hidden"],
               additionalProperties: false,
@@ -704,6 +707,242 @@ export const Explorer = Rpc.define({
         type: "object",
         properties: { ok: { type: "boolean" }, error: { type: "string" } },
         required: ["ok"],
+        additionalProperties: false,
+      },
+    },
+    replaceInFiles: {
+      input: {
+        type: "object",
+        properties: {
+          query: { type: "string" },
+          replacement: { type: "string" },
+          directory: { type: "string" },
+          isRegex: { type: "boolean" },
+          caseSensitive: { type: "boolean" },
+          /** false (default): preview only; true: write the files. */
+          apply: { type: "boolean" },
+          /** Keep a .bak copy of each written file. */
+          backup: { type: "boolean" },
+          maxResults: { type: "number" },
+        },
+        required: ["query", "directory"],
+        additionalProperties: false,
+      },
+      output: {
+        type: "object",
+        properties: {
+          results: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                path: { type: "string" },
+                relative: { type: "string" },
+                count: { type: "number" },
+                preview: { type: "array", items: { type: "string" } },
+              },
+              required: ["path", "relative", "count", "preview"],
+              additionalProperties: false,
+            },
+          },
+          scanned: { type: "number" },
+          truncated: { type: "boolean" },
+          error: { type: "string" },
+        },
+        required: ["results", "scanned", "truncated"],
+        additionalProperties: false,
+      },
+    },
+    dirSize: {
+      input: {
+        type: "object",
+        properties: {
+          /** Absolute directory to measure recursively. */
+          path: { type: "string" },
+        },
+        required: ["path"],
+        additionalProperties: false,
+      },
+      output: {
+        type: "object",
+        properties: {
+          size: { type: "number" },
+          files: { type: "number" },
+          truncated: { type: "boolean" },
+          error: { type: "string" },
+        },
+        required: ["size", "files", "truncated"],
+        additionalProperties: false,
+      },
+    },
+    findDuplicates: {
+      input: {
+        type: "object",
+        properties: {
+          /** Absolute directory to scan. */
+          directory: { type: "string" },
+        },
+        required: ["directory"],
+        additionalProperties: false,
+      },
+      output: {
+        type: "object",
+        properties: {
+          groups: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                hash: { type: "string" },
+                size: { type: "number" },
+                paths: { type: "array", items: { type: "string" } },
+              },
+              required: ["hash", "size", "paths"],
+              additionalProperties: false,
+            },
+          },
+          scanned: { type: "number" },
+          truncated: { type: "boolean" },
+          error: { type: "string" },
+        },
+        required: ["groups", "scanned", "truncated"],
+        additionalProperties: false,
+      },
+    },
+    archiveList: {
+      input: {
+        type: "object",
+        properties: {
+          /** Absolute path of the zip/tar archive. */
+          path: { type: "string" },
+        },
+        required: ["path"],
+        additionalProperties: false,
+      },
+      output: {
+        type: "object",
+        properties: {
+          entries: { type: "array", items: { type: "string" } },
+          error: { type: "string" },
+        },
+        required: ["entries"],
+        additionalProperties: false,
+      },
+    },
+    archiveExtract: {
+      input: {
+        type: "object",
+        properties: {
+          /** Absolute path of the zip/tar archive. */
+          path: { type: "string" },
+          /** Absolute destination directory. */
+          destDir: { type: "string" },
+        },
+        required: ["path", "destDir"],
+        additionalProperties: false,
+      },
+      output: {
+        type: "object",
+        properties: { ok: { type: "boolean" }, error: { type: "string" } },
+        required: ["ok"],
+        additionalProperties: false,
+      },
+    },
+    gitStage: {
+      input: {
+        type: "object",
+        properties: {
+          /** Repository directory (or a path inside it). */
+          directory: { type: "string" },
+          /** Paths to stage or unstage. */
+          paths: { type: "array", items: { type: "string" } },
+          /** true: git add; false: git reset HEAD. */
+          stage: { type: "boolean" },
+        },
+        required: ["directory", "paths", "stage"],
+        additionalProperties: false,
+      },
+      output: {
+        type: "object",
+        properties: { ok: { type: "boolean" }, error: { type: "string" } },
+        required: ["ok"],
+        additionalProperties: false,
+      },
+    },
+    recycleRestore: {
+      input: {
+        type: "object",
+        properties: {
+          /** Name of the item inside the recycle bin. */
+          name: { type: "string" },
+        },
+        required: ["name"],
+        additionalProperties: false,
+      },
+      output: {
+        type: "object",
+        properties: { ok: { type: "boolean" }, error: { type: "string" } },
+        required: ["ok"],
+        additionalProperties: false,
+      },
+    },
+    recycleList: {
+      input: { type: "object", properties: {}, additionalProperties: false },
+      output: {
+        type: "object",
+        properties: {
+          entries: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                name: { type: "string" },
+                size: { type: "number" },
+                deletedOn: { type: "string" },
+              },
+              required: ["name", "size", "deletedOn"],
+              additionalProperties: false,
+            },
+          },
+          error: { type: "string" },
+        },
+        required: ["entries"],
+        additionalProperties: false,
+      },
+    },
+    fsTree: {
+      input: {
+        type: "object",
+        properties: {
+          /** Absolute directory to list as a tree. */
+          path: { type: "string" },
+          /** Maximum depth (1-4, default 2). */
+          depth: { type: "number" },
+        },
+        required: ["path"],
+        additionalProperties: false,
+      },
+      output: {
+        type: "object",
+        properties: {
+          entries: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                name: { type: "string" },
+                path: { type: "string" },
+                type: { type: "string", enum: ["file", "directory"] },
+                hidden: { type: "boolean" },
+                depth: { type: "number" },
+              },
+              required: ["name", "path", "type", "hidden", "depth"],
+              additionalProperties: false,
+            },
+          },
+          error: { type: "string" },
+        },
+        required: ["entries"],
         additionalProperties: false,
       },
     },

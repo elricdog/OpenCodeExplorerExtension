@@ -1,8 +1,9 @@
-import { Show, createSignal, onCleanup, onMount } from "solid-js"
+import { Show, createEffect, createSignal, onCleanup, onMount } from "solid-js"
 import { usePlugin } from "@opencode/plugin/gui"
 import { Explorer } from "../../rpc.js"
-import type { FsReadBytesResult } from "../../rpc.js"
+import type { FsListResult, FsReadBytesResult } from "../../rpc.js"
 import type { definition } from "../definition.js"
+import { IMAGE_EXTENSIONS, extensionOf } from "./kind.js"
 
 const CHUNK = 256 * 1024
 const MAX_BYTES = 16 * 1024 * 1024
@@ -69,16 +70,49 @@ export function ImageViewer(props: { path: string }) {
     window.addEventListener("mouseup", onUp)
   }
 
-  onMount(async () => {
+  const [currentPath, setCurrentPath] = createSignal(props.path)
+  const [siblings, setSiblings] = createSignal<string[]>([])
+  const [pos, setPos] = createSignal(0)
+
+  const reload = async (path: string) => {
     const rpc = (input: { path: string; offset: number; maxBytes: number }) =>
       ctx.client.rpc(Explorer).fsReadBytes(input) as Promise<FsReadBytesResult>
-    const result = await loadBlobUrl(rpc, props.path)
+    const result = await loadBlobUrl(rpc, path)
     if ("error" in result) setError(result.error)
     else {
+      if (objectUrl) URL.revokeObjectURL(objectUrl)
       objectUrl = result.url
       setUrl(result.url)
     }
+  }
+
+  createEffect(() => {
+    void reload(currentPath())
   })
+
+  onMount(async () => {
+    const dir = props.path.split(/[\\/]/).slice(0, -1).join("\\")
+    try {
+      const result = (await ctx.client.rpc(Explorer).fsList({ path: dir })) as FsListResult
+      const images = result.entries
+        .filter((entry) => entry.type === "file" && IMAGE_EXTENSIONS.has(extensionOf(entry.path)))
+        .map((entry) => entry.path)
+      setSiblings(images)
+      setPos(Math.max(0, images.indexOf(props.path)))
+    } catch {
+      // No sibling list: the viewer still shows the single image.
+    }
+  })
+
+  /** Jumps to the previous/next image of the same folder. */
+  const step = (delta: number) => {
+    const list = siblings()
+    if (list.length === 0) return
+    const next = (pos() + delta + list.length) % list.length
+    setPos(next)
+    setCurrentPath(list[next])
+  }
+
   onCleanup(() => {
     if (objectUrl) URL.revokeObjectURL(objectUrl)
   })
@@ -86,6 +120,15 @@ export function ImageViewer(props: { path: string }) {
   return (
     <div class="exp-viewer">
       <div class="exp-viewer-bar">
+        <button type="button" aria-label={ctx.t("viewer.prevImage")} title={ctx.t("viewer.prevImage")} disabled={siblings().length === 0} onClick={() => step(-1)}>
+          ‹
+        </button>
+        <span class="exp-viewer-count">
+          {siblings().length > 0 ? `${pos() + 1}/${siblings().length}` : ""}
+        </span>
+        <button type="button" aria-label={ctx.t("viewer.nextImage")} title={ctx.t("viewer.nextImage")} disabled={siblings().length === 0} onClick={() => step(1)}>
+          ›
+        </button>
         <button type="button" onClick={() => setZoom(zoom() === "fit" ? "full" : "fit")}>
           {zoom() === "fit" ? "100%" : ctx.t("viewer.fit")}
         </button>

@@ -72,6 +72,8 @@ export function TextViewer(props: { path: string; edit?: boolean }) {
   const [query, setQuery] = createSignal("")
   const [matchIndex, setMatchIndex] = createSignal(0)
   const [gotoText, setGotoText] = createSignal("")
+  const [replaceQuery, setReplaceQuery] = createSignal("")
+  const [replaceWith, setReplaceWith] = createSignal("")
   const [scrollTop, setScrollTop] = createSignal(0)
   const [viewport, setViewport] = createSignal(600)
   const [caret, setCaret] = createSignal("1:1")
@@ -165,6 +167,14 @@ export function TextViewer(props: { path: string; edit?: boolean }) {
     const number = Number.parseInt(gotoText(), 10)
     if (!Number.isFinite(number)) return
     scrollToLine(Math.min(Math.max(number - 1, 0), lines().length - 1))
+  }
+
+  /** Replaces every occurrence of the query in the live draft. */
+  const replaceAllDraft = () => {
+    const needle = replaceQuery()
+    if (!needle) return
+    setDraft((value) => value.split(needle).join(replaceWith()))
+    setDirty(true)
   }
 
   const copyAll = () => {
@@ -351,6 +361,23 @@ export function TextViewer(props: { path: string; edit?: boolean }) {
               }}
             >
               ↩
+            </button>
+            <input
+              class="exp-editor-replace"
+              type="text"
+              placeholder={ctx.t("replace.find")}
+              value={replaceQuery()}
+              onInput={(event) => setReplaceQuery(event.currentTarget.value)}
+            />
+            <input
+              class="exp-editor-replace"
+              type="text"
+              placeholder={ctx.t("replace.with")}
+              value={replaceWith()}
+              onInput={(event) => setReplaceWith(event.currentTarget.value)}
+            />
+            <button type="button" title={ctx.t("editor.replaceAll")} onClick={replaceAllDraft}>
+              ⇄
             </button>
           </Show>
           <button

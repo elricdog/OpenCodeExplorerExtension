@@ -10,6 +10,8 @@ const DETAILS_LIMIT = 500
 export interface PaneStore {
   side: PaneSide
   path: Accessor<string>
+  /** Listing mode of the pane ("flat" or "tree"). */
+  mode: Accessor<"flat" | "tree">
   /** Entries after the hidden filter and the quick filter, sorted. */
   entries: Accessor<FsEntry[]>
   parent: Accessor<string>
@@ -83,6 +85,10 @@ export function formatDate(mtimeMs: number): string {
 
 interface LoadContext {
   showHidden: () => boolean
+  /** Listing mode: "flat" (fsList) or "tree" (fsTree, indented). Defaults to flat. */
+  mode?: () => "flat" | "tree"
+  /** Called after every successful load with the new path (synced panes). */
+  onLoaded?: (path: string) => void
   rpc: <T>(method: string, input: Record<string, unknown>) => Promise<T>
   /** Optional persistence hooks (sort, filter history, cursor name) per side. */
   saved?: {
@@ -143,6 +149,8 @@ export function createPane(side: PaneSide, context: LoadContext): PaneStore {
   const entries = () => {
     const text = filter().trim().toLowerCase()
     const list = text ? visible().filter((entry) => entry.name.toLowerCase().includes(text)) : visible()
+    // Tree mode keeps the server's breadth-first order and indentation.
+    if ((context.mode?.() ?? "flat") === "tree") return list
     const dir = sortDir()
     const column = sortCol()
     return [...list].sort((a, b) => {
@@ -222,7 +230,10 @@ export function createPane(side: PaneSide, context: LoadContext): PaneStore {
     setLoading(true)
     setError(undefined)
     try {
-      const result = await context.rpc<FsListResult>("fsList", { path: next })
+      const result =
+        (context.mode?.() ?? "flat") === "tree"
+          ? await context.rpc<FsListResult>("fsTree", { path: next, depth: 3 })
+          : await context.rpc<FsListResult>("fsList", { path: next })
       setPath(next)
       if (next) context.saved?.saveLastPath?.(side, next)
       setRawEntries(result.entries)
@@ -248,6 +259,7 @@ export function createPane(side: PaneSide, context: LoadContext): PaneStore {
       } else {
         setDisk(undefined)
       }
+      context.onLoaded?.(next)
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
     } finally {
@@ -333,6 +345,7 @@ export function createPane(side: PaneSide, context: LoadContext): PaneStore {
   return {
     side,
     path,
+    mode: context.mode ?? (() => "flat" as const),
     entries,
     parent,
     home,

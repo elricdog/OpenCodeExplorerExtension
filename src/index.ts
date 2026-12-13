@@ -21,6 +21,17 @@ import {
   type SearchInFilesResult,
   type SearchMatch,
 } from "./rpc.js"
+import {
+  archiveExtractImpl,
+  archiveListImpl,
+  dirSizeImpl,
+  findDuplicatesImpl,
+  fsTreeImpl,
+  gitStageImpl,
+  recycleListImpl,
+  recycleRestoreImpl,
+  replaceInFilesImpl,
+} from "./server-ops.js"
 
 const execFileAsync = promisify(execFile)
 
@@ -1147,6 +1158,48 @@ export default Plugin.define({
       gitStatus: async (input) => {
         const { directory } = (input ?? {}) as { directory?: string }
         return gitStatusImpl(directory ?? "")
+      },
+      replaceInFiles: async (input) => {
+        const { query, replacement, directory, isRegex, caseSensitive, apply, backup, maxResults } = (input ?? {}) as {
+          query?: string
+          replacement?: string
+          directory?: string
+          isRegex?: boolean
+          caseSensitive?: boolean
+          apply?: boolean
+          backup?: boolean
+          maxResults?: number
+        }
+        return replaceInFilesImpl({ query, replacement, directory, isRegex, caseSensitive, apply, backup, maxResults })
+      },
+      dirSize: async (input) => {
+        const { path: requested } = (input ?? {}) as { path?: string }
+        return dirSizeImpl(requested ?? "")
+      },
+      findDuplicates: async (input) => {
+        const { directory } = (input ?? {}) as { directory?: string }
+        return findDuplicatesImpl(directory ?? "")
+      },
+      archiveList: async (input) => {
+        const { path: requested } = (input ?? {}) as { path?: string }
+        return archiveListImpl(requested ?? "")
+      },
+      archiveExtract: async (input) => {
+        const { path: requested, destDir } = (input ?? {}) as { path?: string; destDir?: string }
+        return archiveExtractImpl(requested ?? "", destDir ?? "")
+      },
+      gitStage: async (input) => {
+        const { directory, paths, stage } = (input ?? {}) as { directory?: string; paths?: string[]; stage?: boolean }
+        return gitStageImpl(directory ?? "", Array.isArray(paths) ? paths : [], stage === true)
+      },
+      recycleList: async () => recycleListImpl(),
+      recycleRestore: async (input) => {
+        const { name } = (input ?? {}) as { name?: string }
+        return recycleRestoreImpl(name ?? "")
+      },
+      fsTree: async (input) => {
+        const { path: requested, depth } = (input ?? {}) as { path?: string; depth?: number }
+        return fsTreeImpl(requested ?? "", depth)
       },
     })
 

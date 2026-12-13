@@ -39,7 +39,34 @@ export function HexViewer(props: { path: string; edit?: boolean }) {
   const [found, setFound] = createSignal<number | undefined>(undefined)
   const [gotoText, setGotoText] = createSignal("")
   const [base, setBase] = createSignal<"hex" | "dec">("hex")
+  const [loadingMore, setLoadingMore] = createSignal(false)
   let scrollRef: HTMLDivElement | undefined
+
+  /** Streams the next chunk when the view scrolls past what is loaded. */
+  const loadMore = async () => {
+    if (loadingMore()) return
+    const offset = bytes().length
+    if (offset >= size() || size() === 0) return
+    setLoadingMore(true)
+    try {
+      const result = (await ctx.client.rpc(Explorer).fsReadBytes({
+        path: props.path,
+        offset,
+        maxBytes: MAX_BYTES,
+      })) as FsReadBytesResult
+      if (!result.error && result.end > offset) {
+        const more = base64ToBytes(result.data)
+        setBytes((prev) => {
+          const next = new Uint8Array(prev.length + more.length)
+          next.set(prev)
+          next.set(more, prev.length)
+          return next
+        })
+      }
+    } finally {
+      setLoadingMore(false)
+    }
+  }
 
   const gotoOffset = () => {
     const offset = Number.parseInt(gotoText(), 10)
@@ -233,7 +260,13 @@ export function HexViewer(props: { path: string; edit?: boolean }) {
       <Show when={loading()}>
         <div class="exp-viewer-status">…</div>
       </Show>
-      <div ref={scrollRef} class="exp-viewer-hex">
+      <div
+        ref={scrollRef}
+        class="exp-viewer-hex"
+        onScroll={() => {
+          if (bytes().length < size()) void loadMore()
+        }}
+      >
         <For each={rows()}>
           {(row) => (
             <div class="exp-hex-row">

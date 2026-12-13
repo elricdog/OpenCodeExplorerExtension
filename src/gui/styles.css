@@ -983,3 +983,146 @@
   max-width: 90px;
   font-size: 11px;
 }
+
+/* Batch rename dialog. */
+
+.exp-rename {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 420px;
+  max-width: 90vw;
+}
+
+.exp-rename-row {
+  display: flex;
+  gap: 6px;
+}
+
+.exp-rename-input {
+  flex: 1;
+  min-width: 80px;
+  padding: 2px 6px;
+  font-size: 12px;
+}
+
+.exp-rename-counter {
+  width: 44px;
+  padding: 2px 4px;
+  font-size: 12px;
+}
+
+.exp-rename-preview {
+  max-height: 240px;
+  overflow-y: auto;
+  font-family: var(--font-mono, monospace);
+  font-size: 11px;
+}
+
+.exp-rename-item {
+  display: flex;
+  gap: 8px;
+  padding: 1px 4px;
+}
+
+.exp-rename-item.same {
+  opacity: 0.5;
+}
+
+.exp-rename-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+/* Global toolbar (sync, undo, hotlist, tools). */
+
+.exp-global-bar {
+  display: flex;
+  gap: 4px;
+  padding: 2px 6px;
+  border-bottom: 1px solid var(--border, rgba(128, 128, 128, 0.3));
+}
+
+.exp-global-bar button {
+  font-size: 12px;
+  padding: 1px 6px;
+}
+
+.exp-global-bar button.active {
+  background: var(--hover, rgba(128, 128, 128, 0.25));
+}
+
+/* Hotlist dropdown. */
+
+.exp-hotlist {
+  position: absolute;
+  top: 40px;
+  left: 8px;
+  z-index: 600;
+  width: 260px;
+  max-height: 60vh;
+  overflow-y: auto;
+  background: var(--panel, rgba(24, 24, 24, 0.98));
+  border: 1px solid var(--border, rgba(128, 128, 128, 0.3));
+  border-radius: 6px;
+  padding: 8px;
+}
+
+.exp-hotlist h2 { font-size: 13px; margin: 0 0 6px; }
+.exp-hotlist h3 { font-size: 11px; margin: 6px 0 2px; opacity: 0.7; }
+.exp-hotlist-item { display: block; width: 100%; text-align: left; font-size: 11px; padding: 2px 4px; border-radius: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.exp-hotlist-item:hover { background: var(--hover, rgba(128, 128, 128, 0.12)); }
+
+/* Replace dialog. */
+
+.exp-replace { display: flex; flex-direction: column; gap: 8px; min-width: 480px; }
+.exp-replace-row { display: flex; gap: 6px; align-items: center; }
+.exp-replace-input { flex: 1; min-width: 80px; padding: 2px 6px; font-size: 12px; }
+.exp-replace-preview { max-height: 260px; overflow-y: auto; font-family: var(--font-mono, monospace); font-size: 11px; }
+.exp-replace-item { display: flex; gap: 8px; padding: 1px 4px; }
+.exp-replace-file { font-weight: bold; }
+.exp-replace-line { opacity: 0.75; }
+.exp-replace-actions { display: flex; gap: 8px; justify-content: flex-end; }
+
+/* Duplicates dialog. */
+
+.exp-duplicates { display: flex; flex-direction: column; gap: 8px; min-width: 420px; }
+.exp-duplicates-list { max-height: 300px; overflow-y: auto; font-size: 11px; }
+.exp-duplicates-head { font-weight: bold; margin-top: 6px; }
+.exp-duplicates-path { font-family: var(--font-mono, monospace); padding-left: 10px; }
+
+/* Recycle dialog. */
+
+.exp-recycle { display: flex; flex-direction: column; gap: 8px; min-width: 380px; }
+.exp-recycle-list { max-height: 300px; overflow-y: auto; }
+.exp-recycle-item { display: flex; gap: 8px; align-items: center; padding: 2px 4px; font-size: 12px; }
+.exp-recycle-name { flex: 1; }
+.exp-recycle-size { opacity: 0.7; }
+
+/* Open-with dialog. */
+
+.exp-openwith { display: flex; flex-direction: column; gap: 8px; min-width: 260px; }
+.exp-openwith-list { display: flex; flex-direction: column; gap: 4px; }
+.exp-openwith-item { text-align: left; padding: 4px 8px; border-radius: 4px; font-size: 12px; }
+.exp-openwith-item:hover { background: var(--hover, rgba(128, 128, 128, 0.12)); }
+
+/* Prefs export/import dialog. */
+
+.exp-prefsio { display: flex; flex-direction: column; gap: 8px; min-width: 420px; }
+.exp-prefsio-text { min-height: 200px; font-family: var(--font-mono, monospace); font-size: 11px; }
+.exp-prefsio-actions { display: flex; gap: 8px; justify-content: flex-end; }
+
+/* Archive dialog. */
+
+.exp-archive { display: flex; flex-direction: column; gap: 8px; min-width: 380px; }
+.exp-archive-list { max-height: 300px; overflow-y: auto; font-family: var(--font-mono, monospace); font-size: 11px; }
+.exp-archive-actions { display: flex; gap: 8px; justify-content: flex-end; }
+
+/* Editor replace bar and media viewers. */
+
+.exp-editor-replace { width: 90px; padding: 1px 4px; font-size: 11px; }
+.exp-viewer-media { flex: 1; display: flex; align-items: center; justify-content: center; }
+.exp-media-pdf { width: 100%; height: 100%; border: 0; }
+.exp-media-audio { width: 90%; }
+.exp-media-video { max-width: 100%; max-height: 100%; }

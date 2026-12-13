@@ -1,4 +1,5 @@
 import { Show } from "solid-js"
+import { recordUndo } from "./undolog.js"
 import { Explorer } from "../rpc.js"
 import type { FsEntry, FsOpResult } from "../rpc.js"
 import type { PaneStore } from "./paneState.js"
@@ -39,10 +40,9 @@ export async function opCopy(deps: OpsDeps): Promise<void> {
     deps.ctx.toast.show({ title: deps.ctx.t("op.noDestination") })
     return
   }
-  const result = (await deps.ctx.client.rpc(Explorer).fsCopy({
-    sources: targets.map((entry) => entry.path),
-    destDir,
-  })) as FsOpResult
+  const sources = targets.map((entry) => entry.path)
+  const result = (await deps.ctx.client.rpc(Explorer).fsCopy({ sources, destDir })) as FsOpResult
+  recordUndo({ kind: "copy", sources, destDir })
   await afterOperation(deps, result)
 }
 
@@ -74,10 +74,9 @@ export async function opMove(deps: OpsDeps): Promise<void> {
     deps.ctx.toast.show({ title: deps.ctx.t("op.noDestination") })
     return
   }
-  const result = (await deps.ctx.client.rpc(Explorer).fsMove({
-    sources: targets.map((entry) => entry.path),
-    destDir,
-  })) as FsOpResult
+  const sources = targets.map((entry) => entry.path)
+  const result = (await deps.ctx.client.rpc(Explorer).fsMove({ sources, destDir })) as FsOpResult
+  recordUndo({ kind: "move", sources, destDir })
   await afterOperation(deps, result)
 }
 

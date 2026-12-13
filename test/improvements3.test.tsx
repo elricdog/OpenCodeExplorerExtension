@@ -271,7 +271,9 @@ describe("viewers batch 3", () => {
     rotate.dispatchEvent(new MouseEvent("click", { bubbles: true }))
     await vi.waitFor(() => expect(img.style.transform).toContain("rotate(90deg)"))
     img.dispatchEvent(new Event("load"))
-    await vi.waitFor(() => expect(el.querySelector(".exp-viewer-count")?.textContent).toContain("×"))
+    await vi.waitFor(() =>
+      expect(Array.from(el.querySelectorAll(".exp-viewer-count")).some((span) => span.textContent?.includes("×"))).toBe(true),
+    )
   })
 
   it("#13 csv shows the row/column count", async () => {

@@ -6,6 +6,7 @@ import { ImageViewer } from "./image.js"
 import { CsvViewer } from "./table.js"
 import { JsonViewer } from "./json.js"
 import { HexViewer } from "./hex.js"
+import { MediaViewer } from "./media.js"
 
 /** Renders the viewer that matches the file kind. */
 export function ViewerHost(props: { path: string; edit?: boolean }) {
@@ -30,6 +31,9 @@ export function ViewerHost(props: { path: string; edit?: boolean }) {
       </Show>
       <Show when={kind === "hex"}>
         <HexViewer path={props.path} edit={props.edit === true} />
+      </Show>
+      <Show when={kind === "pdf" || kind === "audio" || kind === "video"}>
+        <MediaViewer path={props.path} kind={kind === "pdf" ? "pdf" : kind === "audio" ? "audio" : "video"} />
       </Show>
     </>
   )

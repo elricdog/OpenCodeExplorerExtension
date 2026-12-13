@@ -113,6 +113,17 @@ export function Pane(props: PaneProps) {
         {button("tool.quickview", "F3", "👁", () => props.actions.quickView())}
         {button("tool.refresh", "", "↻", () => props.actions.refresh(), store.loading(), store.loading())}
         {button("tool.hidden", "—", "◐", () => props.actions.toggleHidden())}
+        {button(
+          "tool.tree",
+          "",
+          store.mode() === "tree" ? "🌲" : "☰",
+          () => {
+            ctx.stores.prefs.update((draft) => {
+              draft.paneMode = { ...(draft.paneMode ?? {}), [store.side]: store.mode() === "tree" ? "flat" : "tree" }
+            })
+            void store.load(undefined, { history: false })
+          },
+        )}
         {button("tool.help", "F1", "?", () => props.actions.help())}
       </div>
       <div class="exp-pane-bar">
@@ -208,7 +219,15 @@ export function Pane(props: PaneProps) {
           {ctx.t("column.date")} {store.sortColumn() === "date" ? (store.sortDirection() === 1 ? "▲" : "▼") : ""}
         </button>
       </div>
-      <div class="exp-pane-list">
+      <div
+        class="exp-pane-list"
+        role="listbox"
+        onDragOver={(event) => event.preventDefault()}
+        onDrop={(event) => {
+          event.preventDefault()
+          props.actions.dragDrop(event.ctrlKey || event.metaKey)
+        }}
+      >
         <Show when={store.loading()}>
           <div class="exp-pane-status">…</div>
         </Show>
@@ -221,16 +240,24 @@ export function Pane(props: PaneProps) {
             return (
               <div
                 class="exp-row"
+                role="option"
+                aria-selected={store.selected().has(entry.path)}
+                aria-label={entry.path}
                 classList={{
                   cursor: index() === store.cursor(),
                   selected: store.selected().has(entry.path),
                   dir: entry.type === "directory",
                 }}
+                draggable={true}
+                onDragStart={() => {
+                  const selected = store.selectedEntries()
+                  props.actions.dragStart(selected.length > 0 ? selected.map((entry) => entry.path) : [entry.path])
+                }}
                 onClick={(event) => onRowClick(event, index())}
                 onDblClick={() => onRowDblClick(entry)}
                 title={entry.path}
               >
-                <span class="exp-col-name">
+                <span class="exp-col-name" style={{ "padding-left": `${(entry.depth ?? 0) * 12}px` }}>
                   <span class="exp-row-icon">{entry.type === "directory" ? "📁" : "📄"}</span>
                   <For each={nameChunks(entry.name, store.filter())}>
                     {(chunk) => (chunk.bold ? <b>{chunk.text}</b> : <span>{chunk.text}</span>)}

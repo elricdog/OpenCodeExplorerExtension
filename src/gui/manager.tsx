@@ -2,12 +2,24 @@ import { Show, createSignal, onCleanup, onMount } from "solid-js"
 
 const FOCUS_EVENT = "opencode-explorer:focus"
 import { usePlugin, type SessionRef } from "@opencode/plugin/gui"
-import { createPane, type PaneStore } from "./paneState.js"
+import { createPane, formatSize, type PaneStore } from "./paneState.js"
 import { Pane } from "./pane.js"
 import { QuickView } from "./quickview.js"
 import { opCopy, opDelete, opMkdir, opMove, opRename, opProperties, opDiff } from "./ops.js"
 import { ContextMenu, type MenuEntry } from "./contextmenu.js"
 import { HelpOverlay } from "./help.js"
+import { openRenameBatch } from "./rename.js"
+import {
+  ArchiveDialog,
+  DuplicatesDialog,
+  HotlistPanel,
+  OpenWithDialog,
+  PrefsIODialog,
+  RecycleDialog,
+  ReplaceDialog,
+} from "./tools.js"
+import { popUndo } from "./undolog.js"
+import { extensionOf } from "./viewer/kind.js"
 import { viewerTabId } from "./paths.js"
 import { Explorer } from "../rpc.js"
 import type { definition } from "./definition.js"
@@ -27,6 +39,8 @@ export interface PaneActions {
   toggleHidden: () => void
   help: () => void
   copyPath: (text: string) => void
+  dragStart: (paths: string[]) => void
+  dragDrop: (ctrl: boolean) => void
 }
 
 /** Dual-pane file manager, Total Commander / Midnight Commander style. */
@@ -75,8 +89,17 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
       }),
   }
 
-  const left = createPane("left", { showHidden, saved, rpc: (method, input) => call(method, input) as Promise<never> })
-  const right = createPane("right", { showHidden, saved, rpc: (method, input) => call(method, input) as Promise<never> })
+  // Synced panes: after the initial load, navigation on one side mirrors the other.
+  let synced = false
+  const mirror = (side: "left" | "right", next: string) => {
+    if (!synced || !prefs.value.syncPanes) return
+    const target = side === "left" ? right : left
+    if (target.path() !== next) void target.load(next, { history: false })
+  }
+  const modeOf = (side: "left" | "right") => () => (prefs.value.paneMode?.[side] === "tree" ? "tree" : "flat") as "flat" | "tree"
+
+  const left = createPane("left", { showHidden, mode: modeOf("left"), onLoaded: (p) => mirror("left", p), saved, rpc: (method, input) => call(method, input) as Promise<never> })
+  const right = createPane("right", { showHidden, mode: modeOf("right"), onLoaded: (p) => mirror("right", p), saved, rpc: (method, input) => call(method, input) as Promise<never> })
 
   const [active, setActive] = createSignal<"left" | "right">("left")
   const [quickView, setQuickView] = createSignal(false)
@@ -85,6 +108,8 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
   const [clip, setClip] = createSignal<{ mode: "copy" | "move"; paths: string[] } | undefined>(undefined)
   const [menu, setMenu] = createSignal<{ x: number; y: number; targets: FsEntry[] } | undefined>(undefined)
   const [helpOpen, setHelpOpen] = createSignal(false)
+  const [dragPaths, setDragPaths] = createSignal<string[] | undefined>(undefined)
+  const [hotlist, setHotlist] = createSignal(false)
   let typeAheadTimer: ReturnType<typeof setTimeout> | undefined
 
   const current = (): PaneStore => (active() === "left" ? left : right)
@@ -96,16 +121,29 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
 
   const focus = () => container?.focus()
 
+  let refreshTimer: ReturnType<typeof setInterval> | undefined
+
   onMount(() => {
-    void left.load(saved.lastPath("left") ?? props.session.directory)
-    void right.load(saved.lastPath("right") ?? props.session.directory)
+    void Promise.all([
+      left.load(saved.lastPath("left") ?? props.session.directory),
+      right.load(saved.lastPath("right") ?? props.session.directory),
+    ]).then(() => {
+      synced = true
+    })
     focus()
     window.addEventListener(FOCUS_EVENT, focus)
     container?.addEventListener("contextmenu", onContextCapture, true)
     window.addEventListener("opencode-explorer:help", openHelp)
+    // Auto-refresh: reload both panes every few seconds while enabled.
+    refreshTimer = setInterval(() => {
+      if (!prefs.value.autoRefresh) return
+      void left.load(undefined, { history: false })
+      void right.load(undefined, { history: false })
+    }, 5000)
   })
   onCleanup(() => {
     clearTimeout(typeAheadTimer)
+    clearInterval(refreshTimer)
     window.removeEventListener(FOCUS_EVENT, focus)
     container?.removeEventListener("contextmenu", onContextCapture, true)
     window.removeEventListener("opencode-explorer:help", openHelp)
@@ -242,9 +280,60 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
         disabled: !one,
         run: () => void opRename({ ctx, active: store, other: other() }),
       },
+      {
+        label: ctx.t("menu.renameBatch"),
+        run: () => openRenameBatch({ ctx, entries: targets, onDone: () => void Promise.all([left.load(), right.load()]) }),
+      },
       { label: ctx.t("menu.delete"), hint: "F8", danger: true, run: () => void opDelete(deps()) },
       { label: ctx.t("menu.properties"), run: () => one && void opProperties(ctx, one) },
       { label: ctx.t("menu.diff"), disabled: !one, run: () => one && void opDiff(ctx, one) },
+      {
+        label: ctx.t("menu.stage"),
+        disabled: !one || !store.gitStatusOf(one.path),
+        run: () =>
+          one &&
+          void call("gitStage", { directory: store.path(), paths: [one.path], stage: true }).then((result) => {
+            const { ok, error } = result as { ok: boolean; error?: string }
+            if (!ok) ctx.toast.show({ title: error ?? "", variant: "error" })
+            void left.load(undefined, { history: false })
+          }),
+      },
+      {
+        label: ctx.t("menu.unstage"),
+        disabled: !one || !store.gitStatusOf(one.path),
+        run: () =>
+          one &&
+          void call("gitStage", { directory: store.path(), paths: [one.path], stage: false }).then((result) => {
+            const { ok, error } = result as { ok: boolean; error?: string }
+            if (!ok) ctx.toast.show({ title: error ?? "", variant: "error" })
+            void left.load(undefined, { history: false })
+          }),
+      },
+      {
+        label: ctx.t("menu.dirSize"),
+        disabled: !one || one.type !== "directory",
+        run: () =>
+          one &&
+          void call("dirSize", { path: one.path }).then((result) => {
+            const { size, files, error } = result as { size: number; files: number; error?: string }
+            if (error) ctx.toast.show({ title: error, variant: "error" })
+            else ctx.toast.show({ title: ctx.t("dirSize.result", { size: formatSize(size), files: String(files) }) })
+          }),
+      },
+      {
+        label: ctx.t("menu.openWith"),
+        disabled: !one || one.type !== "file",
+        run: () => one && ctx.dialogs.open((dialog) => <OpenWithDialog path={one.path} onClose={() => dialog.close()} />),
+      },
+      {
+        label: ctx.t("menu.archiveList"),
+        disabled: !one || !["zip", "tar", "gz", "tgz", "7z"].includes(extensionOf(one.path)),
+        run: () =>
+          one &&
+          ctx.dialogs.open((dialog) => (
+            <ArchiveDialog path={one.path} destDir={store.path()} onClose={() => dialog.close()} />
+          )),
+      },
       { separator: true },
       {
         label: ctx.t("menu.shellOpen"),
@@ -314,6 +403,62 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
         .then(() => ctx.toast.show({ title: ctx.t("edit.copied") }))
         .catch(() => ctx.toast.show({ title: ctx.t("edit.copyFailed"), variant: "error" }))
     },
+    dragStart: (paths: string[]) => setDragPaths(paths),
+    dragDrop: async (ctrl: boolean) => {
+      const sources = dragPaths()
+      setDragPaths(undefined)
+      const destDir = current().path()
+      if (!sources || !destDir) return
+      const result = (await call(ctrl ? "fsMove" : "fsCopy", { sources, destDir })) as {
+        results: { path: string; ok: boolean; error?: string }[]
+      }
+      for (const item of result.results) {
+        if (!item.ok) ctx.toast.show({ title: ctx.t("op.failed", { path: item.path, error: item.error ?? "" }), variant: "error" })
+      }
+      await Promise.all([left.load(), right.load()])
+    },
+  }
+
+  // --- Undo, sync, auto-refresh and tool dialogs ---------------------------------
+
+  const basenameOf = (value: string) => value.split(/[\\/]/).pop() ?? value
+  const parentOf = (value: string) => value.split(/[\\/]/).slice(0, -1).join("\\")
+
+  const undoLast = async () => {
+    const op = popUndo()
+    if (!op) {
+      ctx.toast.show({ title: ctx.t("undo.none") })
+      return
+    }
+    if (op.kind === "copy") {
+      const dests = op.sources.map((source) => `${op.destDir}\\${basenameOf(source)}`)
+      await call("fsDelete", { paths: dests })
+    } else {
+      const byParent = new Map<string, string[]>()
+      for (const source of op.sources) {
+        const parent = parentOf(source)
+        const list = byParent.get(parent) ?? []
+        list.push(`${op.destDir}\\${basenameOf(source)}`)
+        byParent.set(parent, list)
+      }
+      for (const [parent, sources] of byParent) await call("fsMove", { sources, destDir: parent })
+    }
+    ctx.toast.show({ title: ctx.t("undo.done", { path: op.destDir }) })
+    await Promise.all([left.load(), right.load()])
+  }
+
+  const toggleSync = () => ctx.stores.prefs.update((draft) => {
+    draft.syncPanes = !draft.syncPanes
+  })
+
+  const toggleAutoRefresh = () => ctx.stores.prefs.update((draft) => {
+    draft.autoRefresh = !draft.autoRefresh
+  })
+
+  const openReplace = () => {
+    const dir = current().path()
+    if (!dir) return
+    ctx.dialogs.open((dialog) => <ReplaceDialog directory={dir} onClose={() => dialog.close()} />)
   }
 
   const onKeyDown = (event: KeyboardEvent) => {
@@ -546,6 +691,63 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
         onKeyDown={onKeyDown}
         onMouseDown={() => focus()}
       >
+        <div class="exp-global-bar">
+          <button type="button" aria-label={ctx.t("tool.hotlist")} title={ctx.t("tool.hotlist")} onClick={() => setHotlist((value) => !value)}>
+            ★
+          </button>
+          <button type="button" aria-label={ctx.t("tool.undo")} title={ctx.t("tool.undo")} onClick={() => void undoLast()}>
+            ↶
+          </button>
+          <button
+            type="button"
+            aria-label={ctx.t("tool.sync")}
+            title={ctx.t("tool.sync")}
+            classList={{ active: prefs.value.syncPanes }}
+            onClick={toggleSync}
+          >
+            ⇆
+          </button>
+          <button
+            type="button"
+            aria-label={ctx.t("tool.autorefresh")}
+            title={ctx.t("tool.autorefresh")}
+            classList={{ active: prefs.value.autoRefresh }}
+            onClick={toggleAutoRefresh}
+          >
+            ⟳
+          </button>
+          <button type="button" aria-label={ctx.t("menu.search")} title={ctx.t("replace.title")} onClick={openReplace}>
+            ⇄
+          </button>
+          <button
+            type="button"
+            aria-label={ctx.t("tool.duplicates")}
+            title={ctx.t("tool.duplicates")}
+            onClick={() => {
+              const dir = current().path()
+              if (!dir) return
+              ctx.dialogs.open((dialog) => <DuplicatesDialog directory={dir} onClose={() => dialog.close()} />)
+            }}
+          >
+            ⧉
+          </button>
+          <button
+            type="button"
+            aria-label={ctx.t("tool.recycle")}
+            title={ctx.t("tool.recycle")}
+            onClick={() => ctx.dialogs.open((dialog) => <RecycleDialog onClose={() => dialog.close()} />)}
+          >
+            ♻
+          </button>
+          <button
+            type="button"
+            aria-label={ctx.t("tool.prefs")}
+            title={ctx.t("tool.prefs")}
+            onClick={() => ctx.dialogs.open((dialog) => <PrefsIODialog onClose={() => dialog.close()} />)}
+          >
+            ⚙
+          </button>
+        </div>
         <div class="exp-pane-wrap" style={{ flex: `${ratio()} 1 0` }}>
           <Pane
             store={left}
@@ -567,6 +769,16 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
         </div>
       </div>
       <QuickView entry={current().cursorEntry} open={quickView} />
+      <Show when={hotlist()}>
+        <HotlistPanel
+          onClose={() => setHotlist(false)}
+          onOpenDir={(path) => void left.load(path)}
+          onOpenFile={(path) => {
+            const entry: FsEntry = { name: path.split(/[\\/]/).pop() ?? path, path, type: "file", hidden: false }
+            openEntry(entry)
+          }}
+        />
+      </Show>
       <Show when={helpOpen()}>
         <HelpOverlay onClose={() => setHelpOpen(false)} />
       </Show>
