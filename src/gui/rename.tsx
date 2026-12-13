@@ -26,10 +26,16 @@ function newNameFor(
   replacement: string,
   counter: number,
   padding: number,
+  keepExt: boolean,
 ): string {
   const token = String(counter).padStart(padding, "0")
   const base = entry.name.replace(/\[C\]/g, token)
-  if (mode === "prefix") return `${pattern}${base}${replacement}`
+  if (mode === "prefix") {
+    if (!keepExt) return `${pattern}${base}${replacement}`
+    const dot = base.lastIndexOf(".")
+    if (dot <= 0) return `${pattern}${base}${replacement}`
+    return `${pattern}${base.slice(0, dot)}${replacement}${base.slice(dot)}`
+  }
   try {
     return base.replace(new RegExp(pattern, "g"), replacement).replace(/\[C\]/g, token)
   } catch {
@@ -45,12 +51,13 @@ export function RenameDialog(props: { deps: RenameDeps; onClose: () => void }) {
   const [replacement, setReplacement] = createSignal("")
   const [counter, setCounter] = createSignal(1)
   const [padding, setPadding] = createSignal(2)
+  const [keepExt, setKeepExt] = createSignal(false)
   const [busy, setBusy] = createSignal(false)
 
   const preview = createMemo(() => {
     const items = props.deps.entries.map((entry, index) => ({
       entry,
-      next: newNameFor(entry, mode(), pattern(), replacement(), counter() + index, padding()),
+      next: newNameFor(entry, mode(), pattern(), replacement(), counter() + index, padding(), keepExt()),
       collision: false,
     }))
     const counts = new Map<string, number>()
@@ -112,6 +119,10 @@ export function RenameDialog(props: { deps: RenameDeps; onClose: () => void }) {
           value={String(padding())}
           onInput={(event) => setPadding(Number(event.currentTarget.value) || 1)}
         />
+        <label>
+          <input type="checkbox" checked={keepExt()} onChange={(event) => setKeepExt(event.currentTarget.checked)} />{" "}
+          {ctx.t("rename.keepExt")}
+        </label>
       </div>
       <div class="exp-rename-preview">
         <For each={preview()}>

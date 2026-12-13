@@ -143,6 +143,33 @@ export function DuplicatesDialog(props: { directory: string } & DialogProps) {
             <div class="exp-duplicates-group">
               <div class="exp-duplicates-head">
                 {formatSize(group.size)} · {group.paths.length}
+                <button
+                  type="button"
+                  title={ctx.t("op.delete")}
+                  onClick={() => {
+                    void ctx.client.rpc(Explorer).fsDelete({ paths: group.paths }).then(() => {
+                      setGroups((current) => current.filter((entry) => entry !== group))
+                      ctx.toast.show({ title: ctx.t("op.delete") })
+                    })
+                  }}
+                >
+                  🗑
+                </button>
+                <button
+                  type="button"
+                  title={ctx.t("menu.moveTo")}
+                  onClick={() => {
+                    void ctx.dialogs.prompt({ title: ctx.t("menu.moveTo") }).then((destDir) => {
+                      if (!destDir) return
+                      void ctx.client.rpc(Explorer).fsMove({ sources: group.paths, destDir }).then(() => {
+                        setGroups((current) => current.filter((entry) => entry !== group))
+                        ctx.toast.show({ title: ctx.t("menu.moveTo") })
+                      })
+                    })
+                  }}
+                >
+                  ✥
+                </button>
               </div>
               <For each={group.paths}>
                 {(path) => <div class="exp-duplicates-path">{path}</div>}
