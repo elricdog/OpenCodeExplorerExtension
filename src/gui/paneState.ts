@@ -1,6 +1,6 @@
 import { createSignal, type Accessor } from "solid-js"
 import { Explorer } from "../rpc.js"
-import type { FsDetailsEntry, FsEntry, FsListResult } from "../rpc.js"
+import type { FsDetailsEntry, FsEntry, FsListResult, GitStatusResult } from "../rpc.js"
 
 export type PaneSide = "left" | "right"
 
@@ -24,6 +24,9 @@ export interface PaneStore {
   canForward: Accessor<boolean>
   /** True while showing the drive list (path ""). */
   atDrives: Accessor<boolean>
+  /** Git status of the current directory's repository, keyed by absolute path. */
+  git: Accessor<ReadonlyMap<string, string>>
+  gitStatusOf(path: string): string | undefined
   load(target?: string, options?: { history?: boolean }): Promise<void>
   cd(entry: FsEntry): Promise<void>
   up(): Promise<void>
@@ -82,6 +85,7 @@ export function createPane(side: PaneSide, context: LoadContext): PaneStore {
   const [details, setDetails] = createSignal<ReadonlyMap<string, FsDetailsEntry>>(new Map())
   const [history, setHistory] = createSignal<string[]>([])
   const [historyIndex, setHistoryIndex] = createSignal(-1)
+  const [git, setGit] = createSignal<ReadonlyMap<string, string>>(new Map())
 
   // Plain derived reads (not memos): they stay correct under every solid-js
   // build and the lists are small enough to filter per render.
@@ -100,6 +104,19 @@ export function createPane(side: PaneSide, context: LoadContext): PaneStore {
   const atDrives = () => path() === ""
 
   const clampCursor = (index: number, length: number) => Math.min(Math.max(index, 0), Math.max(length - 1, 0))
+
+  const loadGit = async (target: string) => {
+    if (!target) {
+      setGit(new Map())
+      return
+    }
+    try {
+      const result = await context.rpc<GitStatusResult>("gitStatus", { directory: target })
+      setGit(new Map(result.changes.map((change) => [change.path, change.status])))
+    } catch {
+      setGit(new Map())
+    }
+  }
 
   const loadDetails = async (list: FsEntry[]) => {
     const targets = list.slice(0, DETAILS_LIMIT).map((entry) => entry.path)
@@ -136,6 +153,7 @@ export function createPane(side: PaneSide, context: LoadContext): PaneStore {
         setHistoryIndex(stack.length - 1)
       }
       void loadDetails(result.entries)
+      void loadGit(next)
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
     } finally {
@@ -228,6 +246,8 @@ export function createPane(side: PaneSide, context: LoadContext): PaneStore {
     canBack: () => historyIndex() > 0,
     canForward: () => historyIndex() < history().length - 1,
     atDrives,
+    git,
+    gitStatusOf: (path: string) => git().get(path),
     load,
     cd,
     up,

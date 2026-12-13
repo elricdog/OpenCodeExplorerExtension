@@ -83,6 +83,13 @@ export function Pane(props: PaneProps) {
                 <span class="exp-col-name">
                   <span class="exp-row-icon">{entry.type === "directory" ? "📁" : "📄"}</span>
                   {entry.name}
+                  <Show when={store.gitStatusOf(entry.path)}>
+                    {(status) => (
+                      <span class={`exp-git-marker exp-git-${status()}`} title={status()}>
+                        {status() === "modified" ? "M" : status() === "added" ? "A" : status() === "deleted" ? "D" : status() === "untracked" ? "U" : "R"}
+                      </span>
+                    )}
+                  </Show>
                 </span>
                 <span class="exp-col-size">{entry.type === "file" && detail() ? formatSize(detail()!.size) : ""}</span>
                 <span class="exp-col-date">{detail() ? formatDate(detail()!.mtimeMs) : ""}</span>

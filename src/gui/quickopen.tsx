@@ -1,0 +1,112 @@
+import { For, Show, createEffect, createSignal } from "solid-js"
+import { usePlugin } from "@opencode/plugin/gui"
+import { Explorer } from "../rpc.js"
+import type { ProjectFilesResult } from "../rpc.js"
+import type { definition } from "./definition.js"
+import { viewerTabId } from "./paths.js"
+import type { SessionRef } from "@opencode/plugin/gui"
+
+interface QuickOpenViewProps {
+  session: SessionRef & { directory: string }
+}
+
+/** Subsequence fuzzy match: all query characters appear in order. */
+function fuzzyScore(name: string, query: string): number {
+  if (!query) return 0
+  const lower = name.toLowerCase()
+  let score = 0
+  let cursor = 0
+  for (const char of query.toLowerCase()) {
+    const index = lower.indexOf(char, cursor)
+    if (index < 0) return -1
+    score -= index - cursor
+    cursor = index + 1
+  }
+  return score
+}
+
+const MAX_SHOWN = 50
+
+/** Quick open tab (Ctrl+Shift+O): fuzzy search over the project files. */
+export function QuickOpenView(props: QuickOpenViewProps) {
+  const ctx = usePlugin<typeof definition>()
+  const [query, setQuery] = createSignal("")
+  const [files, setFiles] = createSignal<string[]>([])
+  const [cursor, setCursor] = createSignal(0)
+
+  createEffect(() => {
+    const directory = props.session.directory
+    void (async () => {
+      try {
+        const result = (await ctx.client.rpc(Explorer).projectFiles({ directory })) as ProjectFilesResult
+        setFiles(result.files)
+      } catch {
+        setFiles([])
+      }
+    })()
+  })
+
+  const matches = () => {
+    const text = query().trim()
+    if (!text) return files().slice(0, MAX_SHOWN)
+    const scored: { name: string; score: number }[] = []
+    for (const file of files()) {
+      const score = fuzzyScore(file, text)
+      if (score >= 0) scored.push({ name: file, score })
+    }
+    scored.sort((a, b) => b.score - a.score || a.name.localeCompare(b.name))
+    return scored.slice(0, MAX_SHOWN).map((item) => item.name)
+  }
+
+  const open = (relative: string) => {
+    const absolute = `${props.session.directory.replace(/[\\/]$/, "")}\\${relative.split("/").join("\\")}`
+    ctx.layout.open(`${ctx.id}:${viewerTabId(absolute)}`, props.session, { tab: "select", background: true })
+  }
+
+  const onKeyDown = (event: KeyboardEvent) => {
+    const list = matches()
+    if (event.key === "ArrowDown") {
+      event.preventDefault()
+      setCursor((value) => Math.min(value + 1, list.length - 1))
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault()
+      setCursor((value) => Math.max(value - 1, 0))
+    } else if (event.key === "Enter") {
+      event.preventDefault()
+      const name = list[cursor()]
+      if (name) open(name)
+    }
+  }
+
+  return (
+    <div class="exp-quickopen" onKeyDown={onKeyDown}>
+      <input
+        class="exp-search-input"
+        type="text"
+        value={query()}
+        placeholder={ctx.t("quickopen.placeholder")}
+        onInput={(event) => {
+          setQuery(event.currentTarget.value)
+          setCursor(0)
+        }}
+      />
+      <div class="exp-quickopen-list">
+        <For each={matches()}>
+          {(name, index) => (
+            <div
+              class="exp-quickopen-row"
+              classList={{ cursor: index() === cursor() }}
+              onClick={() => open(name)}
+              onMouseEnter={() => setCursor(index())}
+            >
+              {name}
+            </div>
+          )}
+        </For>
+        <Show when={matches().length === 0}>
+          <div class="exp-search-status">{ctx.t("search.empty")}</div>
+        </Show>
+      </div>
+    </div>
+  )
+}

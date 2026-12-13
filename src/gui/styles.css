@@ -343,3 +343,137 @@
   margin-left: 8px;
   opacity: 0.8;
 }
+
+/* Git markers. */
+
+.exp-git-marker {
+  margin-left: 6px;
+  padding: 0 4px;
+  border-radius: 3px;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.exp-git-modified {
+  background: rgba(214, 182, 60, 0.25);
+  color: #d6b63c;
+}
+
+.exp-git-added {
+  background: rgba(106, 190, 90, 0.25);
+  color: #6abe5a;
+}
+
+.exp-git-deleted {
+  background: rgba(217, 83, 79, 0.25);
+  color: #d9534f;
+}
+
+.exp-git-untracked {
+  background: rgba(128, 128, 128, 0.25);
+}
+
+.exp-git-renamed {
+  background: rgba(90, 156, 214, 0.25);
+  color: #5a9cd6;
+}
+
+/* Search and quick open. */
+
+.exp-search,
+.exp-quickopen {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  gap: 4px;
+  padding: 4px;
+}
+
+.exp-search-bar {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.exp-search-input {
+  flex: 1;
+  min-width: 0;
+  padding: 3px 6px;
+  font-size: 12px;
+}
+
+.exp-search-toggle {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.exp-search-results,
+.exp-quickopen-list {
+  flex: 1;
+  overflow-y: auto;
+}
+
+.exp-search-group {
+  margin-bottom: 6px;
+}
+
+.exp-search-file {
+  display: flex;
+  justify-content: space-between;
+  padding: 2px 6px;
+  font-weight: 600;
+  font-size: 11px;
+  background: var(--hover, rgba(128, 128, 128, 0.08));
+  border-radius: 3px;
+}
+
+.exp-search-count {
+  opacity: 0.6;
+}
+
+.exp-search-match {
+  display: flex;
+  gap: 6px;
+  padding: 1px 6px 1px 14px;
+  cursor: pointer;
+  font-size: 11px;
+}
+
+.exp-search-match:hover {
+  background: var(--hover, rgba(128, 128, 128, 0.12));
+}
+
+.exp-search-line {
+  opacity: 0.5;
+  min-width: 30px;
+  text-align: right;
+}
+
+.exp-search-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono, monospace);
+}
+
+.exp-search-status {
+  padding: 4px 6px;
+  font-size: 11px;
+  opacity: 0.7;
+}
+
+.exp-quickopen-row {
+  padding: 2px 8px;
+  cursor: pointer;
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.exp-quickopen-row.cursor {
+  background: var(--selection, rgba(74, 144, 217, 0.25));
+}

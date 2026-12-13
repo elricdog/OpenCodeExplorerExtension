@@ -6,6 +6,7 @@ import { createPane, type PaneStore } from "./paneState.js"
 import { Pane } from "./pane.js"
 import { QuickView } from "./quickview.js"
 import { opCopy, opDelete, opMkdir, opMove } from "./ops.js"
+import { viewerTabId } from "./paths.js"
 import { Explorer } from "../rpc.js"
 import type { definition } from "./definition.js"
 import type { FsEntry } from "../rpc.js"
@@ -71,7 +72,7 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
       void current().cd(entry)
       return
     }
-    ctx.layout.open(`${ctx.id}:view:${encodeURIComponent(entry.path)}`, props.session, {
+    ctx.layout.open(`${ctx.id}:${viewerTabId(entry.path)}`, props.session, {
       tab: "select",
       background: true,
     })

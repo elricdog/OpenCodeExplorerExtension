@@ -3,32 +3,12 @@ import { Command, MenuItem, Panel, Style, type PanelTab, type Plugin, type Sessi
 import { Explorer } from "../rpc.js"
 import { definition } from "./definition.js"
 import { ManagerView } from "./manager.js"
+import { SearchView } from "./search.js"
+import { QuickOpenView } from "./quickopen.js"
 import { ViewerHost } from "./viewer/index.js"
 import css from "./styles.css?inline"
 
-const VIEWER_PREFIX = "view:"
-
-function basenameOf(path: string): string {
-  return path.split(/[\\/]/).pop() ?? path
-}
-
-function joinPath(directory: string, relative: string): string {
-  const clean = relative.split("/").join("\\")
-  return `${directory.replace(/[\\/]$/, "")}\\${clean}`
-}
-
-export function viewerTabId(path: string): string {
-  return `${VIEWER_PREFIX}${encodeURIComponent(path)}`
-}
-
-export function viewerPathOf(id: string): string | undefined {
-  if (!id.startsWith(VIEWER_PREFIX)) return undefined
-  try {
-    return decodeURIComponent(id.slice(VIEWER_PREFIX.length))
-  } catch {
-    return undefined
-  }
-}
+import { basenameOf, joinPath, viewerPathOf, viewerTabId } from "./paths.js"
 
 interface OpenFileEvent {
   path: string
@@ -50,6 +30,22 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
     closable: "compact",
   }
 
+  const searchTab: PanelTab = {
+    id: "search",
+    get title() {
+      return ctx.t("tab.search")
+    },
+    closable: "compact",
+  }
+
+  const quickOpenTab: PanelTab = {
+    id: "quickopen",
+    get title() {
+      return ctx.t("tab.quickopen")
+    },
+    closable: "compact",
+  }
+
   const toggleFiles = () => {
     const session = ctx.sessions.current()
     if (!session) {
@@ -66,8 +62,18 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
     id: "files",
     region: "side",
     wide: true,
-    list: (input) => (input.open.includes("files") ? [filesTab] : []),
-    render: (props) => <ManagerView session={props.session} />,
+    list: (input) =>
+      input.open.flatMap((id) =>
+        id === "files" ? [filesTab] : id === "search" ? [searchTab] : id === "quickopen" ? [quickOpenTab] : [],
+      ),
+    render: (props) =>
+      props.tab.id === "search" ? (
+        <SearchView session={props.session} />
+      ) : props.tab.id === "quickopen" ? (
+        <QuickOpenView session={props.session} />
+      ) : (
+        <ManagerView session={props.session} />
+      ),
     enter: () => window.dispatchEvent(new CustomEvent("opencode-explorer:focus")),
   })
 
@@ -105,6 +111,39 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
     run: () => toggleFiles(),
   }))
 
+  const toggleTab = (tab: string) => {
+    const session = ctx.sessions.current()
+    if (!session) {
+      ctx.toast.show({ title: ctx.t("toast.noSession") })
+      return
+    }
+    const key = tabKey(tab)
+    if (ctx.layout.state(key, session) === "visible") ctx.layout.close(key, session)
+    else ctx.layout.open(key, session, { tab: "select", background: true })
+  }
+
+  ctx.add(Command, (): Command => ({
+    id: "search",
+    get title() {
+      return ctx.t("command.search")
+    },
+    keywords: "search find content grep text",
+    section: "session",
+    bind: "mod+shift+f",
+    run: () => toggleTab("search"),
+  }))
+
+  ctx.add(Command, (): Command => ({
+    id: "quick-open",
+    get title() {
+      return ctx.t("command.quickopen")
+    },
+    keywords: "quick open file goto fuzzy",
+    section: "session",
+    bind: "mod+shift+o",
+    run: () => toggleTab("quickopen"),
+  }))
+
   // Items in the side panel's + menu.
   ctx.add(MenuItem, (): SessionPanelMenuItem => {
     const session = ctx.sessions.current()
@@ -116,6 +155,32 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
       keybind: `${ctx.id}.files`,
       opened: !!session && ctx.layout.state(tabKey("files"), session) !== "closed",
       run: () => toggleFiles(),
+    }
+  })
+
+  ctx.add(MenuItem, (): SessionPanelMenuItem => {
+    const session = ctx.sessions.current()
+    return {
+      menu: "session.panel",
+      id: "search",
+      title: ctx.t("menu.search"),
+      icon: "magnifying-glass",
+      keybind: `${ctx.id}.search`,
+      opened: !!session && ctx.layout.state(tabKey("search"), session) !== "closed",
+      run: () => toggleTab("search"),
+    }
+  })
+
+  ctx.add(MenuItem, (): SessionPanelMenuItem => {
+    const session = ctx.sessions.current()
+    return {
+      menu: "session.panel",
+      id: "quick-open",
+      title: ctx.t("menu.quickopen"),
+      icon: "magnifying-glass-menu",
+      keybind: `${ctx.id}.quick-open`,
+      opened: !!session && ctx.layout.state(tabKey("quickopen"), session) !== "closed",
+      run: () => toggleTab("quickopen"),
     }
   })
 

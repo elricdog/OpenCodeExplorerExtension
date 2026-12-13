@@ -15,6 +15,11 @@ import {
   type FsReadBytesResult,
   type FsReadTextResult,
   type FsStatResult,
+  type GitChange,
+  type GitStatusResult,
+  type ProjectFilesResult,
+  type SearchInFilesResult,
+  type SearchMatch,
 } from "./rpc.js"
 
 const execFileAsync = promisify(execFile)
@@ -554,6 +559,265 @@ async function batchTransfer(
   }
 }
 
+// --- Content search (searchInFiles) ------------------------------------------
+
+const SEARCH_RESULT_LIMIT = 500
+const SEARCH_FILE_LIMIT = 5000
+const SEARCH_MAX_FILE_BYTES = 2 * 1024 * 1024
+const SEARCH_CONCURRENCY = 8
+const SEARCH_MATCHES_PER_LINE = 20
+const SEARCH_MATCHES_PER_FILE = 200
+const SEARCH_PREVIEW_CHARS = 300
+
+interface SearchFileTask {
+  absolute: string
+  relative: string
+}
+
+/**
+ * Searches `query` inside the text files of `directory` (depth-first walk
+ * skipping IGNORED_DIRECTORIES). Binaries (NUL) and huge files are skipped.
+ * Never throws: problems come back as a readable `error`.
+ */
+async function searchInFilesImpl(input: {
+  query?: string
+  directory?: string
+  isRegex?: boolean
+  caseSensitive?: boolean
+  maxResults?: number
+}): Promise<SearchInFilesResult> {
+  const base: SearchInFilesResult = { results: [], scanned: 0, truncated: false }
+  const query = typeof input.query === "string" ? input.query : ""
+  const directory = typeof input.directory === "string" ? input.directory : ""
+  if (!query.trim()) return { ...base, error: "Empty query." }
+  if (!directory) return { ...base, error: "No directory given." }
+
+  try {
+    const stats = await fs.stat(directory)
+    if (!stats.isDirectory()) return { ...base, error: "Not a directory." }
+  } catch (error) {
+    return { ...base, error: fsErrorMessage(error) }
+  }
+
+  const caseSensitive = input.caseSensitive === true
+  const isRegex = input.isRegex === true
+  let regex: RegExp | undefined
+  if (isRegex) {
+    try {
+      regex = new RegExp(query, caseSensitive ? "" : "i")
+    } catch {
+      return { ...base, error: "Invalid regular expression." }
+    }
+  }
+  const needle = caseSensitive ? query : query.toLowerCase()
+  const limit =
+    input.maxResults === undefined || !Number.isFinite(input.maxResults)
+      ? SEARCH_RESULT_LIMIT
+      : Math.min(Math.max(Math.trunc(input.maxResults), 1), SEARCH_RESULT_LIMIT)
+
+  // Collect candidate files (iterative walk, with a limit).
+  const files: SearchFileTask[] = []
+  let walkTruncated = false
+  const queue: Array<{ dir: string; rel: string }> = [{ dir: directory, rel: "" }]
+  while (queue.length > 0 && !walkTruncated) {
+    const { dir, rel } = queue.shift()!
+    let dirents: DirentLike[]
+    try {
+      dirents = (await fs.readdir(dir, { withFileTypes: true })) as DirentLike[]
+    } catch {
+      continue
+    }
+    for (const dirent of dirents) {
+      if (dirent.isDirectory()) {
+        if (IGNORED_DIRECTORIES.has(dirent.name)) continue
+        queue.push({ dir: path.join(dir, dirent.name), rel: rel ? `${rel}/${dirent.name}` : dirent.name })
+      } else if (dirent.isFile()) {
+        files.push({ absolute: path.join(dir, dirent.name), relative: rel ? `${rel}/${dirent.name}` : dirent.name })
+        if (files.length >= SEARCH_FILE_LIMIT) {
+          walkTruncated = true
+          break
+        }
+      }
+    }
+  }
+
+  // Explore files with bounded concurrency and stop when needed.
+  const results: SearchMatch[] = []
+  let scanned = 0
+  let stop = false
+  let next = 0
+  const worker = async (): Promise<void> => {
+    while (next < files.length && !stop) {
+      const task = files[next]
+      next += 1
+      scanned += 1
+      try {
+        const stats = await fs.stat(task.absolute)
+        if (!stats.isFile() || stats.size === 0 || stats.size > SEARCH_MAX_FILE_BYTES) continue
+        const handle = await fs.open(task.absolute, "r")
+        let text: string
+        try {
+          const buffer = Buffer.alloc(Math.min(stats.size, SEARCH_MAX_FILE_BYTES))
+          const { bytesRead } = await handle.read(buffer, 0, buffer.length, 0)
+          const chunk = buffer.subarray(0, bytesRead)
+          if (containsNul(chunk)) continue
+          text = new TextDecoder("utf-8", { fatal: false }).decode(chunk)
+          // A leading BOM would shift the columns of the first line.
+          if (text.charCodeAt(0) === 0xfeff) text = text.slice(1)
+        } finally {
+          await handle.close()
+        }
+        const lines = text.split("\n")
+        let fileMatches = 0
+        for (let index = 0; index < lines.length && fileMatches < SEARCH_MATCHES_PER_FILE; index += 1) {
+          const raw = lines[index]
+          const line = raw.endsWith("\r") ? raw.slice(0, -1) : raw
+          const haystack = caseSensitive ? line : line.toLowerCase()
+          const spans: Array<{ start: number; end: number }> = []
+          if (regex) {
+            const global = new RegExp(regex.source, regex.flags.includes("g") ? regex.flags : `${regex.flags}g`)
+            let match: RegExpExecArray | null
+            while ((match = global.exec(line)) !== null && spans.length < SEARCH_MATCHES_PER_LINE) {
+              if (match[0].length === 0) {
+                global.lastIndex += 1
+                continue
+              }
+              spans.push({ start: match.index, end: match.index + match[0].length })
+            }
+          } else {
+            let cursor = haystack.indexOf(needle)
+            while (cursor >= 0 && spans.length < SEARCH_MATCHES_PER_LINE) {
+              spans.push({ start: cursor, end: cursor + needle.length })
+              cursor = haystack.indexOf(needle, cursor + needle.length)
+            }
+          }
+          for (const span of spans) {
+            if (results.length >= limit) {
+              stop = true
+              break
+            }
+            const preview = line.length > SEARCH_PREVIEW_CHARS ? line.slice(0, SEARCH_PREVIEW_CHARS) : line
+            results.push({
+              path: task.absolute,
+              relative: task.relative,
+              line: index + 1,
+              column: span.start + 1,
+              text: preview,
+              matchStart: Math.min(span.start, preview.length),
+              matchEnd: Math.min(span.end, preview.length),
+            })
+            fileMatches += 1
+          }
+          if (stop) break
+        }
+      } catch {
+        // Unreadable file: continue with the next one.
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(SEARCH_CONCURRENCY, files.length) }, () => worker()))
+
+  results.sort((a, b) => {
+    const byPath = a.relative.localeCompare(b.relative, undefined, { sensitivity: "base" })
+    return byPath !== 0 ? byPath : a.line - b.line || a.column - b.column
+  })
+
+  return {
+    results,
+    scanned,
+    truncated: walkTruncated || stop || next < files.length,
+  }
+}
+
+// --- Flat project file list (projectFiles) ------------------------------------
+
+const PROJECT_FILES_LIMIT = 10_000
+
+/** Walks `directory` and returns a flat list of relative file paths. */
+async function projectFilesImpl(directory: string, maxFiles?: number): Promise<ProjectFilesResult> {
+  const limit =
+    maxFiles === undefined || !Number.isFinite(maxFiles)
+      ? PROJECT_FILES_LIMIT
+      : Math.min(Math.max(Math.trunc(maxFiles), 1), PROJECT_FILES_LIMIT)
+  const files: string[] = []
+  let truncated = false
+  const queue: Array<{ dir: string; rel: string }> = [{ dir: directory, rel: "" }]
+  while (queue.length > 0 && !truncated) {
+    const { dir, rel } = queue.shift()!
+    let dirents: DirentLike[]
+    try {
+      dirents = (await fs.readdir(dir, { withFileTypes: true })) as DirentLike[]
+    } catch {
+      continue
+    }
+    for (const dirent of dirents) {
+      if (dirent.isDirectory()) {
+        if (IGNORED_DIRECTORIES.has(dirent.name)) continue
+        queue.push({ dir: path.join(dir, dirent.name), rel: rel ? `${rel}/${dirent.name}` : dirent.name })
+      } else if (dirent.isFile()) {
+        files.push(rel ? `${rel}/${dirent.name}` : dirent.name)
+        if (files.length >= limit) {
+          truncated = true
+          break
+        }
+      }
+    }
+  }
+  files.sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }))
+  return { files, truncated }
+}
+
+// --- Git integration (gitStatus) ------------------------------------------------
+
+const GIT_STATUS_LIMIT = 2000
+
+/** Maps a porcelain XY code to a change status. */
+function gitStatusOf(x: string, y: string): GitChange["status"] | undefined {
+  if (x === "?" && y === "?") return "untracked"
+  if (x === "R" || y === "R") return "renamed"
+  if (x === "A" || y === "A") return "added"
+  if (x === "D" || y === "D") return "deleted"
+  if (x === "M" || y === "M" || x === "T" || y === "T") return "modified"
+  return undefined
+}
+
+/** Lists the working-tree changes of the repository containing `directory`. */
+async function gitStatusImpl(directory: string): Promise<GitStatusResult> {
+  try {
+    // Porcelain paths are relative to the repository root; resolve it once so
+    // the GUI can match entries by absolute path.
+    const { stdout: toplevel } = await execFileAsync("git", ["-C", directory, "rev-parse", "--show-toplevel"], {
+      timeout: 10_000,
+      windowsHide: true,
+    })
+    const root = toplevel.trim()
+    const { stdout } = await execFileAsync(
+      "git",
+      ["-C", directory, "status", "--porcelain", "--untracked-files=all"],
+      { timeout: 10_000, windowsHide: true, maxBuffer: 4 * 1024 * 1024 },
+    )
+    const changes: GitChange[] = []
+    for (const line of stdout.split(/\r?\n/)) {
+      if (line.length < 4) continue
+      const x = line[0]
+      const y = line[1]
+      const status = gitStatusOf(x, y)
+      if (!status) continue
+      let file = line.slice(3)
+      // Renames come as "old -> new"; keep the new path.
+      const arrow = file.indexOf(" -> ")
+      if (arrow >= 0) file = file.slice(arrow + 4)
+      if (file.startsWith('"') && file.endsWith('"')) file = file.slice(1, -1)
+      changes.push({ path: toSlashPath(path.join(root, file)), status })
+      if (changes.length >= GIT_STATUS_LIMIT) break
+    }
+    return { changes }
+  } catch (error) {
+    // Not a repository (or git missing): no markers, no error spam.
+    return { changes: [] }
+  }
+}
+
 export default Plugin.define({
   id: "explorer",
   async setup(ctx) {
@@ -612,6 +876,24 @@ export default Plugin.define({
           overwrite?: boolean
         }
         return batchTransfer(Array.isArray(sources) ? sources : [], destDir ?? "", overwrite === true, true)
+      },
+      searchInFiles: async (input) => {
+        const { query, directory, isRegex, caseSensitive, maxResults } = (input ?? {}) as {
+          query?: string
+          directory?: string
+          isRegex?: boolean
+          caseSensitive?: boolean
+          maxResults?: number
+        }
+        return searchInFilesImpl({ query, directory, isRegex, caseSensitive, maxResults })
+      },
+      projectFiles: async (input) => {
+        const { directory, maxFiles } = (input ?? {}) as { directory?: string; maxFiles?: number }
+        return projectFilesImpl(directory ?? "", maxFiles)
+      },
+      gitStatus: async (input) => {
+        const { directory } = (input ?? {}) as { directory?: string }
+        return gitStatusImpl(directory ?? "")
       },
     })
 
