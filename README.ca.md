@@ -13,7 +13,7 @@ irm https://raw.githubusercontent.com/elricdog/OpenCodeExplorerExtension/main/in
 curl -fsSL https://raw.githubusercontent.com/elricdog/OpenCodeExplorerExtension/main/install.sh | bash
 ```
 
-Prefereixes una IA? [Enganxa-li aquesta instrucció](install.ca.md#instal·lació-en-una-comanda-recomanat).
+Prefereixes una IA? [Enganxa-li aquesta instrucció](install.ca.md#installació-en-una-comanda-recomanat).
 
 OpenCode Explorer és un **gestor dual-panell de fitxers** per OpenCode Desktop (i rebrands com el SMIOpenCode), en l'estil de Total Commander i Midnight Commander: dos panells independents amb cursor i selecció múltiple, teclat estilo Total Commander, operacions de fitxers (copiar, moure, reanomenar, crear carpeta, eliminar), visors de fitxers de alt nivell (codi, Markdown, imatge, CSV, JSON, binari) i tools per l'agent d'IA — tot dins del panell lateral de l'app.
 
