@@ -122,8 +122,8 @@ const SECTIONS: HelpSection[] = [
     title: { en: "Git", ca: "Git", es: "Git" },
     text: {
       en: "Changed files are marked in both panes (M modified, A added, D deleted, U untracked, R renamed). The context menu shows the unified diff against HEAD and can stage/unstage.",
-      ca: "Els fitxers canviats es marquen als dos panells (M modificat, A afegit, D eliminat, U no seguit, R reanomenat). El menú contextual mostra el diff unificat contra HEAD i pot escenar/desescenar.",
-      es: "Los archivos cambiados se marcan en ambos paneles (M modificado, A añadido, D eliminado, U no seguido, R renombrado). El menú contextual muestra el diff unificado contra HEAD y puede escalar/desescalar.",
+      ca: "Els fitxers canviats es marquen als dos panells (M modificat, A afegit, D eliminat, U no seguit, R reanomenat). El menú contextual mostra el diff unificat contra HEAD i pot stage/unstage.",
+      es: "Los archivos cambiados se marcan en ambos paneles (M modificado, A añadido, D eliminado, U no seguido, R renombrado). El menú contextual muestra el diff unificado contra HEAD y puede stage/unstage.",
     },
   },
   {
