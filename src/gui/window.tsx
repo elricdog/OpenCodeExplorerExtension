@@ -199,7 +199,7 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
         : undefined
     const session = target ?? fallback
     if (!session) return
-    ctx.layout.open(viewerTabId(joinPath(data.directory, data.path)), session, {
+    ctx.layout.open(`${ctx.id}:${viewerTabId(joinPath(data.directory, data.path))}`, session, {
       tab: "select",
       background: true,
     })

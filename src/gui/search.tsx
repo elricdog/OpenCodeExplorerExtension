@@ -54,7 +54,7 @@ export function SearchView(props: SearchViewProps) {
   }
 
   const open = (match: SearchMatch) => {
-    ctx.layout.open(viewerTabId(match.path), props.session, { tab: "select", background: true })
+    ctx.layout.open(`${ctx.id}:${viewerTabId(match.path)}`, props.session, { tab: "select", background: true })
   }
 
   const groups = () => (result() ? groupByFile(result()!.results) : [])

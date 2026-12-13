@@ -1,0 +1,77 @@
+# OpenCode Explorer
+
+[English](README.md) · **Català**
+📥 [**Guia d'instal·lació**](install.ca.md) — poses-ho en marxa a OpenCode Desktop en minuts, sense marketplace
+
+OpenCode Explorer és un **gestor dual-panell de fitxers** per OpenCode Desktop (i rebrands com el SMIOpenCode), en l'estil de Total Commander i Midnight Commander: dos panells independents amb cursor i selecció múltiple, teclat estilo Total Commander, operacions de fitxers (copiar, moure, reanomenar, crear carpeta, eliminar), visors de fitxers de alt nivell (codi, Markdown, imatge, CSV, JSON, binari) i tools per l'agent d'IA — tot dins del panell lateral de l'app.
+
+Tot s'executa localment: els fitxers es llegeixen a través de l'API del servidor OpenCode. El plugin no usa serveis externs i no necessita claus d'API, comptes ni subscripcions.
+
+## Captures de pantalla
+
+| **Visor de codi** — el panell del visor obre un fitxer en la seva pestanya: numeració de línies, ressaltat de sintaxi i barra d'informació (llenguatge, línies, codificació, mida). La barra de pestanyes també manté la pestanya Fitxers. |
+| --- |
+| ![Visor de codi](docs/screenshots/02-viewer.png) |
+
+## 1. Resum de funcions
+
+| Àmbit | Què fa |
+| --- | --- |
+| Panells duals | Dos llistats independents (esq./dret.) de qualsevol carpeta o unitat; el panell actiu queda ressaltat; `Tab` els alterna |
+| Llistat | Columnes estilo Total Commander (nom, mida, data), carpetes primer, marcadors de canvis git (M/A/D/U/R), interruptor de fitxers ocults a settings |
+| Cursor i selecció | Cursor amb fletxes/PgUp/PgDn/Home/End; `Espai`/`Ins` marca la selecció i baixa; `Ctrl+A` marca tot; `Ctrl`/`Shift`+clic per selecció puntual/rang; salt per nom en escriure |
+| Navegació | `Enter` obre (la carpeta hi entra, el fitxer s'obre al visor), `Retrocés` puja, historial per panell (`Alt+←`/`Alt+→`), llista d'unitats, botons d'inici i pujar, barra de camí editable |
+| Filtre ràpid | Filtra incremental per panell (caixa «Filtre…»); `Esc` el neteja |
+| Operacions de fitxers | `F5` copia a l'altre panell, `F6` mou a l'altre panell (reanomena si és la mateixa carpeta), `F7` nova carpeta, `F8`/`Supr` elimina — sempre darrere del diàleg de confirmació natiu de l'app, amb resultats per element |
+| Vista ràpida | `F3` commuta una franja de previsualització sota els panells: capçalera de text o miniatura d'imatge de l'element del cursor |
+| Visors | Una pestanya per fitxer obert: codi/text (numeració + ressaltat), Markdown (GFM, sanititzat), imatge (ajust/100%), CSV/TSV (taula), JSON (bonificat), binari (abocament hex amb panell ASCII) |
+| Cerca | `Ctrl+Shift+F`: cerca de contingut al projecte (plana, regex, sensibilitat a majúscules) amb grups per fitxer i previsualitzacions ressaltades; el clic obre el fitxer |
+| Obertura ràpida | `Ctrl+Shift+O`: cerca difusa sobre els fitxers del projecte |
+| Git | Marcadors de canvis als dos panells des de `git status`; la revisió pròpia de l'app continua disponible per als diffs |
+| Tools d'agent | `project_tree` (arbre compacte del projecte) i `open_file` (obre un fitxer al panell del visor, línia opcional) |
+| Comandes | `Ctrl+Shift+E` commuta el panell de fitxers; `Ctrl+Shift+F` cerca; `Ctrl+Shift+O` obertura ràpida; totes també al menú **+** del panell i reassignables a Settings › Shortcuts |
+| Settings | Pàgina pròpia: fitxers ocults, editor extern, carpeta d'inici, mida de lletra del visor i ajust de línia |
+| Idiomes | Anglès i català, seguint l'idioma de l'app |
+
+## 2. Stack tecnològic
+
+| Aspecte | Elecció |
+| --- | --- |
+| Llenguatge | TypeScript 5.6 |
+| GUI | Solid JS, a través de l'API experimental `@opencode/plugin/gui` (pinjada a 2.5.1) |
+| Servidor | API de servidor `@opencode/plugin`: tools d'agent + mètodes RPC |
+| Build | Vite 7 amb el preset `gui()` de `@opencode/plugin/gui/vite` |
+| Markdown | `marked` + `DOMPurify` |
+| Ressaltat de sintaxi | Tokenitzador propi de regles enganxades (~zero dependències pesades) |
+| Accés a fitxers | RPC de servidor (`fsList`, `fsStat`, `fsReadText`, `fsReadBytes`, `fsDetails`, `fsCopy`, `fsMove`, `fsDelete`, `fsMkdir`, `fsRename`, `searchInFiles`, `projectFiles`, `gitStatus`): la finestra GUI no té accés directe al sistema de fitxers |
+
+L'estructura del projecte i el contracte RPC són els mateixos que el README en anglès (seccions 3 i 4).
+
+## 3. Construir des del codi font
+
+Requisits: Node.js ≥ 20 i npm.
+
+```
+npm install
+npm run build        # compila dist/gui-experimental.cjs
+npm run watch        # build en mode watch (recarrega el plugin en calent)
+npm run typecheck    # tsc --noEmit
+npm test             # testos unitaris vitest
+```
+
+El repo inclou el **bundle GUI preconstruït**, així que després de `npm install` el plugin funciona sense construir. Recompila (`npm run build`) després de canviar qualsevol cosa sota `src/`.
+
+## 4. Dependencies de tercers i llicències
+
+Totes les dependències són lliures i de codi obert: `@opencode/plugin` 2.5.1 (MIT), `marked` 18 (MIT), `DOMPurify` 3 (MPL-2.0 OR Apache-2.0), `solid-js` 1.9 (MIT, proveït per l'app), `vite` + `vite-plugin-solid` (dev, MIT), `typescript` 5.6 (dev, Apache-2.0), `vitest` 3 (dev, MIT).
+
+## 5. Notes i limitacions
+
+- L'API GUI (`@opencode/plugin/gui`) és **experimental** i pot canviar entre versions de l'app; la dependència està pinjada a 2.5.1.
+- Els visors tallen fitxers molt grans (codi 3000 línies, CSV 1000 files, hex 64 KiB).
+- Eliminar és **permanent** (sense paperera), sempre darrere d'un diàleg de confirmació.
+- La cerca de contingut salta binaris i fitxers enormes; els resultats tenen límit.
+
+## Llicència
+
+MIT — vegeu [LICENSE](LICENSE).

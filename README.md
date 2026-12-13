@@ -1,0 +1,143 @@
+# OpenCode Explorer
+
+**English** · [Català](README.ca.md)
+📥 [**Install guide**](install.md) — get it running in OpenCode Desktop in minutes, no marketplace needed
+
+OpenCode Explorer is a **dual-pane file manager** for OpenCode Desktop (and rebrands like SMIOpenCode), in the spirit of Total Commander and Midnight Commander: two independent panes with cursors and multi-selection, a Total Commander-style keyboard, file operations (copy, move, rename, mkdir, delete), high-level file viewers (code, Markdown, image, CSV, JSON, binary) and tools for the AI agent — all inside the app's side panel.
+
+Everything runs locally: files are read through the OpenCode server API. The plugin uses no external services and needs no API keys, accounts or subscriptions.
+
+## Screenshots
+
+| **Code viewer** — the viewer panel opens a file in its own tab: line numbers, syntax highlighting and an info bar (language, lines, encoding, size). The tab strip also keeps the Files tab. |
+| --- |
+| ![Code viewer](docs/screenshots/02-viewer.png) |
+
+## 1. Feature overview
+
+| Area | What it does |
+| --- | --- |
+| Dual panes | Two independent listings (left/right) of any folder or drive; the active pane is highlighted; `Tab` switches between them |
+| Listing | Total Commander-style columns (name, size, date), directories first, git change markers (M/A/D/U/R), hidden-files toggle in settings |
+| Cursor & selection | Arrow/PgUp/PgDn/Home/End cursor; `Space`/`Ins` toggles selection and steps down; `Ctrl+A` selects all; `Ctrl`/`Shift`+click for point/range selection; type-ahead jumps by name |
+| Navigation | `Enter` opens (folder descends, file opens in the viewer), `Backspace` goes up, per-pane history (`Alt+←`/`Alt+→`), drive list, home and up buttons, editable path bar |
+| Quick filter | Per-pane incremental filter (`Filtre…` box); `Esc` clears it |
+| File operations | `F5` copy to the other pane, `F6` move to the other pane (rename when it is the same folder), `F7` new folder, `F8`/`Del` delete — always behind the app's native confirmation dialog, with per-item results |
+| Quick view | `F3` toggles a preview strip under the panes: text head or image thumbnail of the cursor entry |
+| Viewers | One tab per open file: code/text (line numbers + highlighting), Markdown (GFM, sanitized), image (fit/100% zoom), CSV/TSV (table), JSON (pretty-printed), binary (hex dump with ASCII pane) |
+| Search | `Ctrl+Shift+F`: content search over the project (plain, regex, case-sensitive) with per-file groups and highlighted previews; click opens the file |
+| Quick open | `Ctrl+Shift+O`: fuzzy search over the project's files |
+| Git | Change markers in both panes from `git status`; the app's own review stays available for diffs |
+| Agent tools | `project_tree` (compact project tree) and `open_file` (opens a file in the viewer panel, optional line) |
+| Commands | `Ctrl+Shift+E` toggles the Files panel; `Ctrl+Shift+F` search; `Ctrl+Shift+O` quick open; all also in the panel's **+** menu and reassignable in Settings › Shortcuts |
+| Settings | Own page: hidden files, external editor, home folder, viewer font size and word wrap |
+| Languages | English and Catalan, following the app language |
+
+## 2. Technology stack
+
+| Concern | Choice |
+| --- | --- |
+| Language | TypeScript 5.6 |
+| GUI | Solid JS, through the experimental `@opencode/plugin/gui` API (pinned to 2.5.1) |
+| Server | `@opencode/plugin` server API: agent tools + RPC methods |
+| Build | Vite 7 with the `gui()` preset of `@opencode/plugin/gui/vite` |
+| Markdown | `marked` + `DOMPurify` |
+| Syntax highlighting | Custom sticky-rule tokenizer (~zero heavy dependencies) |
+| File access | Server RPC (`fsList`, `fsStat`, `fsReadText`, `fsReadBytes`, `fsDetails`, `fsCopy`, `fsMove`, `fsDelete`, `fsMkdir`, `fsRename`, `searchInFiles`, `projectFiles`, `gitStatus`): the GUI window has no direct filesystem access |
+
+### Project structure
+
+```
+OpenCodeExplorerExtension/
+├── package.json              # exports: "." (server), "./rpc" (contract), "./gui-experimental" (GUI bundle)
+├── vite.config.ts            # gui() preset
+├── tsconfig.json
+├── vitest.config.ts
+├── dist/
+│   └── gui-experimental.cjs  # prebuilt GUI bundle (committed; regenerate with npm run build)
+├── src/
+│   ├── index.ts              # server: agent tools + RPC methods
+│   ├── rpc.ts                # shared RPC contract (schemas)
+│   ├── gui.tsx               # GUI bundle entry
+│   └── gui/
+│       ├── definition.ts     # i18n (en / ca) + preferences store
+│       ├── window.tsx        # setup: panels, commands, menus, settings, RPC event
+│       ├── paths.ts          # path and viewer-tab helpers
+│       ├── manager.tsx       # dual-pane container + keyboard
+│       ├── pane.tsx          # one pane (bar, listing, filter)
+│       ├── paneState.ts      # per-pane reactive state (listing, cursor, selection, history, git)
+│       ├── quickview.tsx     # F3 preview strip
+│       ├── ops.ts            # F5–F8 operations with native dialogs
+│       ├── search.tsx        # content search tab
+│       ├── quickopen.tsx     # quick open tab
+│       ├── viewer/           # viewers: index, kind, highlight, text, markdown, image, table, json, hex
+│       └── styles.css        # styles, injected through the Style registry
+├── test/
+│   ├── paneState.test.ts     # pane logic (listing, selection, history, filter)
+│   └── pure.test.ts          # CSV parsing, highlighting, kind detection
+└── docs/screenshots/
+```
+
+## 3. Building from source
+
+Requirements: Node.js ≥ 20 and npm.
+
+```
+npm install
+npm run build        # compiles dist/gui-experimental.cjs
+npm run watch        # build in watch mode (hot-reloads the plugin in open windows)
+npm run typecheck    # tsc --noEmit
+npm test             # vitest unit tests
+```
+
+The repository ships the **prebuilt GUI bundle**, so after `npm install` the plugin works without building. Rebuild (`npm run build`) after changing anything under `src/`.
+
+## 4. RPC contract
+
+| Method | Purpose | Limits |
+| --- | --- | --- |
+| `fsList` | Drive list or entries of an absolute directory | 2000 entries per directory |
+| `fsStat` | Size, modification time and type of a path | — |
+| `fsReadText` | Text with encoding detection (BOM, strict UTF-8, windows-1252 fallback, NUL → binary) | 2 MiB default, 16 MiB cap |
+| `fsReadBytes` | base64 byte chunk with offset and limit (images, binaries, media) | 256 KiB default, 16 MiB cap |
+| `fsDetails` | Size, dates and attributes of many paths | 2000 paths per call |
+| `fsMkdir` / `fsRename` | Create a folder / rename in place | — |
+| `fsDelete` | Delete files and directories (recursive) | per-item results |
+| `fsCopy` / `fsMove` | Batch copy or move into a destination folder | per-item results, collisions reported |
+| `searchInFiles` | Text search over a directory (plain or regex) | 500 results, 5000 files, 2 MiB per file |
+| `projectFiles` | Flat file list for quick open | 10 000 files |
+| `gitStatus` | Working-tree changes with absolute paths | 2000 changes |
+| `openFile` (event) | The agent asks the GUI to open a project file in the viewer panel | — |
+
+## 5. Third-party dependencies and licences
+
+All dependencies are free and open source.
+
+| Dependency | Version | Licence |
+| --- | --- | --- |
+| `@opencode/plugin` | 2.5.1 (pinned) | MIT |
+| `marked` | 18 | MIT |
+| `DOMPurify` | 3 | MPL-2.0 OR Apache-2.0 |
+| `solid-js` (provided by the host at runtime) | 1.9 | MIT |
+| `vite` + `vite-plugin-solid` (dev) | 7 / 2.11 | MIT |
+| `typescript` (dev) | 5.6 | Apache-2.0 |
+| `vitest` (dev) | 3 | MIT |
+
+## 6. Tests
+
+`npm test` runs the vitest suite:
+
+- `paneState.test.ts` — pane logic: listing, hidden files, filter, cursor clamping, selection, history back/forward, up navigation, error surfacing, detail loading.
+- `pure.test.ts` — CSV/TSV parsing (quotes, escapes), highlighter escaping and token classes, viewer kind detection.
+
+## 7. Notes and limitations
+
+- The GUI API (`@opencode/plugin/gui`) is **experimental** and may change between app versions; the dependency is pinned to 2.5.1. If a future app version breaks the plugin, the fix is usually a version bump.
+- Viewers truncate very large files (code 3000 lines, CSV 1000 rows, hex 64 KiB); use the app's own open action for larger files.
+- Delete is **permanent** (no recycle bin), always behind a confirmation dialog.
+- The Windows drive list shells out to PowerShell once per 30 s (cached); if PowerShell is unavailable it falls back to parallel stat probes.
+- Content search skips binaries and huge files; results are capped.
+
+## License
+
+MIT — see [LICENSE](LICENSE).

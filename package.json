@@ -22,7 +22,6 @@
   "dependencies": {
     "@opencode/plugin": "2.5.1",
     "dompurify": "^3.5.1",
-    "fflate": "^0.8.3",
     "marked": "^18.4.0"
   },
   "devDependencies": {
