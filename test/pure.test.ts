@@ -2,6 +2,26 @@ import { describe, expect, it } from "vitest"
 import { parseLine } from "../src/gui/viewer/table.js"
 import { highlightLine } from "../src/gui/viewer/highlight.js"
 import { extensionOf, kindOf } from "../src/gui/viewer/kind.js"
+import { fuzzyScore } from "../src/gui/quickopen.js"
+
+describe("fuzzyScore", () => {
+  it("matches subsequences with gaps", () => {
+    expect(fuzzyScore("src/manager.tsx", "manager")).toBeDefined()
+    expect(fuzzyScore("src/manager.tsx", "mngr")).toBeDefined()
+    expect(fuzzyScore("src/manager.tsx", "srcmngr")).toBeDefined()
+  })
+
+  it("rejects non-subsequences", () => {
+    expect(fuzzyScore("src/a.ts", "manager")).toBeUndefined()
+    expect(fuzzyScore("readme.md", "xyz")).toBeUndefined()
+  })
+
+  it("ranks tighter matches higher", () => {
+    const tight = fuzzyScore("manager.tsx", "manager")!
+    const gappy = fuzzyScore("src/manager.tsx", "manager")!
+    expect(tight).toBeGreaterThan(gappy)
+  })
+})
 
 describe("parseLine (CSV/TSV)", () => {
   it("splits simple lines", () => {
