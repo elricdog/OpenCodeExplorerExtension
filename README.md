@@ -9,6 +9,18 @@ Everything runs locally: files are read through the OpenCode server API. The plu
 
 ## Screenshots
 
+| **Dual-pane manager** — two independent panes with name/size/date columns, path bar, per-pane history and quick filter; git change markers (here `U` on an untracked file). |
+| --- |
+| ![Dual-pane manager](docs/screenshots/03-manager.png) |
+| **Quick view (F3)** — preview strip under the panes showing the text head of the cursor file. |
+| --- |
+| ![Quick view](docs/screenshots/04-quickview.png) |
+| **Content search (Ctrl+Shift+G)** — matches grouped per file with line numbers and highlighted previews; status bar with match and scanned-file counts. |
+| --- |
+| ![Content search](docs/screenshots/05-search.png) |
+| **Quick open (Ctrl+Shift+U)** — fuzzy search over the project files (`mngr` finds `src/gui/manager.tsx`). |
+| --- |
+| ![Quick open](docs/screenshots/06-quickopen.png) |
 | **Code viewer** — the viewer panel opens a file in its own tab: line numbers, syntax highlighting and an info bar (language, lines, encoding, size). The tab strip also keeps the Files tab. |
 | --- |
 | ![Code viewer](docs/screenshots/02-viewer.png) |
@@ -25,11 +37,11 @@ Everything runs locally: files are read through the OpenCode server API. The plu
 | File operations | `F5` copy to the other pane, `F6` move to the other pane (rename when it is the same folder), `F7` new folder, `F8`/`Del` delete — always behind the app's native confirmation dialog, with per-item results |
 | Quick view | `F3` toggles a preview strip under the panes: text head or image thumbnail of the cursor entry |
 | Viewers | One tab per open file: code/text (line numbers + highlighting), Markdown (GFM, sanitized), image (fit/100% zoom), CSV/TSV (table), JSON (pretty-printed), binary (hex dump with ASCII pane) |
-| Search | `Ctrl+Shift+F`: content search over the project (plain, regex, case-sensitive) with per-file groups and highlighted previews; click opens the file |
-| Quick open | `Ctrl+Shift+O`: fuzzy search over the project's files |
+| Search | `Ctrl+Shift+G`: content search over the project (plain, regex, case-sensitive) with per-file groups and highlighted previews; click opens the file |
+| Quick open | `Ctrl+Shift+U`: fuzzy search over the project's files |
 | Git | Change markers in both panes from `git status`; the app's own review stays available for diffs |
 | Agent tools | `project_tree` (compact project tree) and `open_file` (opens a file in the viewer panel, optional line) |
-| Commands | `Ctrl+Shift+E` toggles the Files panel; `Ctrl+Shift+F` search; `Ctrl+Shift+O` quick open; all also in the panel's **+** menu and reassignable in Settings › Shortcuts |
+| Commands | `Ctrl+Shift+E` toggles the Files panel; `Ctrl+Shift+G` search; `Ctrl+Shift+U` quick open (the app owns `Ctrl+Shift+F`/`Ctrl+Shift+O`/`Ctrl+Shift+P`); all also in the panel's **+** menu and reassignable in Settings › Shortcuts |
 | Settings | Own page: hidden files, external editor, home folder, viewer font size and word wrap |
 | Languages | English and Catalan, following the app language |
 

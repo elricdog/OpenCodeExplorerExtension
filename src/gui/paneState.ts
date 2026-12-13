@@ -105,6 +105,10 @@ export function createPane(side: PaneSide, context: LoadContext): PaneStore {
 
   const clampCursor = (index: number, length: number) => Math.min(Math.max(index, 0), Math.max(length - 1, 0))
 
+  // fsList yields native separators (backslashes on Windows) while gitStatus
+  // yields slash paths; normalize both sides so the markers match.
+  const normPath = (value: string) => value.split("\\").join("/")
+
   const loadGit = async (target: string) => {
     if (!target) {
       setGit(new Map())
@@ -112,7 +116,7 @@ export function createPane(side: PaneSide, context: LoadContext): PaneStore {
     }
     try {
       const result = await context.rpc<GitStatusResult>("gitStatus", { directory: target })
-      setGit(new Map(result.changes.map((change) => [change.path, change.status])))
+      setGit(new Map(result.changes.map((change) => [normPath(change.path), change.status])))
     } catch {
       setGit(new Map())
     }
@@ -247,7 +251,7 @@ export function createPane(side: PaneSide, context: LoadContext): PaneStore {
     canForward: () => historyIndex() < history().length - 1,
     atDrives,
     git,
-    gitStatusOf: (path: string) => git().get(path),
+    gitStatusOf: (path: string) => git().get(normPath(path)),
     load,
     cd,
     up,

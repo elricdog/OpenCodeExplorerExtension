@@ -9,6 +9,18 @@ Tot s'executa localment: els fitxers es llegeixen a través de l'API del servido
 
 ## Captures de pantalla
 
+| **Gestor dual-panell** — dos panells independents amb columnes nom/mida/data, barra de camí, historial per panell i filtre ràpid; marcadors de canvis git (aquí `U` sobre un fitxer no seguit). |
+| --- |
+| ![Gestor dual-panell](docs/screenshots/03-manager.png) |
+| **Vista ràpida (F3)** — franja de previsualització sota els panells amb la capçalera de text del fitxer del cursor. |
+| --- |
+| ![Vista ràpida](docs/screenshots/04-quickview.png) |
+| **Cerca de contingut (Ctrl+Shift+G)** — coincidències agrupades per fitxer amb números de línia i previsualitzacions ressaltades; barra d'estat amb recomptes. |
+| --- |
+| ![Cerca de contingut](docs/screenshots/05-search.png) |
+| **Obertura ràpida (Ctrl+Shift+U)** — cerca difusa sobre els fitxers del projecte (`mngr` troba `src/gui/manager.tsx`). |
+| --- |
+| ![Obertura ràpida](docs/screenshots/06-quickopen.png) |
 | **Visor de codi** — el panell del visor obre un fitxer en la seva pestanya: numeració de línies, ressaltat de sintaxi i barra d'informació (llenguatge, línies, codificació, mida). La barra de pestanyes també manté la pestanya Fitxers. |
 | --- |
 | ![Visor de codi](docs/screenshots/02-viewer.png) |
@@ -25,11 +37,11 @@ Tot s'executa localment: els fitxers es llegeixen a través de l'API del servido
 | Operacions de fitxers | `F5` copia a l'altre panell, `F6` mou a l'altre panell (reanomena si és la mateixa carpeta), `F7` nova carpeta, `F8`/`Supr` elimina — sempre darrere del diàleg de confirmació natiu de l'app, amb resultats per element |
 | Vista ràpida | `F3` commuta una franja de previsualització sota els panells: capçalera de text o miniatura d'imatge de l'element del cursor |
 | Visors | Una pestanya per fitxer obert: codi/text (numeració + ressaltat), Markdown (GFM, sanititzat), imatge (ajust/100%), CSV/TSV (taula), JSON (bonificat), binari (abocament hex amb panell ASCII) |
-| Cerca | `Ctrl+Shift+F`: cerca de contingut al projecte (plana, regex, sensibilitat a majúscules) amb grups per fitxer i previsualitzacions ressaltades; el clic obre el fitxer |
-| Obertura ràpida | `Ctrl+Shift+O`: cerca difusa sobre els fitxers del projecte |
+| Cerca | `Ctrl+Shift+G`: cerca de contingut al projecte (plana, regex, sensibilitat a majúscules) amb grups per fitxer i previsualitzacions ressaltades; el clic obre el fitxer |
+| Obertura ràpida | `Ctrl+Shift+U`: cerca difusa sobre els fitxers del projecte |
 | Git | Marcadors de canvis als dos panells des de `git status`; la revisió pròpia de l'app continua disponible per als diffs |
 | Tools d'agent | `project_tree` (arbre compacte del projecte) i `open_file` (obre un fitxer al panell del visor, línia opcional) |
-| Comandes | `Ctrl+Shift+E` commuta el panell de fitxers; `Ctrl+Shift+F` cerca; `Ctrl+Shift+O` obertura ràpida; totes també al menú **+** del panell i reassignables a Settings › Shortcuts |
+| Comandes | `Ctrl+Shift+E` commuta el panell de fitxers; `Ctrl+Shift+G` cerca; `Ctrl+Shift+U` obertura ràpida (l'app es queda `Ctrl+Shift+F`/`Ctrl+Shift+O`/`Ctrl+Shift+P`); totes també al menú **+** del panell i reassignables a Settings › Shortcuts |
 | Settings | Pàgina pròpia: fitxers ocults, editor extern, carpeta d'inici, mida de lletra del visor i ajust de línia |
 | Idiomes | Anglès i català, seguint l'idioma de l'app |
 

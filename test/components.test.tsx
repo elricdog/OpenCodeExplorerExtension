@@ -21,9 +21,11 @@ const session = {
 const dir = (name: string, path: string): FsEntry => ({ name, path, type: "directory", hidden: false })
 const file = (name: string, path: string, hidden = false): FsEntry => ({ name, path, type: "file", hidden })
 
+// fsList yields native (backslash) paths on Windows; gitStatus yields slash
+// paths — the pane must match markers across both formats.
 const listings: Record<string, { entries: FsEntry[]; parent: string; home: string; truncated: boolean }> = {
   "C:/proj": {
-    entries: [dir("docs", "C:/proj/docs"), file("readme.md", "C:/proj/readme.md"), file(".env", "C:/proj/.env", true)],
+    entries: [dir("docs", "C:\\proj\\docs"), file("readme.md", "C:\\proj\\readme.md"), file(".env", "C:\\proj\\.env", true)],
     parent: "",
     home: "C:/home",
     truncated: false,
@@ -176,7 +178,7 @@ describe("ManagerView", () => {
       expect(calls.some((call) => call.method === "fsDelete")).toBe(true)
     })
     const deleteCall = calls.find((call) => call.method === "fsDelete")!
-    expect((deleteCall.input as { paths: string[] }).paths).toContain("C:/proj/readme.md")
+    expect((deleteCall.input as { paths: string[] }).paths).toContain("C:\\proj\\readme.md")
   })
 })
 

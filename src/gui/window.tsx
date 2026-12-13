@@ -129,7 +129,8 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
     },
     keywords: "search find content grep text",
     section: "session",
-    bind: "mod+shift+f",
+    // Ctrl+Shift+F belongs to the app (session search); pick a free chord.
+    bind: "mod+shift+g",
     run: () => toggleTab("search"),
   }))
 
@@ -140,7 +141,8 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
     },
     keywords: "quick open file goto fuzzy",
     section: "session",
-    bind: "mod+shift+o",
+    // Ctrl+Shift+O/P belong to the app; pick a free chord.
+    bind: "mod+shift+u",
     run: () => toggleTab("quickopen"),
   }))
 
