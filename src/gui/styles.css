@@ -1177,3 +1177,15 @@
 }
 
 .exp-search-glob { width: 70px; padding: 2px 6px; font-size: 11px; font-family: var(--font-mono, monospace); }
+
+.exp-md-toc {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border, rgba(128, 128, 128, 0.25));
+  max-height: 130px;
+  overflow-y: auto;
+}
+.exp-md-toc-item { text-align: left; font-size: 11px; background: none; border: none; color: inherit; opacity: 0.85; }
+.exp-md-toc-item:hover { opacity: 1; background: var(--hover, rgba(128, 128, 128, 0.12)); }
