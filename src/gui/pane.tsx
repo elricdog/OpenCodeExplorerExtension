@@ -1,4 +1,4 @@
-import { For, Show, createEffect, createSignal } from "solid-js"
+import { For, Show, createEffect, createSignal, onCleanup } from "solid-js"
 import type { PaneStore } from "./paneState.js"
 import { formatDate, formatSize } from "./paneState.js"
 import { usePlugin } from "@opencode/plugin/gui"
@@ -259,7 +259,16 @@ export function Pane(props: PaneProps) {
         classList={{ "exp-drop-target": dragOver() }}
         role="listbox"
         ref={(node) => {
-          setViewportH(node?.offsetHeight ?? 400)
+          if (!node) return
+          const measure = () => {
+            const height = node.offsetHeight
+            if (height > 0) setViewportH(height)
+          }
+          measure()
+          requestAnimationFrame(measure)
+          const observer = new ResizeObserver(measure)
+          observer.observe(node)
+          onCleanup(() => observer.disconnect())
         }}
         onScroll={(event) => {
           setScrollTop(event.currentTarget.scrollTop)

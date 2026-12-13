@@ -1158,3 +1158,21 @@
   outline: 2px solid var(--selection, rgba(74, 144, 217, 0.8));
   outline-offset: 1px;
 }
+
+/* Shared modal panel for the plugin dialogs. */
+.exp-rename,
+.exp-replace,
+.exp-duplicates,
+.exp-recycle,
+.exp-openwith,
+.exp-prefsio,
+.exp-archive {
+  background: var(--panel, #1b1e24);
+  border: 1px solid var(--border, #3a3f4b);
+  border-radius: 8px;
+  padding: 12px;
+  width: min(560px, 92vw);
+  max-height: 86vh;
+  overflow-y: auto;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5);
+}

@@ -755,14 +755,7 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
 
   return (
     <div class="exp-manager-wrap">
-      <div
-        ref={container}
-        class="exp-manager"
-        tabIndex={0}
-        onKeyDown={onKeyDown}
-        onMouseDown={() => focus()}
-      >
-        <div class="exp-global-bar">
+      <div class="exp-global-bar">
           <button type="button" aria-label={ctx.t("tool.hotlist")} title={ctx.t("tool.hotlist")} onClick={() => setHotlist((value) => !value)}>
             ★
           </button>
@@ -819,6 +812,13 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
             ⚙
           </button>
         </div>
+      <div
+        ref={container}
+        class="exp-manager"
+        tabIndex={0}
+        onKeyDown={onKeyDown}
+        onMouseDown={() => focus()}
+      >
         <div class="exp-pane-wrap" style={{ flex: `${ratio()} 1 0` }}>
           <Pane
             store={left}
