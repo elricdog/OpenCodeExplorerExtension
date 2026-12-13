@@ -3,6 +3,18 @@
 [English](README.md) · **Català**
 📥 [**Guia d'instal·lació**](install.ca.md) — poses-ho en marxa a OpenCode Desktop en minuts, sense marketplace
 
+**Instal·lació ràpida** — una comanda, sense construir res:
+
+```
+# Windows (PowerShell)
+irm https://raw.githubusercontent.com/elricdog/OpenCodeExplorerExtension/main/install.ps1 | iex
+
+# macOS / Linux
+curl -fsSL https://raw.githubusercontent.com/elricdog/OpenCodeExplorerExtension/main/install.sh | bash
+```
+
+Prefereixes una IA? [Enganxa-li aquesta instrucció](install.ca.md#instal·lació-en-una-comanda-recomanat).
+
 OpenCode Explorer és un **gestor dual-panell de fitxers** per OpenCode Desktop (i rebrands com el SMIOpenCode), en l'estil de Total Commander i Midnight Commander: dos panells independents amb cursor i selecció múltiple, teclat estilo Total Commander, operacions de fitxers (copiar, moure, reanomenar, crear carpeta, eliminar), visors de fitxers de alt nivell (codi, Markdown, imatge, CSV, JSON, binari) i tools per l'agent d'IA — tot dins del panell lateral de l'app.
 
 Tot s'executa localment: els fitxers es llegeixen a través de l'API del servidor OpenCode. El plugin no usa serveis externs i no necessita claus d'API, comptes ni subscripcions.

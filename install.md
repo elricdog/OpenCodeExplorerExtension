@@ -4,6 +4,26 @@
 
 This guide gets OpenCode Explorer running in OpenCode Desktop (or a rebrand like SMIOpenCode). No marketplace needed: the plugin loads from this repository.
 
+## One-command install (recommended)
+
+**Windows (PowerShell):**
+
+```
+irm https://raw.githubusercontent.com/elricdog/OpenCodeExplorerExtension/main/install.ps1 | iex
+```
+
+**macOS / Linux:**
+
+```
+curl -fsSL https://raw.githubusercontent.com/elricdog/OpenCodeExplorerExtension/main/install.sh | bash
+```
+
+The script downloads the repo, installs dependencies and registers the plugin in the app config. It is idempotent (safe to re-run to update). Restart the app afterwards.
+
+**Prefer an AI assistant?** Paste this to it:
+
+> Install the OpenCode Explorer plugin for my installed OpenCode Desktop / SMIOpenCode: clone https://github.com/elricdog/OpenCodeExplorerExtension, run `npm install --omit=dev` inside it, then add `{ "package": "<that folder>", "options": {} }` to the `plugins` array of the app's global config (`opencode.jsonc`). Restart the app.
+
 ## Requirements
 
 - OpenCode Desktop **V2** (tested against 2.4.x and 2.5.x). Rebrands that ship the same V2 plugin API (SMIOpenCode included) work the same way.

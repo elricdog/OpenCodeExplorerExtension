@@ -4,6 +4,26 @@
 
 Aquesta guia posa OpenCode Explorer en marxa a OpenCode Desktop (o a un rebrand com el SMIOpenCode). Sense marketplace: el plugin es carrega des d'aquest repositori.
 
+## Instal·lació en una comanda (recomanat)
+
+**Windows (PowerShell):**
+
+```
+irm https://raw.githubusercontent.com/elricdog/OpenCodeExplorerExtension/main/install.ps1 | iex
+```
+
+**macOS / Linux:**
+
+```
+curl -fsSL https://raw.githubusercontent.com/elricdog/OpenCodeExplorerExtension/main/install.sh | bash
+```
+
+L'script baixa el repo, instal·la les dependències i registra el plugin a la configuració de l'app. És idempotent (pots executar-lo una i altra vegada per actualitzar). Reinicia l'app després.
+
+**Prefereix un assistent d'IA?** enganxa-li això:
+
+> Instal·la el plugin OpenCode Explorer al meu OpenCode Desktop / SMIOpenCode ja instal·lat: clona https://github.com/elricdog/OpenCodeExplorerExtension, executa `npm install --omit=dev` a dins, i afegeix `{ "package": "<aquesta carpeta>", "options": {} }` a l'array `plugins` de la configuració global de l'app (`opencode.jsonc`). Reinicia l'app.
+
 ## Requisits
 
 - OpenCode Desktop **V2** (provat amb 2.4.x i 2.5.x). Els rebrands que distribueixen la mateixa API de plugins V2 (SMIOpenCode inclòs) funcionen igual.

@@ -3,6 +3,18 @@
 **English** · [Català](README.ca.md)
 📥 [**Install guide**](install.md) — get it running in OpenCode Desktop in minutes, no marketplace needed
 
+**Quick install** — one command, no build needed:
+
+```
+# Windows (PowerShell)
+irm https://raw.githubusercontent.com/elricdog/OpenCodeExplorerExtension/main/install.ps1 | iex
+
+# macOS / Linux
+curl -fsSL https://raw.githubusercontent.com/elricdog/OpenCodeExplorerExtension/main/install.sh | bash
+```
+
+Prefer an AI? [Paste this instruction to it](install.md#one-command-install-recommended).
+
 OpenCode Explorer is a **dual-pane file manager** for OpenCode Desktop (and rebrands like SMIOpenCode), in the spirit of Total Commander and Midnight Commander: two independent panes with cursors and multi-selection, a Total Commander-style keyboard, file operations (copy, move, rename, mkdir, delete), high-level file viewers (code, Markdown, image, CSV, JSON, binary) and tools for the AI agent — all inside the app's side panel.
 
 Everything runs locally: files are read through the OpenCode server API. The plugin uses no external services and needs no API keys, accounts or subscriptions.
