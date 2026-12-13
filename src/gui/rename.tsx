@@ -47,12 +47,17 @@ export function RenameDialog(props: { deps: RenameDeps; onClose: () => void }) {
   const [padding, setPadding] = createSignal(2)
   const [busy, setBusy] = createSignal(false)
 
-  const preview = createMemo(() =>
-    props.deps.entries.map((entry, index) => ({
+  const preview = createMemo(() => {
+    const items = props.deps.entries.map((entry, index) => ({
       entry,
       next: newNameFor(entry, mode(), pattern(), replacement(), counter() + index, padding()),
-    })),
-  )
+      collision: false,
+    }))
+    const counts = new Map<string, number>()
+    for (const item of items) counts.set(item.next, (counts.get(item.next) ?? 0) + 1)
+    for (const item of items) item.collision = (counts.get(item.next) ?? 0) > 1
+    return items
+  })
 
   const apply = async () => {
     setBusy(true)
@@ -111,7 +116,10 @@ export function RenameDialog(props: { deps: RenameDeps; onClose: () => void }) {
       <div class="exp-rename-preview">
         <For each={preview()}>
           {(item) => (
-            <div class="exp-rename-item" classList={{ same: item.next === item.entry.name }}>
+            <div
+              class="exp-rename-item"
+              classList={{ same: item.next === item.entry.name, collision: item.collision }}
+            >
               <span>{item.entry.name}</span>
               <span>→</span>
               <span>{item.next}</span>

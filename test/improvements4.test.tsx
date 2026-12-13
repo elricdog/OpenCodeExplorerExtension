@@ -15,8 +15,11 @@ import {
 } from "../src/gui/tools.js"
 import { TextViewer } from "../src/gui/viewer/text.js"
 import { HexViewer } from "../src/gui/viewer/hex.js"
-import { ImageViewer } from "../src/gui/viewer/image.js"
+import { ImageViewer, parseJpegExif } from "../src/gui/viewer/image.js"
 import { MediaViewer } from "../src/gui/viewer/media.js"
+import { JsonViewer } from "../src/gui/viewer/json.js"
+import { SearchView } from "../src/gui/search.js"
+import { HelpOverlay } from "../src/gui/help.js"
 import { clearUndo } from "../src/gui/undolog.js"
 import type { FsEntry } from "../src/rpc.js"
 
@@ -494,7 +497,199 @@ describe("batch 2026: dialogs", () => {
     )
   })
 
-  it("#13 media viewer embeds audio", async () => {
+  it("#b5-1 listing is virtualized for large directories", async () => {
+    const many: FsEntry[] = Array.from({ length: 300 }, (_, i) => ({
+      name: `f${String(i).padStart(3, "0")}.txt`,
+      path: `C:\\proj\\f${String(i).padStart(3, "0")}.txt`,
+      type: "file",
+      hidden: false,
+    }))
+    const { ctx } = managerCtx({ fsList: () => ({ entries: many, parent: "C:/", home: "", truncated: false }) })
+    setMockCtx(ctx)
+    const el = mount(() => <ManagerView session={session} />)
+    await vi.waitFor(() => expect(el.querySelectorAll(".exp-row").length).toBeGreaterThan(0))
+    expect(el.querySelectorAll(".exp-row").length).toBeLessThan(60)
+  })
+
+  it("#b5-2 tree collapse hides the subtree", async () => {
+    const { ctx } = managerCtx()
+    setMockCtx(ctx)
+    const el = mount(() => <ManagerView session={session} />)
+    await vi.waitFor(() => expect(el.querySelectorAll(".exp-row").length).toBe(4))
+    const toggle = Array.from(el.querySelectorAll(".exp-pane-toolbar button")).find((button) =>
+      button.getAttribute("title")?.includes("tool.tree"),
+    ) as HTMLElement
+    toggle.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    // Left pane becomes a 3-entry tree; the right pane stays flat (2 entries).
+    await vi.waitFor(() => expect(el.querySelectorAll(".exp-row").length).toBe(5))
+    const collapse = el.querySelector('.exp-row .exp-tree-toggle[aria-label="collapse"]') as HTMLElement
+    collapse.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await vi.waitFor(() => expect(el.querySelectorAll(".exp-row").length).toBe(4))
+  })
+
+  it("#b5-10 drop target highlights on dragover", async () => {
+    const { ctx } = managerCtx()
+    setMockCtx(ctx)
+    const el = mount(() => <ManagerView session={session} />)
+    await vi.waitFor(() => expect(el.querySelectorAll(".exp-row").length).toBe(4))
+    const list = el.querySelectorAll(".exp-pane-list")[0] as HTMLElement
+    list.dispatchEvent(new MouseEvent("dragover", { bubbles: true }))
+    await vi.waitFor(() => expect(list.classList.contains("exp-drop-target")).toBe(true))
+  })
+
+  it("#b5-14 error status offers retry", async () => {
+    let failed = true
+    const { ctx, rpcCalls } = managerCtx({
+      fsList: () => {
+        if (failed) {
+          failed = false
+          return { entries: [], parent: "", home: "", truncated: false, error: "boom" }
+        }
+        return { entries, parent: "C:/", home: "", truncated: false }
+      },
+    })
+    setMockCtx(ctx)
+    const el = mount(() => <ManagerView session={session} />)
+    await vi.waitFor(() => expect(el.querySelector(".exp-pane-error")).toBeTruthy())
+    const retry = el.querySelector(".exp-pane-error button") as HTMLElement
+    retry.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await vi.waitFor(() => expect(rpcCalls.filter((c) => c.method === "fsList").length).toBeGreaterThan(2))
+  })
+
+  it("#b5-11 copy name list menu item", async () => {
+    const { ctx, clipboard } = managerCtx()
+    setMockCtx(ctx)
+    const el = mount(() => <ManagerView session={session} />)
+    await vi.waitFor(() => expect(el.querySelectorAll(".exp-row").length).toBe(4))
+    const container = el.querySelector(".exp-manager")!
+    const row = el.querySelectorAll(".exp-row")[1] as HTMLElement
+    row.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, button: 2, clientX: 10, clientY: 10 }))
+    await vi.waitFor(() => expect(document.querySelectorAll(".exp-context-item").length).toBeGreaterThan(0))
+    const item = Array.from(document.querySelectorAll(".exp-context-item")).find((entry) =>
+      entry.querySelector(".exp-context-label")?.textContent === "menu.copyNames",
+    ) as HTMLElement
+    item.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await vi.waitFor(() => expect(clipboard.writeText).toHaveBeenCalledWith("readme.md"))
+  })
+
+  it("#b5-12 undo reverses a rename", async () => {
+    const { ctx, rpcCalls } = managerCtx()
+    setMockCtx(ctx)
+    const el = mount(() => <ManagerView session={session} />)
+    await vi.waitFor(() => expect(el.querySelectorAll(".exp-row").length).toBe(4))
+    const container = el.querySelector(".exp-manager")!
+    const row = el.querySelectorAll(".exp-row")[1] as HTMLElement
+    row.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    container.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "F2" }))
+    await vi.waitFor(() => expect(rpcCalls.some((c) => c.method === "fsRename")).toBe(true))
+    const undo = el.querySelector('.exp-global-bar button[aria-label="tool.undo"]') as HTMLElement
+    undo.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await vi.waitFor(() => {
+      const renames = rpcCalls.filter((c) => c.method === "fsRename")
+      expect(renames.length).toBe(2)
+      expect((renames[1].input as { newName: string }).newName).toBe("readme.md")
+    })
+  })
+
+  it("#b5-3 batch rename flags collisions", async () => {
+    const { ctx } = managerCtx()
+    setMockCtx(ctx)
+    const el = mount(() => (
+      <RenameDialog
+        deps={{ ctx, entries: [
+          { name: "a.txt", path: "C:\\proj\\a.txt", type: "file", hidden: false },
+          { name: "b.txt", path: "C:\\proj\\b.txt", type: "file", hidden: false },
+        ], onDone: () => undefined }}
+        onClose={() => undefined}
+      />
+    ))
+    await vi.waitFor(() => expect(el.querySelectorAll(".exp-rename-item").length).toBe(2))
+    const mode = el.querySelector(".exp-rename-row select") as HTMLSelectElement
+    mode.value = "regex"
+    mode.dispatchEvent(new Event("change", { bubbles: true }))
+    const inputs = el.querySelectorAll(".exp-rename-input")
+    const pattern = inputs[0] as HTMLInputElement
+    const replacement = inputs[1] as HTMLInputElement
+    pattern.value = "."
+    pattern.dispatchEvent(new Event("input", { bubbles: true }))
+    replacement.value = "z"
+    replacement.dispatchEvent(new Event("input", { bubbles: true }))
+    await vi.waitFor(() => expect(el.querySelectorAll(".exp-rename-item.collision").length).toBe(2))
+  })
+
+  it("#b5-4 hex dump is virtualized", async () => {
+    const big = Buffer.alloc(1000, 65).toString("base64")
+    const { ctx } = managerCtx({ fsReadBytes: () => ({ data: big, size: 1000, start: 0, end: 1000 }) })
+    setMockCtx(ctx)
+    const el = mount(() => <HexViewer path="C:/proj/x.bin" />)
+    await vi.waitFor(() => expect(el.querySelectorAll(".exp-hex-row").length).toBeGreaterThan(0))
+    expect(el.querySelectorAll(".exp-hex-row").length).toBeLessThan(63)
+  })
+
+  it("#b5-6 json find highlights lines", async () => {
+    const { ctx } = managerCtx({
+      fsReadText: () => ({ text: '{\n  "alpha": 1,\n  "beta": 2\n}', encoding: "utf-8", size: 30, truncated: false }),
+    })
+    setMockCtx(ctx)
+    const el = mount(() => <JsonViewer path="C:/proj/x.json" />)
+    await vi.waitFor(() => expect(el.querySelectorAll(".exp-json-line").length).toBe(4))
+    const find = el.querySelector(".exp-viewer-search") as HTMLInputElement
+    find.value = "beta"
+    find.dispatchEvent(new Event("input", { bubbles: true }))
+    await vi.waitFor(() => expect(el.querySelectorAll(".exp-json-match").length).toBe(1))
+  })
+
+  it("#b5-7 parseJpegExif reads orientation and date", () => {
+    const tiff = new Uint8Array(8 + 2 + 2 * 12 + 4 + 19 + 2)
+    const dv = new DataView(tiff.buffer)
+    tiff[0] = 0x49
+    tiff[1] = 0x49
+    dv.setUint16(2, 42, true)
+    dv.setUint32(4, 8, true)
+    dv.setUint16(8, 2, true)
+    dv.setUint16(10, 0x0112, true)
+    dv.setUint16(12, 3, true)
+    dv.setUint32(14, 1, true)
+    dv.setUint16(18, 6, true)
+    dv.setUint16(22, 0x0132, true)
+    dv.setUint16(24, 2, true)
+    dv.setUint32(26, 20, true)
+    dv.setUint32(30, 8 + 2 + 24 + 4, true)
+    const date = "2026:06:01 10:00:00\0"
+    for (let i = 0; i < date.length; i++) tiff[38 + i] = date.charCodeAt(i)
+    const jpeg = new Uint8Array(2 + 4 + 6 + tiff.length)
+    jpeg[0] = 0xff
+    jpeg[1] = 0xd8
+    jpeg[2] = 0xff
+    jpeg[3] = 0xe1
+    const len = 6 + tiff.length
+    jpeg[4] = (len >> 8) & 0xff
+    jpeg[5] = len & 0xff
+    jpeg.set([0x45, 0x78, 0x69, 0x66, 0, 0], 6)
+    jpeg.set(tiff, 12)
+    const exif = parseJpegExif(jpeg)
+    expect(exif?.orientation).toBe(6)
+    expect(exif?.date).toBe("2026:06:01 10:00:00")
+  })
+
+  it("#b5-8 search replace button opens the dialog", async () => {
+    const { ctx } = managerCtx()
+    setMockCtx(ctx)
+    const el = mount(() => <SearchView session={session} />)
+    const replace = Array.from(el.querySelectorAll(".exp-search-bar button")).find((button) =>
+      button.getAttribute("title") === "replace.title",
+    ) as HTMLElement
+    replace.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await vi.waitFor(() => expect(ctx.dialogs.open).toHaveBeenCalled())
+  })
+
+  it("#b5-9 help includes the power tools section", async () => {
+    setMockCtx({ id: "explorer", t: (key: string) => key, locale: { locale: () => "en", direction: () => "ltr" } })
+    const el = mount(() => <HelpOverlay onClose={() => undefined} />)
+    await vi.waitFor(() => expect(el.textContent).toContain("Power tools"))
+  })
+
+  it("#b5-13 media viewer embeds audio", async () => {
     if (!("createObjectURL" in URL)) (URL as unknown as { createObjectURL: unknown }).createObjectURL = () => "blob:test"
     const { ctx } = managerCtx({ fsReadBytes: () => ({ data: "AA==", size: 2, start: 0, end: 2 }) })
     setMockCtx(ctx)

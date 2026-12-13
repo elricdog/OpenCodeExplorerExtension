@@ -40,7 +40,11 @@ export function HexViewer(props: { path: string; edit?: boolean }) {
   const [gotoText, setGotoText] = createSignal("")
   const [base, setBase] = createSignal<"hex" | "dec">("hex")
   const [loadingMore, setLoadingMore] = createSignal(false)
+  const [scrollTop, setScrollTop] = createSignal(0)
   let scrollRef: HTMLDivElement | undefined
+
+  const HEX_ROW_H = 18
+  const HEX_VIEWPORT = 600
 
   /** Streams the next chunk when the view scrolls past what is loaded. */
   const loadMore = async () => {
@@ -110,6 +114,18 @@ export function HexViewer(props: { path: string; edit?: boolean }) {
       dump.push({ offset, bytes: Array.from(data.subarray(offset, Math.min(offset + 16, data.length))) })
     }
     return dump
+  }
+
+  // Virtualized window over the dump rows.
+  const hexFirst = () => Math.max(0, Math.floor(scrollTop() / HEX_ROW_H) - 3)
+  const hexWindow = () => {
+    const all = rows()
+    const last = Math.min(all.length, Math.ceil((scrollTop() + HEX_VIEWPORT) / HEX_ROW_H) + 3)
+    return all.slice(hexFirst(), last)
+  }
+  const hexLast = () => {
+    const all = rows()
+    return Math.min(all.length, Math.ceil((scrollTop() + HEX_VIEWPORT) / HEX_ROW_H) + 3)
   }
 
   const selectByte = (offset: number) => {
@@ -263,11 +279,13 @@ export function HexViewer(props: { path: string; edit?: boolean }) {
       <div
         ref={scrollRef}
         class="exp-viewer-hex"
-        onScroll={() => {
+        onScroll={(event) => {
+          setScrollTop(event.currentTarget.scrollTop)
           if (bytes().length < size()) void loadMore()
         }}
       >
-        <For each={rows()}>
+        <div style={{ height: `${hexFirst() * HEX_ROW_H}px` }} />
+        <For each={hexWindow()}>
           {(row) => (
             <div class="exp-hex-row">
               <span class="exp-hex-offset">
@@ -305,6 +323,7 @@ export function HexViewer(props: { path: string; edit?: boolean }) {
             </div>
           )}
         </For>
+        <div style={{ height: `${Math.max(0, rows().length - hexLast()) * HEX_ROW_H}px` }} />
       </div>
     </div>
   )

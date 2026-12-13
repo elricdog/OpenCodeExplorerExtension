@@ -4,6 +4,7 @@ import { Explorer } from "../rpc.js"
 import type { SearchInFilesResult, SearchMatch } from "../rpc.js"
 import type { definition } from "./definition.js"
 import { viewerTabId } from "./paths.js"
+import { ReplaceDialog } from "./tools.js"
 import type { SessionRef } from "@opencode/plugin/gui"
 
 interface SearchViewProps {
@@ -91,6 +92,13 @@ export function SearchView(props: SearchViewProps) {
           <input type="checkbox" checked={caseSensitive()} onChange={(event) => setCaseSensitive(event.currentTarget.checked)} />
           Aa
         </label>
+        <button
+          type="button"
+          title={ctx.t("replace.title")}
+          onClick={() => ctx.dialogs.open((dialog) => <ReplaceDialog directory={props.session.directory} onClose={() => dialog.close()} />)}
+        >
+          ⇄
+        </button>
       </div>
       <Show when={loading()}>
         <div class="exp-search-status">…</div>

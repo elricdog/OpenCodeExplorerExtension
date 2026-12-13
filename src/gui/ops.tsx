@@ -66,6 +66,10 @@ export async function opMove(deps: OpsDeps): Promise<void> {
       ok: boolean
       error?: string
     }
+    if (result.ok) {
+      const parent = entry.path.split(/[\\/]/).slice(0, -1).join("\\")
+      recordUndo({ kind: "rename", from: entry.path, to: `${parent}\\${newName}` })
+    }
     await afterOperation(deps, result)
     return
   }
@@ -92,6 +96,7 @@ export async function opMkdir(deps: OpsDeps): Promise<void> {
   const separator = target.includes("/") ? "/" : "\\"
   const path = `${target.replace(/[\\/]$/, "")}${separator}${name}`
   const result = (await deps.ctx.client.rpc(Explorer).fsMkdir({ path })) as { ok: boolean; error?: string }
+  if (result.ok) recordUndo({ kind: "mkdir", path })
   await afterOperation(deps, result)
 }
 
@@ -107,6 +112,10 @@ export async function opRename(deps: OpsDeps): Promise<void> {
   const result = (await deps.ctx.client.rpc(Explorer).fsRename({ path: entry.path, newName })) as {
     ok: boolean
     error?: string
+  }
+  if (result.ok) {
+    const parent = entry.path.split(/[\\/]/).slice(0, -1).join("\\")
+    recordUndo({ kind: "rename", from: entry.path, to: `${parent}\\${newName}` })
   }
   await afterOperation(deps, result)
 }

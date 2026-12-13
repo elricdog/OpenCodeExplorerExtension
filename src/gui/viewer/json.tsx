@@ -12,6 +12,13 @@ export function JsonViewer(props: { path: string }) {
   const [loading, setLoading] = createSignal(true)
   const [collapsed, setCollapsed] = createSignal<ReadonlySet<number>>(new Set())
   const [invalid, setInvalid] = createSignal(false)
+  const [query, setQuery] = createSignal("")
+
+  const matchCount = (): number => {
+    const text = query().trim().toLowerCase()
+    if (!text) return 0
+    return lines().filter((line) => line.toLowerCase().includes(text)).length
+  }
 
   const collapseAll = () => {
     const open = new Set<number>()
@@ -118,6 +125,16 @@ export function JsonViewer(props: { path: string }) {
         <button type="button" title={ctx.t("json.expandAll")} onClick={expandAll}>
           ▸
         </button>
+        <input
+          class="exp-viewer-search"
+          type="text"
+          placeholder={ctx.t("viewer.search")}
+          value={query()}
+          onInput={(event) => setQuery(event.currentTarget.value)}
+        />
+        <Show when={query().trim()}>
+          <span class="exp-viewer-count">{matchCount()}</span>
+        </Show>
       </div>
       <Show when={loading()}>
         <div class="exp-viewer-status">…</div>
@@ -130,7 +147,10 @@ export function JsonViewer(props: { path: string }) {
           {(item) => (
             <div
               class="exp-json-line"
-              classList={{ open: item.open }}
+              classList={{
+                open: item.open,
+                "exp-json-match": query().trim() !== "" && item.line.toLowerCase().includes(query().trim().toLowerCase()),
+              }}
               style={{ "padding-left": `${item.depth * 12}px` }}
               onClick={() => {
                 if (item.open) {

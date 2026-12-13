@@ -275,6 +275,10 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
         },
       },
       {
+        label: ctx.t("menu.copyNames"),
+        run: () => actions.copyPath(store.selectedEntries().map((entry) => entry.name).join("\n")),
+      },
+      {
         label: ctx.t("menu.rename"),
         hint: "F2",
         disabled: !one,
@@ -430,10 +434,13 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
       ctx.toast.show({ title: ctx.t("undo.none") })
       return
     }
+    let label = ""
     if (op.kind === "copy") {
+      label = op.destDir
       const dests = op.sources.map((source) => `${op.destDir}\\${basenameOf(source)}`)
       await call("fsDelete", { paths: dests })
-    } else {
+    } else if (op.kind === "move") {
+      label = op.destDir
       const byParent = new Map<string, string[]>()
       for (const source of op.sources) {
         const parent = parentOf(source)
@@ -442,8 +449,14 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
         byParent.set(parent, list)
       }
       for (const [parent, sources] of byParent) await call("fsMove", { sources, destDir: parent })
+    } else if (op.kind === "rename") {
+      await call("fsRename", { path: op.to, newName: basenameOf(op.from) })
+      label = op.from
+    } else {
+      await call("fsDelete", { paths: [op.path] })
+      label = op.path
     }
-    ctx.toast.show({ title: ctx.t("undo.done", { path: op.destDir }) })
+    ctx.toast.show({ title: ctx.t("undo.done", { path: label }) })
     await Promise.all([left.load(), right.load()])
   }
 
@@ -545,6 +558,14 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
       event.preventDefault()
       if (key === "ArrowLeft") store.back()
       else store.forward()
+      return
+    }
+
+    // Tree expand/collapse on the cursor directory.
+    if (store.mode() === "tree" && (key === "Add" || key === "Subtract")) {
+      event.preventDefault()
+      const entry = store.cursorEntry()
+      if (entry && entry.type === "directory") store.toggleCollapse(entry.path)
       return
     }
 

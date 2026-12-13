@@ -235,6 +235,8 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
     entries: [
       { id: "explorer", title: ctx.t("settings.title"), description: ctx.t("settings.description"), keywords: "explorer files manager" },
       { id: "explorer.hidden", title: ctx.t("settings.hidden") },
+      { id: "explorer.autorefresh", title: ctx.t("tool.autorefresh") },
+      { id: "explorer.sync", title: ctx.t("tool.sync") },
       { id: "explorer.editor", title: ctx.t("settings.editor") },
       { id: "explorer.home", title: ctx.t("settings.home") },
       { id: "explorer.wrap", title: ctx.t("settings.wrap") },
@@ -265,6 +267,20 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
                 label={ctx.t("settings.recycle")}
                 checked={prefs.value.useRecycleBin}
                 onChange={(checked) => prefs.update((draft) => { draft.useRecycleBin = checked })}
+              />
+            </ctx.ui.SettingsRow>
+            <ctx.ui.SettingsRow id="explorer.autorefresh" title={ctx.t("tool.autorefresh")} description={ctx.t("tool.autorefresh")}>
+              <ctx.ui.Switch
+                label={ctx.t("tool.autorefresh")}
+                checked={prefs.value.autoRefresh}
+                onChange={(checked) => prefs.update((draft) => { draft.autoRefresh = checked })}
+              />
+            </ctx.ui.SettingsRow>
+            <ctx.ui.SettingsRow id="explorer.sync" title={ctx.t("tool.sync")} description={ctx.t("tool.sync")}>
+              <ctx.ui.Switch
+                label={ctx.t("tool.sync")}
+                checked={prefs.value.syncPanes}
+                onChange={(checked) => prefs.update((draft) => { draft.syncPanes = checked })}
               />
             </ctx.ui.SettingsRow>
             <ctx.ui.SettingsRow id="explorer.home" title={ctx.t("settings.home")} description={ctx.t("settings.home.desc")}>

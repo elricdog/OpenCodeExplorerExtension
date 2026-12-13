@@ -58,6 +58,12 @@ export interface PaneStore {
   /** Width of the name column in px; undefined means auto. */
   nameWidth(): number | undefined
   setNameWidth(width: number): void
+  /** Width of the size column in px; undefined means auto. */
+  sizeWidth(): number | undefined
+  setSizeWidth(width: number): void
+  /** Tree mode: directories whose subtree is hidden. */
+  collapsed: Accessor<ReadonlySet<string>>
+  toggleCollapse(path: string): void
   /** Entries before the quick filter (after hidden), for "X of Y" counts. */
   visibleCount(): number
   /** Navigation history (newest first for display). */
@@ -127,6 +133,8 @@ export function createPane(side: PaneSide, context: LoadContext): PaneStore {
   const [filterHistory, setFilterHistory] = createSignal<string[]>(context.saved?.filterHistory?.(side) ?? [])
   const [disk, setDisk] = createSignal<{ free: number; total: number } | undefined>(undefined)
   const [nameWidthPx, setNameWidthPx] = createSignal<number | undefined>(undefined)
+  const [sizeWidthPx, setSizeWidthPx] = createSignal<number | undefined>(undefined)
+  const [collapsed, setCollapsed] = createSignal<ReadonlySet<string>>(new Set())
 
   // Plain derived reads (not memos): they stay correct under every solid-js
   // build and the lists are small enough to filter per render.
@@ -149,8 +157,23 @@ export function createPane(side: PaneSide, context: LoadContext): PaneStore {
   const entries = () => {
     const text = filter().trim().toLowerCase()
     const list = text ? visible().filter((entry) => entry.name.toLowerCase().includes(text)) : visible()
-    // Tree mode keeps the server's breadth-first order and indentation.
-    if ((context.mode?.() ?? "flat") === "tree") return list
+    // Tree mode keeps the server's breadth-first order and indentation,
+    // hiding the subtrees of collapsed directories.
+    if ((context.mode?.() ?? "flat") === "tree") {
+      const hidden = collapsed()
+      if (hidden.size === 0) return list
+      const out: FsEntry[] = []
+      let skipPrefix: string | undefined
+      for (const entry of list) {
+        if (skipPrefix && entry.path.startsWith(skipPrefix)) continue
+        skipPrefix = undefined
+        if (entry.type === "directory" && hidden.has(entry.path)) {
+          skipPrefix = `${entry.path}${entry.path.includes("\\") ? "\\" : "/"}`
+        }
+        out.push(entry)
+      }
+      return out
+    }
     const dir = sortDir()
     const column = sortCol()
     return [...list].sort((a, b) => {
@@ -187,6 +210,14 @@ export function createPane(side: PaneSide, context: LoadContext): PaneStore {
   }
 
   const setNameWidth = (width: number) => setNameWidthPx(Math.min(480, Math.max(80, Math.round(width))))
+  const setSizeWidth = (width: number) => setSizeWidthPx(Math.min(240, Math.max(40, Math.round(width))))
+
+  const toggleCollapse = (path: string) => {
+    const next = new Set(collapsed())
+    if (next.has(path)) next.delete(path)
+    else next.add(path)
+    setCollapsed(next)
+  }
 
   const visibleCount = () => visible().length
 
@@ -385,6 +416,10 @@ export function createPane(side: PaneSide, context: LoadContext): PaneStore {
     rememberFilter,
     nameWidth: nameWidthPx,
     setNameWidth,
+    sizeWidth: sizeWidthPx,
+    setSizeWidth,
+    collapsed,
+    toggleCollapse,
     visibleCount,
     historyList: () => [...history()].reverse(),
     fetchDrives: async () => {

@@ -24,6 +24,8 @@ const KEYS_NAV: KeyRow[] = [
   { keys: "Ctrl+A", what: { en: "Select all", ca: "Selecciona tot" } },
   { keys: "Esc", what: { en: "Clear filter, then selection", ca: "Neteja el filtre, després la selecció" } },
   { keys: "typing", what: { en: "Type-ahead: jump by name", ca: "Salt per nom en escriure" } },
+  { keys: "drag", what: { en: "Drag entries between panes (Ctrl+drop moves)", ca: "Arrossega elements entre panells (Ctrl+deixa mou)" } },
+  { keys: "Num+ / Num-", what: { en: "Expand / collapse a tree directory", ca: "Expandeix / col·lapsa una carpeta de l'arbre" } },
 ]
 
 const KEYS_OPS: KeyRow[] = [
@@ -88,6 +90,22 @@ const SECTIONS: HelpSection[] = [
     text: {
       en: "Changed files are marked in both panes (M modified, A added, D deleted, U untracked, R renamed). The context menu shows the unified diff against HEAD for any file.",
       ca: "Els fitxers canviats es marquen als dos panells (M modificat, A afegit, D eliminat, U no seguit, R reanomenat). El menú contextual mostra el diff unificat contra HEAD de qualsevol fitxer.",
+    },
+  },
+  {
+    id: "tools",
+    title: { en: "Power tools", ca: "Eines potents" },
+    keys: [
+      { keys: "★", what: { en: "Hotlist: favorites, pinned and recent files", ca: "Llista calenta: preferits, fixats i recents" } },
+      { keys: "↶", what: { en: "Undo the last copy/move/rename/new-folder", ca: "Desfer l'última còpia/mou/reanomena/nova carpeta" } },
+      { keys: "⇆", what: { en: "Sync panes: the other pane follows navigation", ca: "Sincronitza panells: l'altre segueix la navegació" } },
+      { keys: "⇄", what: { en: "Search & replace in the current directory", ca: "Cerca i reemplaça al directori actual" } },
+      { keys: "⧉ ♻ ⚙", what: { en: "Duplicates, recycle bin, prefs export/import", ca: "Duplicats, paperera, export/import de preferències" } },
+      { keys: "right click", what: { en: "Batch rename, git stage/unstage, dir size, archives, open with…", ca: "Reanomenar en lote, git stage/unstage, mida de directori, arxius, obrir amb…" } },
+    ],
+    text: {
+      en: "The global toolbar above the panes holds the hotlist, undo, sync, auto-refresh, replace, duplicates, recycle bin and preferences tools. Tree mode adds ＋/－ toggles on directories.",
+      ca: "La barra d'eines global sobre els panells conté la llista calenta, desfer, sincronització, refresc automàtic, reemplaçar, duplicats, paperera i preferències. El mode arbre afegeix ＋/－ a les carpetes.",
     },
   },
   {

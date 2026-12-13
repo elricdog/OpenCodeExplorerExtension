@@ -46,6 +46,9 @@ function crumbs(path: string): { name: string; path: string }[] {
   return out
 }
 
+/** Fixed row height, in px; the listing is virtualized with it. */
+export const ROW_H = 20
+
 /** One file pane: toolbar, path bar, TC-style listing and the quick filter. */
 export function Pane(props: PaneProps) {
   const ctx = usePlugin<typeof definition>()
@@ -53,7 +56,16 @@ export function Pane(props: PaneProps) {
   const [pathDraft, setPathDraft] = createSignal(store.path())
   const [historyOpen, setHistoryOpen] = createSignal(false)
   const [drives, setDrives] = createSignal<FsEntry[]>([])
+  const [scrollTop, setScrollTop] = createSignal(0)
+  const [viewportH, setViewportH] = createSignal(400)
+  const [dragOver, setDragOver] = createSignal(false)
   createEffect(() => setPathDraft(store.path()))
+
+  // Virtualized window over the (possibly large) listing.
+  const allEntries = () => store.entries()
+  const firstVisible = () => Math.max(0, Math.floor(scrollTop() / ROW_H) - 5)
+  const lastVisible = () => Math.min(allEntries().length, Math.ceil((scrollTop() + viewportH()) / ROW_H) + 5)
+  const windowed = () => allEntries().slice(firstVisible(), lastVisible())
 
   const onRowClick = (event: MouseEvent, index: number) => {
     props.onActivate()
@@ -96,7 +108,10 @@ export function Pane(props: PaneProps) {
       class="exp-pane"
       classList={{ active: props.active }}
       onMouseDown={() => props.onActivate()}
-      style={{ "--exp-col-name-w": store.nameWidth() ? `${store.nameWidth()}px` : "auto" }}
+      style={{
+        "--exp-col-name-w": store.nameWidth() ? `${store.nameWidth()}px` : "auto",
+        "--exp-col-size-w": store.sizeWidth() ? `${store.sizeWidth()}px` : "auto",
+      }}
       onDblClick={(event) => {
         // Double click on empty space creates a folder (Total Commander F7).
         if ((event.target as HTMLElement).closest(".exp-row")) return
@@ -215,16 +230,45 @@ export function Pane(props: PaneProps) {
         <button type="button" class="exp-col-size" onClick={() => store.setSort("size")}>
           {ctx.t("column.size")} {store.sortColumn() === "size" ? (store.sortDirection() === 1 ? "▲" : "▼") : ""}
         </button>
+        <span
+          class="exp-col-resize"
+          title={ctx.t("col.resize")}
+          onMouseDown={(event) => {
+            event.preventDefault()
+            const startX = event.clientX
+            const startWidth = store.sizeWidth() ?? 108
+            const onMove = (move: MouseEvent) => store.setSizeWidth(startWidth + (move.clientX - startX))
+            const onUp = () => {
+              window.removeEventListener("mousemove", onMove)
+              window.removeEventListener("mouseup", onUp)
+            }
+            window.addEventListener("mousemove", onMove)
+            window.addEventListener("mouseup", onUp)
+          }}
+        />
         <button type="button" class="exp-col-date" onClick={() => store.setSort("date")}>
           {ctx.t("column.date")} {store.sortColumn() === "date" ? (store.sortDirection() === 1 ? "▲" : "▼") : ""}
         </button>
       </div>
       <div
         class="exp-pane-list"
+        classList={{ "exp-drop-target": dragOver() }}
         role="listbox"
-        onDragOver={(event) => event.preventDefault()}
+        ref={(node) => {
+          setViewportH(node?.offsetHeight ?? 400)
+        }}
+        onScroll={(event) => {
+          setScrollTop(event.currentTarget.scrollTop)
+          setViewportH(event.currentTarget.offsetHeight)
+        }}
+        onDragOver={(event) => {
+          event.preventDefault()
+          setDragOver(true)
+        }}
+        onDragLeave={() => setDragOver(false)}
         onDrop={(event) => {
           event.preventDefault()
+          setDragOver(false)
           props.actions.dragDrop(event.ctrlKey || event.metaKey)
         }}
       >
@@ -232,10 +276,17 @@ export function Pane(props: PaneProps) {
           <div class="exp-pane-status">…</div>
         </Show>
         <Show when={store.error()}>
-          <div class="exp-pane-status exp-pane-error">{store.error()}</div>
+          <div class="exp-pane-status exp-pane-error">
+            {store.error()}{" "}
+            <button type="button" onClick={() => void store.load()}>
+              ↻
+            </button>
+          </div>
         </Show>
-        <For each={store.entries()}>
-          {(entry, index) => {
+        <div style={{ height: `${firstVisible() * ROW_H}px` }} />
+        <For each={windowed()}>
+          {(entry, offset) => {
+            const index = () => firstVisible() + offset()
             const detail = () => store.details().get(entry.path)
             return (
               <div
@@ -258,6 +309,19 @@ export function Pane(props: PaneProps) {
                 title={entry.path}
               >
                 <span class="exp-col-name" style={{ "padding-left": `${(entry.depth ?? 0) * 12}px` }}>
+                  <Show when={store.mode() === "tree" && entry.type === "directory"}>
+                    <button
+                      type="button"
+                      class="exp-tree-toggle"
+                      aria-label={store.collapsed().has(entry.path) ? "expand" : "collapse"}
+                      onClick={(event) => {
+                        event.stopPropagation()
+                        store.toggleCollapse(entry.path)
+                      }}
+                    >
+                      {store.collapsed().has(entry.path) ? "＋" : "－"}
+                    </button>
+                  </Show>
                   <span class="exp-row-icon">{entry.type === "directory" ? "📁" : "📄"}</span>
                   <For each={nameChunks(entry.name, store.filter())}>
                     {(chunk) => (chunk.bold ? <b>{chunk.text}</b> : <span>{chunk.text}</span>)}
@@ -276,6 +340,7 @@ export function Pane(props: PaneProps) {
             )
           }}
         </For>
+        <div style={{ height: `${Math.max(0, allEntries().length - lastVisible()) * ROW_H}px` }} />
         <Show when={!store.loading() && !store.error() && store.entries().length === 0}>
           <div class="exp-pane-status">{ctx.t("empty")}</div>
         </Show>

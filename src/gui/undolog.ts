@@ -1,11 +1,9 @@
 /** One reversible file operation, newest last. */
-export interface UndoOp {
-  kind: "copy" | "move"
-  /** Absolute source paths the operation touched. */
-  sources: string[]
-  /** Destination directory of the operation. */
-  destDir: string
-}
+export type UndoOp =
+  | { kind: "copy"; sources: string[]; destDir: string }
+  | { kind: "move"; sources: string[]; destDir: string }
+  | { kind: "rename"; from: string; to: string }
+  | { kind: "mkdir"; path: string }
 
 const UNDO_LIMIT = 20
 

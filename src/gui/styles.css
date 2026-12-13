@@ -72,7 +72,7 @@
 }
 
 .exp-col-size {
-  width: 64px;
+  width: var(--exp-col-size-w, 64px);
   text-align: right;
   flex-shrink: 0;
 }
@@ -91,9 +91,26 @@
 .exp-row {
   display: flex;
   align-items: center;
+  height: 20px;
+  box-sizing: border-box;
   padding: 1px 8px;
   cursor: pointer;
   user-select: none;
+}
+
+.exp-pane-list.exp-drop-target {
+  outline: 2px dashed var(--selection, rgba(74, 144, 217, 0.6));
+  outline-offset: -2px;
+}
+
+.exp-tree-toggle {
+  width: 14px;
+  height: 14px;
+  margin-right: 2px;
+  padding: 0;
+  font-size: 10px;
+  line-height: 1;
+  flex-shrink: 0;
 }
 
 .exp-row:hover {
