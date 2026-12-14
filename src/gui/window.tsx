@@ -12,8 +12,7 @@ import {
 import { Explorer } from "../rpc.js"
 import { definition } from "./definition.js"
 import { ManagerView } from "./manager.js"
-import { SearchView } from "./search.js"
-import { QuickOpenView } from "./quickopen.js"
+
 import { ViewerHost } from "./viewer/index.js"
 import { dirtyPaths } from "./viewer/dirty.js"
 import { defaultPrefs } from "./definition.js"
@@ -41,22 +40,6 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
     closable: "compact",
   }
 
-  const searchTab: PanelTab = {
-    id: "search",
-    get title() {
-      return ctx.t("tab.search")
-    },
-    closable: "compact",
-  }
-
-  const quickOpenTab: PanelTab = {
-    id: "quickopen",
-    get title() {
-      return ctx.t("tab.quickopen")
-    },
-    closable: "compact",
-  }
-
   const toggleFiles = () => {
     const session = ctx.sessions.current()
     if (!session) {
@@ -68,23 +51,23 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
     else ctx.layout.open(key, session, { tab: "select", background: true })
   }
 
+  // Help lives inside the manager, so make sure the Files panel is mounted first.
+  const openFilesThenHelp = () => {
+    const session = ctx.sessions.current()
+    const key = tabKey("files")
+    if (session && ctx.layout.state(key, session) === "closed") {
+      ctx.layout.open(key, session, { tab: "select", background: true })
+    }
+    setTimeout(() => window.dispatchEvent(new CustomEvent("opencode-explorer:help")), 60)
+  }
+
   // The side panel: the "Files" tab (dual-pane file manager).
   ctx.add(Panel, {
     id: "files",
     region: "side",
     wide: true,
-    list: (input) =>
-      input.open.flatMap((id) =>
-        id === "files" ? [filesTab] : id === "search" ? [searchTab] : id === "quickopen" ? [quickOpenTab] : [],
-      ),
-    render: (props) =>
-      props.tab.id === "search" ? (
-        <SearchView session={props.session} />
-      ) : props.tab.id === "quickopen" ? (
-        <QuickOpenView session={props.session} />
-      ) : (
-        <ManagerView session={props.session} />
-      ),
+    list: (input) => input.open.flatMap((id) => (id === "files" ? [filesTab] : [])),
+    render: (props) => <ManagerView session={props.session} />,
     enter: () => window.dispatchEvent(new CustomEvent("opencode-explorer:focus")),
   })
 
@@ -128,41 +111,6 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
     run: () => toggleFiles(),
   }))
 
-  const toggleTab = (tab: string) => {
-    const session = ctx.sessions.current()
-    if (!session) {
-      ctx.toast.show({ title: ctx.t("toast.noSession") })
-      return
-    }
-    const key = tabKey(tab)
-    if (ctx.layout.state(key, session) === "visible") ctx.layout.close(key, session)
-    else ctx.layout.open(key, session, { tab: "select", background: true })
-  }
-
-  ctx.add(Command, (): Command => ({
-    id: "search",
-    get title() {
-      return ctx.t("command.search")
-    },
-    keywords: "search find content grep text",
-    section: "session",
-    // Ctrl+Shift+F belongs to the app (session search); pick a free chord.
-    bind: "mod+shift+g",
-    run: () => toggleTab("search"),
-  }))
-
-  ctx.add(Command, (): Command => ({
-    id: "quick-open",
-    get title() {
-      return ctx.t("command.quickopen")
-    },
-    keywords: "quick open file goto fuzzy",
-    section: "session",
-    // Ctrl+Shift+O/P belong to the app; pick a free chord.
-    bind: "mod+shift+u",
-    run: () => toggleTab("quickopen"),
-  }))
-
   ctx.add(Command, (): Command => ({
     id: "help",
     get title() {
@@ -170,9 +118,7 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
     },
     keywords: "help documentation keyboard shortcuts guide",
     section: "session",
-    run: () => {
-      window.dispatchEvent(new CustomEvent("opencode-explorer:help"))
-    },
+    run: () => openFilesThenHelp(),
   }))
 
   // Items in the side panel's + menu.
@@ -189,32 +135,6 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
     }
   })
 
-  ctx.add(MenuItem, (): SessionPanelMenuItem => {
-    const session = ctx.sessions.current()
-    return {
-      menu: "session.panel",
-      id: "search",
-      title: ctx.t("menu.search"),
-      icon: "magnifying-glass",
-      keybind: `${ctx.id}.search`,
-      opened: !!session && ctx.layout.state(tabKey("search"), session) !== "closed",
-      run: () => toggleTab("search"),
-    }
-  })
-
-  ctx.add(MenuItem, (): SessionPanelMenuItem => {
-    const session = ctx.sessions.current()
-    return {
-      menu: "session.panel",
-      id: "quick-open",
-      title: ctx.t("menu.quickopen"),
-      icon: "magnifying-glass-menu",
-      keybind: `${ctx.id}.quick-open`,
-      opened: !!session && ctx.layout.state(tabKey("quickopen"), session) !== "closed",
-      run: () => toggleTab("quickopen"),
-    }
-  })
-
   ctx.add(MenuItem, (): SessionPanelMenuItem => ({
     menu: "session.panel",
     id: "help",
@@ -222,9 +142,7 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
     icon: "help",
     keybind: `${ctx.id}.help`,
     opened: false,
-    run: () => {
-      window.dispatchEvent(new CustomEvent("opencode-explorer:help"))
-    },
+    run: () => openFilesThenHelp(),
   }))
 
   // The plugin's settings page.

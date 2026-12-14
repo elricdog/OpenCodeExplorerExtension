@@ -20,6 +20,8 @@ import {
   ReplaceDialog,
 } from "./tools.js"
 import { ChangelogDialog } from "./changelogdialog.js"
+import { SearchView } from "./search.js"
+import { QuickOpenView } from "./quickopen.js"
 import { extensionOf } from "./viewer/kind.js"
 import { viewerTabId } from "./paths.js"
 import { Explorer } from "../rpc.js"
@@ -110,6 +112,7 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
   const [menu, setMenu] = createSignal<{ x: number; y: number; targets: FsEntry[] } | undefined>(undefined)
   const [helpOpen, setHelpOpen] = createSignal(false)
   const [updateAvailable, setUpdateAvailable] = createSignal(false)
+  const [view, setView] = createSignal<"files" | "search" | "quickopen">("files")
   const [dragPaths, setDragPaths] = createSignal<string[] | undefined>(undefined)
   const [hotlist, setHotlist] = createSignal(false)
   let typeAheadTimer: ReturnType<typeof setTimeout> | undefined
@@ -701,6 +704,18 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
       return
     }
 
+    // Internal views: content search / quick open.
+    if (ctrl && (key === "g" || key === "G")) {
+      event.preventDefault()
+      setView((value) => (value === "search" ? "files" : "search"))
+      return
+    }
+    if (ctrl && (key === "u" || key === "U")) {
+      event.preventDefault()
+      setView((value) => (value === "quickopen" ? "files" : "quickopen"))
+      return
+    }
+
     // File operations.
     if (key === "F1") {
       event.preventDefault()
@@ -816,6 +831,12 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
   return (
     <div class="exp-manager-wrap">
       <div class="exp-global-bar">
+          <button type="button" aria-label={ctx.t("menu.search")} title={ctx.t("menu.search")} classList={{ active: view() === "search" }} onClick={() => setView((value) => (value === "search" ? "files" : "search"))}>
+            ⌕
+          </button>
+          <button type="button" aria-label={ctx.t("menu.quickopen")} title={ctx.t("menu.quickopen")} classList={{ active: view() === "quickopen" }} onClick={() => setView((value) => (value === "quickopen" ? "files" : "quickopen"))}>
+            ⚡
+          </button>
           <button type="button" aria-label={ctx.t("tool.hotlist")} title={ctx.t("tool.hotlist")} onClick={() => setHotlist((value) => !value)}>
             ★
           </button>
@@ -887,34 +908,42 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
             </Show>
           </span>
         </div>
-      <div
-        ref={container}
-        class="exp-manager"
-        tabIndex={0}
-        onKeyDown={onKeyDown}
-        onMouseDown={() => focus()}
-      >
-        <div class="exp-pane-wrap" style={{ flex: `${ratio()} 1 0` }}>
-          <Pane
-            store={left}
-            active={active() === "left"}
-            onActivate={() => setActive("left")}
-            onOpenEntry={openEntry}
-            actions={actions}
-            />
+      <Show when={view() === "files"}>
+        <div
+          ref={container}
+          class="exp-manager"
+          tabIndex={0}
+          onKeyDown={onKeyDown}
+          onMouseDown={() => focus()}
+        >
+          <div class="exp-pane-wrap" style={{ flex: `${ratio()} 1 0` }}>
+            <Pane
+              store={left}
+              active={active() === "left"}
+              onActivate={() => setActive("left")}
+              onOpenEntry={openEntry}
+              actions={actions}
+              />
+          </div>
+          <div class="exp-splitter" onMouseDown={startSplit} title={ctx.t("tool.splitter")} />
+          <div class="exp-pane-wrap" style={{ flex: `${1 - ratio()} 1 0` }}>
+            <Pane
+              store={right}
+              active={active() === "right"}
+              onActivate={() => setActive("right")}
+              onOpenEntry={openEntry}
+              actions={actions}
+              />
+          </div>
         </div>
-        <div class="exp-splitter" onMouseDown={startSplit} title={ctx.t("tool.splitter")} />
-        <div class="exp-pane-wrap" style={{ flex: `${1 - ratio()} 1 0` }}>
-          <Pane
-            store={right}
-            active={active() === "right"}
-            onActivate={() => setActive("right")}
-            onOpenEntry={openEntry}
-            actions={actions}
-            />
-        </div>
-      </div>
-      <QuickView entry={current().cursorEntry} open={quickView} />
+        <QuickView entry={current().cursorEntry} open={quickView} />
+      </Show>
+      <Show when={view() === "search"}>
+        <SearchView session={props.session} />
+      </Show>
+      <Show when={view() === "quickopen"}>
+        <QuickOpenView session={props.session} />
+      </Show>
       <div class="exp-keyhints">
         <For
           each={[
