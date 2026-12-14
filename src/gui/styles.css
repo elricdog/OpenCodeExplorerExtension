@@ -137,6 +137,26 @@
   opacity: 0.7;
 }
 
+/* Total Commander style function-key hint bar, full width under the panes. */
+.exp-keyhints {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 12px;
+  padding: 4px 8px;
+  border-top: 1px solid var(--border, rgba(128, 128, 128, 0.25));
+  font-size: 11px;
+  opacity: 0.85;
+}
+
+.exp-keyhint {
+  white-space: nowrap;
+}
+
+.exp-keyhint b {
+  font-weight: 600;
+}
+
 .exp-pane-error {
   color: var(--danger, #d9534f);
   opacity: 1;

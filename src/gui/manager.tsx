@@ -1,4 +1,4 @@
-import { Show, createSignal, onCleanup, onMount } from "solid-js"
+import { For, Show, createSignal, onCleanup, onMount } from "solid-js"
 
 const FOCUS_EVENT = "opencode-explorer:focus"
 import { usePlugin, type SessionRef } from "@opencode/plugin/gui"
@@ -840,6 +840,27 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
         </div>
       </div>
       <QuickView entry={current().cursorEntry} open={quickView} />
+      <div class="exp-keyhints">
+        <For
+          each={[
+            { k: "F1", t: ctx.t("tool.help") },
+            { k: "F2", t: ctx.t("menu.rename") },
+            { k: "F3", t: ctx.t("menu.quickview") },
+            { k: "F4", t: ctx.t("menu.edit") },
+            { k: "F5", t: ctx.t("menu.copy") },
+            { k: "F6", t: ctx.t("menu.move") },
+            { k: "F7", t: ctx.t("menu.mkdir") },
+            { k: "F8", t: ctx.t("menu.delete") },
+            { k: "F9", t: ctx.t("tool.hidden") },
+          ]}
+        >
+          {(hint) => (
+            <span class="exp-keyhint">
+              <b>{hint.k}</b> {hint.t}
+            </span>
+          )}
+        </For>
+      </div>
       <Show when={hotlist()}>
         <HotlistPanel
           onClose={() => setHotlist(false)}
