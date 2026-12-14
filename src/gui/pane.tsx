@@ -231,10 +231,19 @@ export function Pane(props: PaneProps) {
             }}
             onChange={(event) => {
               const value = event.currentTarget.value
+              if (value === "__unc__") {
+                void ctx.dialogs
+                  .prompt({ title: ctx.t("network.title"), placeholder: "\\\\server\\share" })
+                  .then((unc) => {
+                    if (unc) void store.load(unc)
+                  })
+                return
+              }
               if (value) void store.load(value)
             }}
           >
             <option value="">💻</option>
+            <option value="__unc__">🌐 {ctx.t("network")}</option>
             <For each={drives()}>
               {(drive) => (
                 <option value={drive.path}>
