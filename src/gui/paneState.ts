@@ -1,6 +1,7 @@
 ﻿import { createSignal, type Accessor } from "solid-js"
 import { Explorer } from "../rpc.js"
 import type { FsDetailsEntry, FsEntry, FsListResult, GitStatusResult } from "../rpc.js"
+import { normPath } from "./paths.js"
 
 export type PaneSide = "left" | "right"
 
@@ -237,7 +238,7 @@ export function createPane(side: PaneSide, context: LoadContext): PaneStore {
 
   // fsList yields native separators (backslashes on Windows) while gitStatus
   // yields slash paths; normalize both sides so the markers match.
-  const normPath = (value: string) => value.split("\\").join("/")
+
 
   const loadGit = async (target: string) => {
     if (!target) {

@@ -31,3 +31,34 @@ export function viewerPathOf(id: string): string | undefined {
 export function viewerIsEdit(id: string): boolean {
   return id.startsWith(VIEWER_PREFIX) && id.endsWith(EDIT_SUFFIX)
 }
+
+/** Path segments, separators normalised to "/". */
+export function segments(path: string): string[] {
+  return path.split(/[\\/]+/).filter(Boolean)
+}
+
+/** Parent directory of a path ("" when at a root). */
+export function parentOf(path: string): string {
+  const parts = segments(path)
+  parts.pop()
+  return parts.join("/")
+}
+
+/** Normalise separators to "/" for comparisons (git paths, archive keys). */
+export function normPath(path: string): string {
+  return path.split("\\").join("/")
+}
+
+const ARCHIVE_RE = /\.(zip|rar)$/i
+
+/** True when the path is a zip/rar archive or lives inside one. */
+export function isArchivePath(value: string): boolean {
+  return ARCHIVE_RE.test(value) || value.includes(".zip/") || value.includes(".rar/")
+}
+
+/** Splits "archive.zip/inner/dir" into { archive, inner }. */
+export function splitArchive(value: string): { archive: string; inner: string } | undefined {
+  const m = /^(.*\.(?:zip|rar))(?:[\\/](.*))?$/.exec(value)
+  if (!m) return undefined
+  return { archive: m[1], inner: m[2] ?? "" }
+}

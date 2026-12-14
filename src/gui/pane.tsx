@@ -6,6 +6,7 @@ import type { definition } from "./definition.js"
 import type { PaneActions } from "./manager.js"
 import { Explorer, type FsEntry } from "../rpc.js"
 import { iconFor } from "./fileicon.js"
+import { isArchivePath } from "./paths.js"
 
 interface PaneProps {
   store: PaneStore
@@ -52,8 +53,7 @@ export const ROW_H = 20
 
 
 
-/** True when the path is a zip/rar archive or lives inside one. */
-const insideArchive = (value: string): boolean => /(^|[\\/])[^\\/]*\.(zip|rar)([\\/]|$)/i.test(value)
+
 
 /** Attribute letters (d=dir, r=readonly, h=hidden) for the optional column. */
 const attrOf = (entry: FsEntry, detail?: { readonly?: boolean }): string => {
@@ -282,7 +282,7 @@ export function Pane(props: PaneProps) {
               )}
             </For>
           </select>
-          <Show when={insideArchive(store.path())}>
+          <Show when={isArchivePath(store.path())}>
             <span class="exp-archive-badge" title={ctx.t("archive.inside")}>📦</span>
             <button type="button" title={ctx.t("archive.password")} onClick={() => askPassword()}>
               🔑

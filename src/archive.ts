@@ -1,23 +1,12 @@
 import { execFile } from "node:child_process"
 import { existsSync } from "node:fs"
-import path from "node:path"
 import { promisify } from "node:util"
 
 const exec = promisify(execFile)
 
-const ARCHIVE_EXT = new Set(["zip", "rar"])
-
-/** True when the path points at (or inside) a zip/rar archive. */
-export function isArchivePath(value: string): boolean {
-  return ARCHIVE_EXT.has(path.extname(value).slice(1).toLowerCase()) || value.includes(".zip/") || value.includes(".rar/")
-}
-
-/** Splits "archive.zip/inner/dir" into { archive, inner }. */
-export function splitArchive(value: string): { archive: string; inner: string } | undefined {
-  const m = /^(.*\.(?:zip|rar))(?:[\\/](.*))?$/.exec(value)
-  if (!m) return undefined
-  return { archive: m[1], inner: m[2] ?? "" }
-}
+// Archive path helpers live in the shared paths module.
+import { isArchivePath, splitArchive } from "./gui/paths.js"
+export { isArchivePath, splitArchive }
 
 /** Password session cache (60 min) keyed by archive path. */
 const sessions = new Map<string, { password: string; expires: number }>()

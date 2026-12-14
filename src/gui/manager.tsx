@@ -22,7 +22,7 @@ import {
 import { ChangelogDialog } from "./changelogdialog.js"
 
 import { extensionOf } from "./viewer/kind.js"
-import { viewerTabId } from "./paths.js"
+import { basenameOf, viewerTabId } from "./paths.js"
 import { Explorer } from "../rpc.js"
 import { VERSION, type definition } from "./definition.js"
 import type { FsEntry } from "../rpc.js"
@@ -501,7 +501,6 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
 
   // --- Undo, sync, auto-refresh and tool dialogs ---------------------------------
 
-  const basenameOf = (value: string) => value.split(/[\\/]/).pop() ?? value
   const parentOf = (value: string) => value.split(/[\\/]/).slice(0, -1).join("\\")
 
   const undoLast = async () => {
