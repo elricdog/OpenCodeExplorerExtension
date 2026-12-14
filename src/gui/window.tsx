@@ -285,10 +285,12 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
         : undefined
     const session = target ?? fallback
     if (!session) return
-    ctx.layout.open(`${ctx.id}:${viewerTabId(joinPath(data.directory, data.path))}`, session, {
-      tab: "select",
-      background: true,
-    })
+    // Route to the in-manager preview panel (bottom), not a viewer tab.
+    window.dispatchEvent(
+      new CustomEvent("opencode-explorer:preview", {
+        detail: { path: joinPath(data.directory, data.path) },
+      }),
+    )
   })
   onCleanup(off)
 }

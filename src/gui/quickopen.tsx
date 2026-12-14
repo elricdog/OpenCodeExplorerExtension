@@ -8,6 +8,8 @@ import type { SessionRef } from "@opencode/plugin/gui"
 
 interface QuickOpenViewProps {
   session: SessionRef & { directory: string }
+  /** Opens the file in the host's preview panel instead of a viewer tab. */
+  onOpen?: (path: string, edit?: boolean) => void
 }
 
 /**
@@ -107,7 +109,8 @@ export function QuickOpenView(props: QuickOpenViewProps) {
 
   const open = (relative: string, edit = false) => {
     const absolute = absoluteOf(relative)
-    ctx.layout.open(`${ctx.id}:${viewerTabId(absolute, edit)}`, props.session, { tab: "select", background: true })
+    if (props.onOpen) props.onOpen(absolute, edit)
+    else ctx.layout.open(`${ctx.id}:${viewerTabId(absolute, edit)}`, props.session, { tab: "select", background: true })
     ctx.stores.prefs.update((draft) => {
       const recent = draft.recentFiles.filter((entry) => entry !== absolute)
       recent.unshift(absolute)

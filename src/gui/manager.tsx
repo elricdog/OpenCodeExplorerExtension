@@ -154,9 +154,10 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
     ]).then(() => {
       synced = true
     })
-    // Restore the last viewer tab.
+    // Restore the last preview in the bottom panel.
     const lastViewer = prefs.value.lastViewer
-    if (lastViewer) ctx.layout.open(`${ctx.id}:${viewerTabId(lastViewer)}`, props.session, { tab: "select", background: true })
+    if (lastViewer) setPreview(lastViewer)
+    window.addEventListener("opencode-explorer:preview", onPreviewEvent)
     focus()
     window.addEventListener(FOCUS_EVENT, focus)
     container?.addEventListener("contextmenu", onContextCapture, true)
@@ -188,6 +189,7 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
     window.removeEventListener(FOCUS_EVENT, focus)
     container?.removeEventListener("contextmenu", onContextCapture, true)
     window.removeEventListener("opencode-explorer:help", openHelp)
+    window.removeEventListener("opencode-explorer:preview", onPreviewEvent)
   })
 
   const typeAheadPush = (char: string) => {
@@ -209,6 +211,14 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
 
   const [preview, setPreview] = createSignal<string | undefined>(undefined)
   const [previewEdit, setPreviewEdit] = createSignal(false)
+
+  const onPreviewEvent = (event: Event) => {
+    const detail = (event as CustomEvent<{ path?: string; edit?: boolean }>).detail
+    if (detail?.path) {
+      setPreviewEdit(detail.edit === true)
+      setPreview(detail.path)
+    }
+  }
 
   const openEntry = (entry: FsEntry) => {
     if (entry.type === "directory") {
@@ -953,7 +963,14 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
         <SearchView session={props.session} />
       </Show>
       <Show when={view() === "quickopen"}>
-        <QuickOpenView session={props.session} />
+        <QuickOpenView
+          session={props.session}
+          onOpen={(path, edit) => {
+            setPreviewEdit(edit === true)
+            setPreview(path)
+            setView("files")
+          }}
+        />
       </Show>
       <div class="exp-keyhints">
         <For
