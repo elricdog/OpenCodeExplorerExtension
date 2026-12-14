@@ -1017,6 +1017,13 @@
   font-size: 11px;
 }
 
+/* The native dropdown popup does not inherit the dark theme: give options an
+   explicit dark background + light text so unfocused items stay readable. */
+.exp-drive-select option {
+  background: var(--panel, #232323);
+  color: #e8e8e8;
+}
+
 /* Batch rename dialog. */
 
 .exp-rename {
