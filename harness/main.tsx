@@ -113,6 +113,8 @@ const rpcImpl: Record<string, (input: Record<string, unknown>) => unknown> = {
   applyUpdate: () => ({ ok: true, updated: false, behind: 0 }),
   setAutoUpdate: () => ({ ok: true, autoUpdate: true }),
   setArchivePassword: () => ({ ok: true }),
+  archiveAdd: () => ({ ok: true }),
+  archiveRemove: () => ({ ok: true }),
   gitDiff: () => ({ diff: "--- a/readme.md\n+++ b/readme.md\n@@\n-Some text\n+Some **markdown**.\n" }),
   shellOpen: () => ({ ok: true }),
   showInExplorer: () => ({ ok: true }),

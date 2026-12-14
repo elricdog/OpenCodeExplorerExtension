@@ -1004,6 +1004,34 @@ export const Explorer = Rpc.define({
         additionalProperties: false,
       },
     },
+    archiveAdd: {
+      input: {
+        type: "object",
+        properties: { archive: { type: "string" }, source: { type: "string" } },
+        required: ["archive", "source"],
+        additionalProperties: false,
+      },
+      output: {
+        type: "object",
+        properties: { ok: { type: "boolean" }, message: { type: "string" } },
+        required: ["ok"],
+        additionalProperties: false,
+      },
+    },
+    archiveRemove: {
+      input: {
+        type: "object",
+        properties: { archive: { type: "string" }, inner: { type: "string" } },
+        required: ["archive", "inner"],
+        additionalProperties: false,
+      },
+      output: {
+        type: "object",
+        properties: { ok: { type: "boolean" }, message: { type: "string" } },
+        required: ["ok"],
+        additionalProperties: false,
+      },
+    },
   },
   events: {
     openFile: {

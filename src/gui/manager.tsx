@@ -396,11 +396,44 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
 
   // --- Actions -------------------------------------------------------------------
 
+  const inArchive = (): boolean => /(^|[\\/])[^\\/]*\.(zip|rar)([\\/]|$)/i.test(current().path())
+  const archiveOf = (): string => {
+    const m = /^(.*\.(?:zip|rar))/i.exec(current().path())
+    return m ? m[1] : ""
+  }
+  const innerOf = (archive: string, path: string): string => path.slice(archive.length + 1)
+
   const actions: PaneActions = {
     mkdir: () => void opMkdir(deps()),
-    copy: () => void opCopy(deps()),
+    copy: () => {
+      // Inside an archive, "copy" adds the other pane's selection into it.
+      if (inArchive()) {
+        const archive = archiveOf()
+        const sources = other().selectedEntries().map((entry) => entry.path)
+        if (sources.length === 0) return
+        void Promise.all(sources.map((source) => call("archiveAdd", { archive, source }))).then(() => {
+          void left.load(undefined, { history: false })
+          void right.load(undefined, { history: false })
+        })
+        return
+      }
+      void opCopy(deps())
+    },
     move: () => void opMove(deps()),
-    remove: () => void opDelete(deps()),
+    remove: () => {
+      // Inside an archive, delete removes the entries from the archive.
+      if (inArchive()) {
+        const archive = archiveOf()
+        const targets = current().selectedEntries()
+        if (targets.length === 0) return
+        void Promise.all(targets.map((entry) => call("archiveRemove", { archive, inner: innerOf(archive, entry.path) }))).then(() => {
+          void left.load(undefined, { history: false })
+          void right.load(undefined, { history: false })
+        })
+        return
+      }
+      void opDelete(deps())
+    },
     edit: () => {
       const entry = current().cursorEntry()
       if (entry && entry.type === "file") editEntry(entry)

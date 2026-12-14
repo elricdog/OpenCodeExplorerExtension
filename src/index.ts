@@ -33,7 +33,14 @@ import {
   replaceInFilesImpl,
 } from "./server-ops.js"
 import { applyUpdate, behindCount, localVersion } from "./update.js"
-import { listArchive, readArchiveText, rememberPassword, splitArchive } from "./archive.js"
+import {
+  archiveAdd as archiveAddImpl,
+  archiveRemove as archiveRemoveImpl,
+  listArchive,
+  readArchiveText,
+  rememberPassword,
+  splitArchive,
+} from "./archive.js"
 
 const execFileAsync = promisify(execFile)
 
@@ -1267,6 +1274,14 @@ export default Plugin.define({
         const { archive, password } = (input ?? {}) as { archive?: string; password?: string }
         if (archive && password) rememberPassword(archive, password)
         return { ok: true }
+      },
+      archiveAdd: async (input) => {
+        const { archive, source } = (input ?? {}) as { archive?: string; source?: string }
+        return archiveAddImpl(archive ?? "", source ?? "")
+      },
+      archiveRemove: async (input) => {
+        const { archive, inner } = (input ?? {}) as { archive?: string; inner?: string }
+        return archiveRemoveImpl(archive ?? "", inner ?? "")
       },
     })
 

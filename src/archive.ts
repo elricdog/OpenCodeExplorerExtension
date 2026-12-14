@@ -100,6 +100,28 @@ export async function listArchive(archive: string, inner: string, password?: str
   return entries
 }
 
+/** Adds a real file into a zip archive (7z a). */
+export async function archiveAdd(archive: string, source: string): Promise<{ ok: boolean; message?: string }> {
+  if (!(await which("7z"))) return { ok: false, message: "7z not available" }
+  try {
+    await exec("7z", ["a", archive, source], { windowsHide: true, maxBuffer: 16 * 1024 * 1024 })
+    return { ok: true }
+  } catch (error) {
+    return { ok: false, message: error instanceof Error ? error.message : String(error) }
+  }
+}
+
+/** Removes an entry from a zip archive (7z d). */
+export async function archiveRemove(archive: string, inner: string): Promise<{ ok: boolean; message?: string }> {
+  if (!(await which("7z"))) return { ok: false, message: "7z not available" }
+  try {
+    await exec("7z", ["d", archive, inner], { windowsHide: true, maxBuffer: 16 * 1024 * 1024 })
+    return { ok: true }
+  } catch (error) {
+    return { ok: false, message: error instanceof Error ? error.message : String(error) }
+  }
+}
+
 /** Reads a file inside an archive to stdout (text). */
 export async function readArchiveText(archive: string, inner: string, password?: string): Promise<string> {
   const pw = password ?? knownPassword(archive)
