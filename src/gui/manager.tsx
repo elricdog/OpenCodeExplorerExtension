@@ -261,126 +261,91 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
         { label: ctx.t("menu.mkdir"), hint: "F7", run: () => void opMkdir(deps()) },
       ]
     }
+    const gitStageRun = (stage: boolean) => () =>
+      one &&
+      void call("gitStage", { directory: store.path(), paths: [one.path], stage }).then((result) => {
+        const { ok, error } = result as { ok: boolean; error?: string }
+        if (!ok) ctx.toast.show({ title: error ?? "", variant: "error" })
+        void left.load(undefined, { history: false })
+      })
     return [
       { label: ctx.t("menu.open"), hint: "Enter", run: () => targets.forEach((entry) => openEntry(entry)) },
-      {
-        label: ctx.t("menu.edit"),
-        hint: "F4",
-        disabled: !one || one.type !== "file",
-        run: () => one && editEntry(one),
-      },
+      { label: ctx.t("menu.edit"), hint: "F4", disabled: !one || one.type !== "file", run: () => one && editEntry(one) },
       { label: ctx.t("menu.quickview"), hint: "F3", run: () => setQuickView(true) },
       { separator: true },
-      { label: ctx.t("menu.copy"), hint: "Ctrl+C", run: () => clipSet("copy") },
-      { label: ctx.t("menu.cut"), hint: "Ctrl+X", run: () => clipSet("move") },
-      { label: ctx.t("menu.paste"), hint: "Ctrl+V", disabled: !clip(), run: () => void paste() },
-      { separator: true },
-      { label: ctx.t("menu.copyPath"), disabled: !one, run: () => one && actions.copyPath(one.path) },
-      { label: ctx.t("menu.copyName"), disabled: !one, run: () => one && actions.copyPath(one.name) },
       {
-        label: ctx.t("menu.copyRelPath"),
-        disabled: !one,
-        run: () => {
-          const dir = store.path()
-          if (!one || !dir) return
-          const dirN = dir.split("\\").join("/")
-          const pathN = one.path.split("\\").join("/")
-          const relative = pathN.startsWith(dirN) ? pathN.slice(dirN.length).replace(/^[\\/]+/, "") : one.path
-          actions.copyPath(relative)
-        },
+        label: ctx.t("menu.clipboard"),
+        submenu: [
+          { label: ctx.t("menu.copy"), hint: "Ctrl+C", run: () => clipSet("copy") },
+          { label: ctx.t("menu.cut"), hint: "Ctrl+X", run: () => clipSet("move") },
+          { label: ctx.t("menu.paste"), hint: "Ctrl+V", disabled: !clip(), run: () => void paste() },
+          { separator: true },
+          { label: ctx.t("menu.copyPath"), disabled: !one, run: () => one && actions.copyPath(one.path) },
+          { label: ctx.t("menu.copyName"), disabled: !one, run: () => one && actions.copyPath(one.name) },
+          {
+            label: ctx.t("menu.copyRelPath"),
+            disabled: !one,
+            run: () => {
+              const dir = store.path()
+              if (!one || !dir) return
+              const dirN = dir.split("\\").join("/")
+              const pathN = one.path.split("\\").join("/")
+              const relative = pathN.startsWith(dirN) ? pathN.slice(dirN.length).replace(/^[\\/]+/, "") : one.path
+              actions.copyPath(relative)
+            },
+          },
+          { label: ctx.t("menu.copyNames"), run: () => actions.copyPath(store.selectedEntries().map((entry) => entry.name).join("\n")) },
+        ],
       },
       {
-        label: ctx.t("menu.copyNames"),
-        run: () => actions.copyPath(store.selectedEntries().map((entry) => entry.name).join("\n")),
+        label: ctx.t("menu.fileGroup"),
+        submenu: [
+          { label: ctx.t("menu.rename"), hint: "F2", disabled: !one, run: () => void opRename({ ctx, active: store, other: other() }) },
+          { label: ctx.t("menu.renameBatch"), run: () => openRenameBatch({ ctx, entries: targets, onDone: () => void Promise.all([left.load(), right.load()]) }) },
+          { label: ctx.t("menu.delete"), hint: "F8", danger: true, run: () => void opDelete(deps()) },
+          { label: ctx.t("menu.properties"), run: () => one && void opProperties(ctx, one) },
+        ],
       },
       {
-        label: ctx.t("menu.rename"),
-        hint: "F2",
-        disabled: !one,
-        run: () => void opRename({ ctx, active: store, other: other() }),
+        label: ctx.t("menu.gitGroup"),
+        submenu: [
+          { label: ctx.t("menu.diff"), disabled: !one, run: () => one && void opDiff(ctx, one) },
+          { label: ctx.t("menu.stage"), disabled: !one || !store.gitStatusOf(one.path), run: gitStageRun(true) },
+          { label: ctx.t("menu.unstage"), disabled: !one || !store.gitStatusOf(one.path), run: gitStageRun(false) },
+        ],
       },
       {
-        label: ctx.t("menu.renameBatch"),
-        run: () => openRenameBatch({ ctx, entries: targets, onDone: () => void Promise.all([left.load(), right.load()]) }),
-      },
-      { label: ctx.t("menu.delete"), hint: "F8", danger: true, run: () => void opDelete(deps()) },
-      { label: ctx.t("menu.properties"), run: () => one && void opProperties(ctx, one) },
-      { label: ctx.t("menu.diff"), disabled: !one, run: () => one && void opDiff(ctx, one) },
-      {
-        label: ctx.t("menu.stage"),
-        disabled: !one || !store.gitStatusOf(one.path),
-        run: () =>
-          one &&
-          void call("gitStage", { directory: store.path(), paths: [one.path], stage: true }).then((result) => {
-            const { ok, error } = result as { ok: boolean; error?: string }
-            if (!ok) ctx.toast.show({ title: error ?? "", variant: "error" })
-            void left.load(undefined, { history: false })
-          }),
-      },
-      {
-        label: ctx.t("menu.unstage"),
-        disabled: !one || !store.gitStatusOf(one.path),
-        run: () =>
-          one &&
-          void call("gitStage", { directory: store.path(), paths: [one.path], stage: false }).then((result) => {
-            const { ok, error } = result as { ok: boolean; error?: string }
-            if (!ok) ctx.toast.show({ title: error ?? "", variant: "error" })
-            void left.load(undefined, { history: false })
-          }),
-      },
-      {
-        label: ctx.t("menu.dirSize"),
-        disabled: !one || one.type !== "directory",
-        run: () =>
-          one &&
-          void call("dirSize", { path: one.path }).then((result) => {
-            const { size, files, error } = result as { size: number; files: number; error?: string }
-            if (error) ctx.toast.show({ title: error, variant: "error" })
-            else ctx.toast.show({ title: ctx.t("dirSize.result", { size: formatSize(size), files: String(files) }) })
-          }),
-      },
-      {
-        label: ctx.t("menu.openWith"),
-        disabled: !one || one.type !== "file",
-        run: () => one && ctx.dialogs.open((dialog) => <OpenWithDialog path={one.path} onClose={() => dialog.close()} />),
-      },
-      {
-        label: ctx.t("menu.archiveList"),
-        disabled: !one || !["zip", "tar", "gz", "tgz", "7z"].includes(extensionOf(one.path)),
-        run: () =>
-          one &&
-          ctx.dialogs.open((dialog) => (
-            <ArchiveDialog path={one.path} destDir={store.path()} onClose={() => dialog.close()} />
-          )),
+        label: ctx.t("menu.toolsGroup"),
+        submenu: [
+          {
+            label: ctx.t("menu.dirSize"),
+            disabled: !one || one.type !== "directory",
+            run: () =>
+              one &&
+              void call("dirSize", { path: one.path }).then((result) => {
+                const { size, files, error } = result as { size: number; files: number; error?: string }
+                if (error) ctx.toast.show({ title: error, variant: "error" })
+                else ctx.toast.show({ title: ctx.t("dirSize.result", { size: formatSize(size), files: String(files) }) })
+              }),
+          },
+          { label: ctx.t("menu.openWith"), disabled: !one || one.type !== "file", run: () => one && ctx.dialogs.open((dialog) => <OpenWithDialog path={one.path} onClose={() => dialog.close()} />) },
+          {
+            label: ctx.t("menu.archiveList"),
+            disabled: !one || !["zip", "tar", "gz", "tgz", "7z"].includes(extensionOf(one.path)),
+            run: () => one && ctx.dialogs.open((dialog) => <ArchiveDialog path={one.path} destDir={store.path()} onClose={() => dialog.close()} />),
+          },
+          { separator: true },
+          { label: ctx.t("menu.copyTo"), run: () => void promptTransfer("fsCopy") },
+          { label: ctx.t("menu.moveTo"), run: () => void promptTransfer("fsMove") },
+        ],
       },
       { separator: true },
       {
-        label: ctx.t("menu.copyTo"),
-        run: () => void promptTransfer("fsCopy"),
-      },
-      {
-        label: ctx.t("menu.moveTo"),
-        run: () => void promptTransfer("fsMove"),
-      },
-      {
-        label: ctx.t("menu.shellOpen"),
-        disabled: !one,
-        run: () =>
-          one &&
-          void call("shellOpen", { path: one.path }).then((result) => {
-            const { ok, error } = result as { ok: boolean; error?: string }
-            if (!ok) ctx.toast.show({ title: error ?? "", variant: "error" })
-          }),
-      },
-      {
-        label: ctx.t("menu.explorer"),
-        disabled: !one,
-        run: () =>
-          one &&
-          void call("showInExplorer", { path: one.path }).then((result) => {
-            const { ok, error } = result as { ok: boolean; error?: string }
-            if (!ok) ctx.toast.show({ title: error ?? "", variant: "error" })
-          }),
+        label: ctx.t("menu.shellGroup"),
+        submenu: [
+          { label: ctx.t("menu.shellOpen"), disabled: !one, run: () => one && void call("shellOpen", { path: one.path }).then((result) => { const { ok, error } = result as { ok: boolean; error?: string }; if (!ok) ctx.toast.show({ title: error ?? "", variant: "error" }) }) },
+          { label: ctx.t("menu.explorer"), disabled: !one, run: () => one && void call("showInExplorer", { path: one.path }).then((result) => { const { ok, error } = result as { ok: boolean; error?: string }; if (!ok) ctx.toast.show({ title: error ?? "", variant: "error" }) }) },
+        ],
       },
     ]
   }

@@ -9,6 +9,8 @@ export interface MenuEntry {
   disabled?: boolean
   separator?: boolean
   run?: () => void
+  /** Nested entries rendered as a submenu on hover. */
+  submenu?: MenuEntry[]
 }
 
 /**
@@ -18,6 +20,7 @@ export interface MenuEntry {
 export function ContextMenu(props: { x: number; y: number; entries: () => MenuEntry[]; onClose: () => void }) {
   let root: HTMLDivElement | undefined
   const [cursor, setCursor] = createSignal(0)
+  const [openSub, setOpenSub] = createSignal<number | undefined>(undefined)
   const [position, setPosition] = createSignal({ left: props.x, top: props.y })
 
   const items = () => props.entries().filter((entry) => !entry.separator)
@@ -87,7 +90,7 @@ export function ContextMenu(props: { x: number; y: number; entries: () => MenuEn
         tabIndex={-1}
       >
       <For each={props.entries()}>
-        {(entry) =>
+        {(entry, index) =>
           entry.separator ? (
             <div class="exp-context-separator" />
           ) : (
@@ -96,11 +99,19 @@ export function ContextMenu(props: { x: number; y: number; entries: () => MenuEn
               classList={{
                 danger: entry.danger === true,
                 disabled: entry.disabled === true,
-                cursor: items().indexOf(entry) === cursor(),
+                cursor: index() === cursor(),
+                "has-sub": entry.submenu !== undefined,
               }}
-              onMouseEnter={() => setCursor(items().indexOf(entry))}
+              onMouseEnter={() => {
+                setCursor(index())
+                setOpenSub(entry.submenu ? index() : undefined)
+              }}
               onClick={() => {
                 if (entry.disabled) return
+                if (entry.submenu) {
+                  setOpenSub(index())
+                  return
+                }
                 props.onClose()
                 entry.run?.()
               }}
@@ -108,6 +119,35 @@ export function ContextMenu(props: { x: number; y: number; entries: () => MenuEn
               <span class="exp-context-label">{entry.label}</span>
               <Show when={entry.hint}>
                 <span class="exp-context-hint">{entry.hint}</span>
+              </Show>
+              <Show when={entry.submenu}>
+                <span class="exp-context-arrow">▸</span>
+              </Show>
+              <Show when={entry.submenu && openSub() === index()}>
+                <div class="exp-context-menu exp-context-sub">
+                  <For each={entry.submenu}>
+                    {(sub) =>
+                      sub.separator ? (
+                        <div class="exp-context-separator" />
+                      ) : (
+                        <div
+                          class="exp-context-item"
+                          classList={{ disabled: sub.disabled === true }}
+                          onClick={() => {
+                            if (sub.disabled) return
+                            props.onClose()
+                            sub.run?.()
+                          }}
+                        >
+                          <span class="exp-context-label">{sub.label}</span>
+                          <Show when={sub.hint}>
+                            <span class="exp-context-hint">{sub.hint}</span>
+                          </Show>
+                        </div>
+                      )
+                    }
+                  </For>
+                </div>
               </Show>
             </div>
           )

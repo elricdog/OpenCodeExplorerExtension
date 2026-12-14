@@ -228,7 +228,11 @@ describe("new improvements batch 2", () => {
     const row = el.querySelectorAll(".exp-row")[1] as HTMLElement
     row.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, button: 2, clientX: 10, clientY: 10 }))
     await vi.waitFor(() => expect(document.querySelector(".exp-context-menu")).toBeTruthy())
-    const item = Array.from(document.querySelectorAll(".exp-context-item")).find((node) =>
+    const group = Array.from(document.querySelectorAll(".exp-context-item")).find((node) =>
+      node.querySelector(".exp-context-label")?.textContent === "menu.clipboard",
+    ) as HTMLElement
+    group.dispatchEvent(new MouseEvent("mouseenter", { bubbles: false }))
+    const item = Array.from(document.querySelectorAll(".exp-context-sub .exp-context-item")).find((node) =>
       node.textContent?.includes("menu.copyRelPath"),
     ) as HTMLElement
     item.dispatchEvent(new MouseEvent("click", { bubbles: true }))

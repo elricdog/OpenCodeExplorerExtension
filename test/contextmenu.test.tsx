@@ -85,9 +85,11 @@ describe("ManagerView context menu", () => {
     const labels = Array.from(document.querySelectorAll(".exp-context-label")).map((node) => node.textContent)
     expect(labels).toContain("menu.open")
     expect(labels).toContain("menu.edit")
-    expect(labels).toContain("menu.delete")
-    expect(labels).toContain("menu.shellOpen")
-    expect(document.querySelectorAll(".exp-context-separator").length).toBeGreaterThanOrEqual(3)
+    expect(labels).toContain("menu.clipboard")
+    expect(labels).toContain("menu.fileGroup")
+    expect(labels).toContain("menu.gitGroup")
+    expect(labels).toContain("menu.shellGroup")
+    expect(document.querySelectorAll(".exp-context-separator").length).toBeGreaterThanOrEqual(2)
   })
 
   it("copies and pastes through the internal clipboard", async () => {
@@ -101,18 +103,26 @@ describe("ManagerView context menu", () => {
     const row = el.querySelectorAll(".exp-row")[1] as HTMLElement
     row.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, button: 2, clientX: 10, clientY: 10 }))
     await vi.waitFor(() => expect(document.querySelector(".exp-context-menu")).toBeTruthy())
-    const copyItem = Array.from(document.querySelectorAll(".exp-context-item")).find((node) =>
-      node.textContent?.includes("menu.copy"),
-    ) as HTMLElement
-    copyItem.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    const openGroup = (group: string) => {
+      const item = Array.from(document.querySelectorAll(".exp-context-item")).find(
+        (node) => node.querySelector(".exp-context-label")?.textContent === group,
+      ) as HTMLElement
+      item.dispatchEvent(new MouseEvent("mouseenter", { bubbles: false }))
+    }
+    const clickLeaf = (label: string) => {
+      const leaf = Array.from(document.querySelectorAll(".exp-context-sub .exp-context-item")).find((node) =>
+        node.textContent?.includes(label),
+      ) as HTMLElement
+      leaf.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    }
+    openGroup("menu.clipboard")
+    clickLeaf("menu.copy")
     // Paste into the right pane through the menu of the right pane.
     const rightRow = el.querySelectorAll(".exp-pane")[1].querySelectorAll(".exp-row")[0] as HTMLElement
     rightRow.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, button: 2, clientX: 10, clientY: 10 }))
     await vi.waitFor(() => expect(document.querySelector(".exp-context-menu")).toBeTruthy())
-    const pasteItem = Array.from(document.querySelectorAll(".exp-context-item")).find((node) =>
-      node.textContent?.includes("menu.paste"),
-    ) as HTMLElement
-    pasteItem.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    openGroup("menu.clipboard")
+    clickLeaf("menu.paste")
     await vi.waitFor(() => expect(calls).toContain("fsCopy"))
   })
 })

@@ -315,7 +315,11 @@ describe("batch 2026: manager features", () => {
     const row = el.querySelectorAll(".exp-row")[1] as HTMLElement
     row.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, button: 2, clientX: 10, clientY: 10 }))
     await vi.waitFor(() => expect(document.querySelectorAll(".exp-context-item").length).toBeGreaterThan(0))
-    const stage = Array.from(document.querySelectorAll(".exp-context-item")).find((item) =>
+    const gitGroup = Array.from(document.querySelectorAll(".exp-context-item")).find((item) =>
+      item.querySelector(".exp-context-label")?.textContent === "menu.gitGroup",
+    ) as HTMLElement
+    gitGroup.dispatchEvent(new MouseEvent("mouseenter", { bubbles: false }))
+    const stage = Array.from(document.querySelectorAll(".exp-context-sub .exp-context-item")).find((item) =>
       item.querySelector(".exp-context-label")?.textContent === "menu.stage",
     ) as HTMLElement
     stage.dispatchEvent(new MouseEvent("click", { bubbles: true }))
@@ -601,7 +605,11 @@ describe("batch 2026: dialogs", () => {
     const container = el.querySelector(".exp-manager")!
     row.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, button: 2, clientX: 10, clientY: 10 }))
     await vi.waitFor(() => expect(document.querySelectorAll(".exp-context-item").length).toBeGreaterThan(0))
-    const item = Array.from(document.querySelectorAll(".exp-context-item")).find((entry) =>
+    const toolsGroup = Array.from(document.querySelectorAll(".exp-context-item")).find((entry) =>
+      entry.querySelector(".exp-context-label")?.textContent === "menu.toolsGroup",
+    ) as HTMLElement
+    toolsGroup.dispatchEvent(new MouseEvent("mouseenter", { bubbles: false }))
+    const item = Array.from(document.querySelectorAll(".exp-context-sub .exp-context-item")).find((entry) =>
       entry.querySelector(".exp-context-label")?.textContent === "menu.copyTo",
     ) as HTMLElement
     item.dispatchEvent(new MouseEvent("click", { bubbles: true }))
@@ -627,7 +635,11 @@ describe("batch 2026: dialogs", () => {
     const row = el.querySelectorAll(".exp-row")[1] as HTMLElement
     row.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, button: 2, clientX: 10, clientY: 10 }))
     await vi.waitFor(() => expect(document.querySelectorAll(".exp-context-item").length).toBeGreaterThan(0))
-    const item = Array.from(document.querySelectorAll(".exp-context-item")).find((entry) =>
+    const clipGroup = Array.from(document.querySelectorAll(".exp-context-item")).find((entry) =>
+      entry.querySelector(".exp-context-label")?.textContent === "menu.clipboard",
+    ) as HTMLElement
+    clipGroup.dispatchEvent(new MouseEvent("mouseenter", { bubbles: false }))
+    const item = Array.from(document.querySelectorAll(".exp-context-sub .exp-context-item")).find((entry) =>
       entry.querySelector(".exp-context-label")?.textContent === "menu.copyNames",
     ) as HTMLElement
     item.dispatchEvent(new MouseEvent("click", { bubbles: true }))
