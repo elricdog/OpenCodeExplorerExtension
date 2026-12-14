@@ -219,6 +219,37 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
     }
   }
 
+  let previewEl: HTMLDivElement | undefined
+  // Keep keyboard focus in the preview so arrows scroll it, not the panes.
+  createEffect(() => {
+    if (preview()) previewEl?.focus()
+  })
+
+  const onPreviewKey = (event: KeyboardEvent) => {
+    const scroller = (event.currentTarget as HTMLElement).querySelector(".exp-viewer-scroll") as HTMLElement | null
+    if (!scroller) return
+    const step = 40
+    if (event.key === "ArrowDown") {
+      event.preventDefault()
+      scroller.scrollTop += step
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault()
+      scroller.scrollTop -= step
+    } else if (event.key === "PageDown") {
+      event.preventDefault()
+      scroller.scrollTop += scroller.clientHeight * 0.9
+    } else if (event.key === "PageUp") {
+      event.preventDefault()
+      scroller.scrollTop -= scroller.clientHeight * 0.9
+    } else if (event.key === "Home") {
+      event.preventDefault()
+      scroller.scrollTop = 0
+    } else if (event.key === "End") {
+      event.preventDefault()
+      scroller.scrollTop = scroller.scrollHeight
+    }
+  }
+
   const openEntry = (entry: FsEntry) => {
     if (entry.type === "directory") {
       void current().cd(entry)
@@ -929,7 +960,7 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
       <QuickView entry={current().cursorEntry} open={quickView} />
       <Show when={preview()}>
         {(path) => (
-          <div class="exp-preview">
+          <div class="exp-preview" tabIndex={0} ref={previewEl} onKeyDown={onPreviewKey}>
             <div class="exp-preview-bar">
               <span title={path()}>{path().split(/[\\/]/).pop()}</span>
               <button type="button" aria-label={ctx.t("close")} onClick={() => setPreview(undefined)}>
