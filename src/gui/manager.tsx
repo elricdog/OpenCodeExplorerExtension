@@ -819,6 +819,9 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
           >
             ⚙
           </button>
+          <button type="button" class="exp-help-right" aria-label={ctx.t("tool.help")} title={ctx.t("tool.help")} onClick={() => setHelpOpen((value) => !value)}>
+            ?
+          </button>
           <span class="exp-version" title={ctx.t("version.title")}>
             v{VERSION}
             <Show when={updateAvailable()}>

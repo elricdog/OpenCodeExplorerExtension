@@ -193,7 +193,6 @@ export function Pane(props: PaneProps) {
             void store.load(undefined, { history: false })
           },
         )}
-        {button("tool.help", "F1", "?", () => props.actions.help())}
       </div>
       <div class="exp-pane-bar">
         <button type="button" title={ctx.t("up")} onClick={() => store.up()} disabled={store.atDrives() && !store.parent()}>

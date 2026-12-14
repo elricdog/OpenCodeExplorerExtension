@@ -1206,9 +1206,12 @@
   background: var(--hover, rgba(128, 128, 128, 0.25));
 }
 
-/* Version + update badge, pinned to the top-right corner. */
-.exp-version {
+/* Help + version + update badge, pinned to the top-right corner. */
+.exp-help-right {
   margin-left: auto;
+}
+
+.exp-version {
   align-self: center;
   font-size: 11px;
   opacity: 0.8;
