@@ -4,7 +4,7 @@ const FOCUS_EVENT = "opencode-explorer:focus"
 import { usePlugin, type SessionRef } from "@opencode/plugin/gui"
 import { createPane, formatSize, type PaneStore } from "./paneState.js"
 import { Pane } from "./pane.js"
-import { QuickView } from "./quickview.js"
+
 import { opCopy, opDelete, opMkdir, opMove, opRename, opProperties, opDiff, transfer } from "./ops.js"
 import { popUndo, recordUndo } from "./undolog.js"
 import { ContextMenu, type MenuEntry } from "./contextmenu.js"
@@ -105,7 +105,7 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
   const right = createPane("right", { showHidden, mode: modeOf("right"), onLoaded: (p) => mirror("right", p), saved, rpc: (method, input) => call(method, input) as Promise<never> })
 
   const [active, setActive] = createSignal<"left" | "right">("left")
-  const [quickView, setQuickView] = createSignal(false)
+
   const [typeAhead, setTypeAhead] = createSignal("")
   const [ratio, setRatio] = createSignal(0.5)
   const [clip, setClip] = createSignal<{ mode: "copy" | "move"; paths: string[] } | undefined>(undefined)
@@ -268,6 +268,15 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
     setPreview(entry.path)
   }
 
+  /** F3 / quick view: same as double-click, opens the cursor file in the preview. */
+  const previewCursor = () => {
+    const entry = current().cursorEntry()
+    if (entry && entry.type === "file") {
+      setPreviewEdit(false)
+      setPreview(entry.path)
+    }
+  }
+
   // --- Internal clipboard and paste --------------------------------------------
 
   const clipSet = (mode: "copy" | "move") => {
@@ -340,7 +349,7 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
     return [
       { label: ctx.t("menu.open"), hint: "Enter", run: () => targets.forEach((entry) => openEntry(entry)) },
       { label: ctx.t("menu.edit"), hint: "F4", disabled: !one || one.type !== "file", run: () => one && editEntry(one) },
-      { label: ctx.t("menu.quickview"), hint: "F3", run: () => setQuickView(true) },
+      { label: ctx.t("menu.quickview"), hint: "F3", run: () => previewCursor() },
       { separator: true },
       {
         label: ctx.t("menu.clipboard"),
@@ -482,7 +491,7 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
       const entry = current().cursorEntry()
       if (entry && entry.type === "file") editEntry(entry)
     },
-    quickView: () => setQuickView((value) => !value),
+    quickView: () => previewCursor(),
     refresh: () => {
       void left.load()
       void right.load()
@@ -849,7 +858,7 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
     }
     if (key === "F3") {
       event.preventDefault()
-      setQuickView((value) => !value)
+      previewCursor()
       return
     }
 
@@ -960,7 +969,7 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
             />
         </div>
       </div>
-      <QuickView entry={current().cursorEntry} open={quickView} />
+
       <Show when={preview()}>
         {(path) => (
           <div class="exp-preview" tabIndex={0} ref={previewEl} onKeyDown={onPreviewKey}>
@@ -980,7 +989,7 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
           each={[
             { k: "F1", t: ctx.t("tool.help"), run: () => setHelpOpen((value) => !value) },
             { k: "F2", t: ctx.t("menu.rename"), run: () => void opRename(deps()) },
-            { k: "F3", t: ctx.t("menu.quickview"), run: () => setQuickView((value) => !value) },
+            { k: "F3", t: ctx.t("menu.quickview"), run: () => previewCursor() },
             { k: "F4", t: ctx.t("menu.edit"), run: () => actions.edit() },
             { k: "F5", t: ctx.t("menu.copy"), run: () => void opCopy(deps()) },
             { k: "F6", t: ctx.t("menu.move"), run: () => void opMove(deps()) },
