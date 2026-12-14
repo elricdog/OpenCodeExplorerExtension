@@ -1,0 +1,57 @@
+/** Release history, newest first. Append a new entry with each release. */
+export interface ChangelogEntry {
+  version: string
+  date: string
+  notes: string[]
+}
+
+export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: "1.3.2",
+    date: "2026-12-14",
+    notes: [
+      "Navegació d'arxius zip/rar com a carpetes (indicador + password amb sessió de 60 min).",
+      "Versió del plugin a la cantonada superior dreta amb badge de «versió nova».",
+      "Auto-actualització: el servidor fa pull de main cada 5 min; toast de reinici.",
+    ],
+  },
+  {
+    version: "1.3.1",
+    date: "2026-12-14",
+    notes: [
+      "Visors PDF/taula/imatge més pràctics: nom del fitxer, obrir extern, zebra.",
+      "Imatge: flip H/V, presentació, copiar al portapapers, dreceres de teclat.",
+    ],
+  },
+  {
+    version: "1.3.0",
+    date: "2026-12-14",
+    notes: [
+      "Instal·lador en una comanda (install.ps1 / install.sh) + instrucció per a IA.",
+      "Barra d'ajudes de teclat a l'estil Total Commander (F1–F9) com a botons.",
+      "Fila «..» a dalt de cada panell, navegable amb teclat.",
+      "Font monoespaiada, icones per extensió, columna d'atributs opcional.",
+      "Navegació a unitats de xarxa (UNC).",
+    ],
+  },
+  {
+    version: "1.2.0",
+    date: "2026-12-13",
+    notes: ["Ajuda ampliada (totes les capacitats de l'editor) i multidioma ca/es/en."],
+  },
+  {
+    version: "1.1.0",
+    date: "2026-12-12",
+    notes: ["Visors (codi/Markdown/imatge/CSV/JSON/hex), eines (duplicats, paperera, arxius), git, acessibilitat."],
+  },
+  {
+    version: "0.9.0",
+    date: "2026-12-10",
+    notes: ["Operacions de fitxers (F5–F8), menú contextual, cercle de portapapers intern."],
+  },
+  {
+    version: "0.6.0",
+    date: "2026-12-08",
+    notes: ["Primera versió: gestor dual-panell, navegació, visors bàsics."],
+  },
+]

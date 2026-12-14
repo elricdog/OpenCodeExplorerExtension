@@ -1130,6 +1130,45 @@
   margin-left: 4px;
 }
 
+/* Changelog dialog. */
+.exp-changelog {
+  display: flex;
+  flex-direction: column;
+  min-width: 420px;
+  max-width: 90vw;
+  max-height: 80vh;
+}
+
+.exp-changelog-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-weight: 600;
+  padding-bottom: 6px;
+}
+
+.exp-changelog-body {
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.exp-changelog-ver {
+  font-weight: 600;
+}
+
+.exp-changelog-date {
+  opacity: 0.6;
+  font-weight: 400;
+  font-size: 11px;
+}
+
+.exp-changelog-entry ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+
 /* The native dropdown popup does not inherit the dark theme: give options an
    explicit dark background + light text so unfocused items stay readable. */
 .exp-drive-select option {

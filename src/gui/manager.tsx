@@ -19,6 +19,7 @@ import {
   RecycleDialog,
   ReplaceDialog,
 } from "./tools.js"
+import { ChangelogDialog } from "./changelogdialog.js"
 import { extensionOf } from "./viewer/kind.js"
 import { viewerTabId } from "./paths.js"
 import { Explorer } from "../rpc.js"
@@ -821,6 +822,9 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
           </button>
           <button type="button" class="exp-help-right" aria-label={ctx.t("tool.help")} title={ctx.t("tool.help")} onClick={() => setHelpOpen((value) => !value)}>
             ?
+          </button>
+          <button type="button" aria-label={ctx.t("changelog.title")} title={ctx.t("changelog.title")} onClick={() => ctx.dialogs.open((dialog) => <ChangelogDialog onClose={() => dialog.close()} />)}>
+            📜
           </button>
           <span class="exp-version" title={ctx.t("version.title")}>
             v{VERSION}
