@@ -33,6 +33,7 @@ export function SearchView(props: SearchViewProps) {
   const [query, setQuery] = createSignal(ctx.stores.prefs.value.lastSearch)
   const [isRegex, setIsRegex] = createSignal(false)
   const [caseSensitive, setCaseSensitive] = createSignal(false)
+  const [wholeWord, setWholeWord] = createSignal(false)
   const [glob, setGlob] = createSignal("")
   const [result, setResult] = createSignal<SearchInFilesResult | undefined>(undefined)
   const [loading, setLoading] = createSignal(false)
@@ -45,11 +46,14 @@ export function SearchView(props: SearchViewProps) {
     })
     setLoading(true)
     try {
+      // Whole-word mode (in plain mode) becomes a regex with word boundaries.
+      const useRegex = isRegex() || wholeWord()
+      const effective = wholeWord() && !isRegex() ? `\\b${text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b` : text
       setResult(
         (await ctx.client.rpc(Explorer).searchInFiles({
-          query: text,
+          query: effective,
           directory: props.session.directory,
-          isRegex: isRegex(),
+          isRegex: useRegex,
           caseSensitive: caseSensitive(),
           glob: glob().trim() || undefined,
         })) as SearchInFilesResult,
@@ -93,6 +97,10 @@ export function SearchView(props: SearchViewProps) {
         <label class="exp-search-toggle" classList={{ active: caseSensitive() }}>
           <input type="checkbox" checked={caseSensitive()} onChange={(event) => setCaseSensitive(event.currentTarget.checked)} />
           Aa
+        </label>
+        <label class="exp-search-toggle" classList={{ active: wholeWord() }} title={ctx.t("search.wholeWord")}>
+          <input type="checkbox" checked={wholeWord()} onChange={(event) => setWholeWord(event.currentTarget.checked)} />
+          Ab
         </label>
         <input
           class="exp-search-glob"
