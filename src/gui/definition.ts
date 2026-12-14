@@ -43,6 +43,8 @@ export const PrefsSchema = Schema.Struct({
   lastSearch: Schema.String,
   /** Per-side last visited path, restored on remount. */
   lastPaths: Schema.Record(Schema.String, Schema.String),
+  /** Last opened viewer file, reopened on remount. */
+  lastViewer: Schema.String,
   /** Panes reload themselves every few seconds. */
   autoRefresh: Schema.Boolean,
   /** The other pane follows the active one on navigation. */
@@ -73,6 +75,7 @@ export function defaultPrefs(): Prefs {
     paneCursor: {},
     lastSearch: "",
     lastPaths: {},
+    lastViewer: "",
     autoRefresh: false,
     syncPanes: false,
     paneMode: {},
@@ -801,6 +804,7 @@ export const definition = Plugin.define({
       paneCursor: {},
       lastSearch: "",
       lastPaths: {},
+      lastViewer: "",
       autoRefresh: false,
       syncPanes: false,
       paneMode: {},

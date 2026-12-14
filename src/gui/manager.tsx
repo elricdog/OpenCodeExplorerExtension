@@ -150,6 +150,9 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
     ]).then(() => {
       synced = true
     })
+    // Restore the last viewer tab.
+    const lastViewer = prefs.value.lastViewer
+    if (lastViewer) ctx.layout.open(`${ctx.id}:${viewerTabId(lastViewer)}`, props.session, { tab: "select", background: true })
     focus()
     window.addEventListener(FOCUS_EVENT, focus)
     container?.addEventListener("contextmenu", onContextCapture, true)
@@ -205,6 +208,9 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
       void current().cd(entry)
       return
     }
+    prefs.update((draft) => {
+      draft.lastViewer = entry.path
+    })
     ctx.layout.open(`${ctx.id}:${viewerTabId(entry.path)}`, props.session, {
       tab: "select",
       background: true,
