@@ -216,7 +216,22 @@ render(
     <div class="harness-root">
       <ManagerView session={built.session} />
       <div class="harness-viewer">
-        <ViewerHost path={built.viewerPath()} />
+        {/* Mirrors the viewer panel structure in window.tsx (wrap + close button). */}
+        <div class="exp-viewer-wrap">
+          <button
+            type="button"
+            class="exp-viewer-close"
+            aria-label="close"
+            title="close"
+            onClick={() => {
+              console.log("harness viewer close clicked")
+              built.setViewerPath("")
+            }}
+          >
+            ×
+          </button>
+          <ViewerHost path={built.viewerPath()} />
+        </div>
       </div>
       <div class="harness-toasts">
         {built.toasts().map((title) => (
