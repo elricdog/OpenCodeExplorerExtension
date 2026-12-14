@@ -361,7 +361,7 @@ export function Pane(props: PaneProps) {
             class="exp-up-row dir"
             classList={{ cursor: store.upFocused() }}
             title={store.parent()}
-            onClick={() => void store.up()}
+            onClick={() => store.setUpFocused(true)}
             onDblClick={() => void store.up()}
           >
             <span class="exp-col-name">
