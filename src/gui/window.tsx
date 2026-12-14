@@ -299,7 +299,7 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
         : undefined
     const session = target ?? fallback
     if (!session) return
-    // Route to the in-manager preview panel (bottom), not a viewer tab.
+    // Open the file in the native viewer panel via the manager's preview event.
     window.dispatchEvent(
       new CustomEvent("opencode-explorer:preview", {
         detail: { path: joinPath(data.directory, data.path) },

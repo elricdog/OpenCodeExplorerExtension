@@ -99,8 +99,6 @@ const rpcImpl: Record<string, (input: Record<string, unknown>) => unknown> = {
   fsRename: () => ({ ok: true, newPath: "C:/proj/x.txt" }),
   fsWriteText: () => ({ ok: true }),
   fsWriteBytes: () => ({ ok: true }),
-  searchInFiles: () => ({ results: [{ path: "C:/proj/readme.md", relative: "readme.md", line: 1, column: 3, text: "Some markdown", matchStart: 5, matchEnd: 13 }], scanned: 3, truncated: false }),
-  projectFiles: () => ({ files: ["readme.md", "data.csv", "config.json", "docs/inner.txt"], truncated: false }),
   replaceInFiles: () => ({ results: [{ path: "C:/proj/readme.md", relative: "readme.md", count: 1, preview: ["markdown"] }], scanned: 3, truncated: false }),
   dirSize: () => ({ size: 12345, files: 4, truncated: false }),
   findDuplicates: () => ({ groups: [{ hash: "abc", size: 12, paths: ["C:/proj/a.txt", "C:/proj/b.txt"] }], scanned: 4, truncated: false }),

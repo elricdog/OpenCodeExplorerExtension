@@ -6,7 +6,7 @@ import type { definition } from "./definition.js"
 import type { PaneActions } from "./manager.js"
 import { Explorer, type FsEntry } from "../rpc.js"
 import { iconFor } from "./fileicon.js"
-import { isArchivePath } from "./paths.js"
+import { isArchivePath, parentOf, splitArchive } from "./paths.js"
 
 interface PaneProps {
   store: PaneStore
@@ -36,24 +36,8 @@ function selectedBytes(store: PaneStore): number {
   return total
 }
 
-/** Absolute-path segments of a path, for the breadcrumb bar. */
-function crumbs(path: string): { name: string; path: string }[] {
-  const parts = path.split(/[\\/]+/).filter(Boolean)
-  const out: { name: string; path: string }[] = []
-  let current = ""
-  for (const part of parts) {
-    current = current ? `${current}\\${part}` : part
-    out.push({ name: part, path: current })
-  }
-  return out
-}
-
 /** Fixed row height, in px; the listing is virtualized with it. */
 export const ROW_H = 20
-
-
-
-
 
 /** Attribute letters (d=dir, r=readonly, h=hidden) for the optional column. */
 const attrOf = (entry: FsEntry, detail?: { readonly?: boolean }): string => {
@@ -72,8 +56,7 @@ export function Pane(props: PaneProps) {
 
   /** Asks for the archive password and stores it server-side (60 min session). */
   const askPassword = () => {
-    const m = /^(.*\.(?:zip|rar))/i.exec(store.path())
-    const archive = m ? m[1] : store.path()
+    const archive = splitArchive(store.path())?.archive ?? store.path()
     void ctx.dialogs
       .prompt({ title: ctx.t("archive.password"), placeholder: "" })
       .then((password) => {
@@ -137,6 +120,27 @@ export function Pane(props: PaneProps) {
     props.onActivate()
     props.onOpenEntry(entry)
   }
+
+  /** Drags a column-width handle: delta from the press point, clamped by the store. */
+  const startColumnResize = (event: MouseEvent, width: number | undefined, fallback: number, apply: (width: number) => void) => {
+    event.preventDefault()
+    const startX = event.clientX
+    const startWidth = width ?? fallback
+    const onMove = (move: MouseEvent) => apply(startWidth + (move.clientX - startX))
+    const onUp = () => {
+      window.removeEventListener("mousemove", onMove)
+      window.removeEventListener("mouseup", onUp)
+    }
+    window.addEventListener("mousemove", onMove)
+    window.addEventListener("mouseup", onUp)
+  }
+
+  /** Sortable column header with its direction arrow. */
+  const sortHeader = (column: "name" | "size" | "date", label: string) => (
+    <button type="button" class={`exp-col-${column}`} onClick={() => store.setSort(column)}>
+      {label} {store.sortColumn() === column ? (store.sortDirection() === 1 ? "▲" : "▼") : ""}
+    </button>
+  )
 
   const button = (label: string, hint: string, icon: string, run: () => void, disabled = false, spin = false) => (
     <button
@@ -291,47 +295,19 @@ export function Pane(props: PaneProps) {
         </span>
       </div>
       <div class="exp-pane-columns">
-        <button type="button" class="exp-col-name" onClick={() => store.setSort("name")}>
-          {ctx.t("column.name")} {store.sortColumn() === "name" ? (store.sortDirection() === 1 ? "▲" : "▼") : ""}
-        </button>
+        {sortHeader("name", ctx.t("column.name"))}
         <span
           class="exp-col-resize"
           title={ctx.t("col.resize")}
-          onMouseDown={(event) => {
-            event.preventDefault()
-            const startX = event.clientX
-            const startWidth = store.nameWidth() ?? 200
-            const onMove = (move: MouseEvent) => store.setNameWidth(startWidth + (move.clientX - startX))
-            const onUp = () => {
-              window.removeEventListener("mousemove", onMove)
-              window.removeEventListener("mouseup", onUp)
-            }
-            window.addEventListener("mousemove", onMove)
-            window.addEventListener("mouseup", onUp)
-          }}
+          onMouseDown={(event) => startColumnResize(event, store.nameWidth(), 200, store.setNameWidth)}
         />
-        <button type="button" class="exp-col-size" onClick={() => store.setSort("size")}>
-          {ctx.t("column.size")} {store.sortColumn() === "size" ? (store.sortDirection() === 1 ? "▲" : "▼") : ""}
-        </button>
+        {sortHeader("size", ctx.t("column.size"))}
         <span
           class="exp-col-resize"
           title={ctx.t("col.resize")}
-          onMouseDown={(event) => {
-            event.preventDefault()
-            const startX = event.clientX
-            const startWidth = store.sizeWidth() ?? 108
-            const onMove = (move: MouseEvent) => store.setSizeWidth(startWidth + (move.clientX - startX))
-            const onUp = () => {
-              window.removeEventListener("mousemove", onMove)
-              window.removeEventListener("mouseup", onUp)
-            }
-            window.addEventListener("mousemove", onMove)
-            window.addEventListener("mouseup", onUp)
-          }}
+          onMouseDown={(event) => startColumnResize(event, store.sizeWidth(), 108, store.setSizeWidth)}
         />
-        <button type="button" class="exp-col-date" onClick={() => store.setSort("date")}>
-          {ctx.t("column.date")} {store.sortColumn() === "date" ? (store.sortDirection() === 1 ? "▲" : "▼") : ""}
-        </button>
+        {sortHeader("date", ctx.t("column.date"))}
         <Show when={showAttrs()}>
           <span class="exp-col-attr">{ctx.t("column.attr")}</span>
         </Show>
@@ -427,10 +403,7 @@ export function Pane(props: PaneProps) {
                   event.stopPropagation()
                   event.preventDefault()
                   setDragOver(false)
-                  const target =
-                    entry.type === "directory"
-                      ? entry.path
-                      : entry.path.split(/[\\/]/).slice(0, -1).join("\\")
+                  const target = entry.type === "directory" ? entry.path : parentOf(entry.path)
                   props.actions.dragDrop(event.ctrlKey || event.metaKey, target)
                 }}
                 title={entry.path}

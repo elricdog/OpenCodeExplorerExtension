@@ -37,11 +37,12 @@ export function segments(path: string): string[] {
   return path.split(/[\\/]+/).filter(Boolean)
 }
 
-/** Parent directory of a path ("" when at a root). */
+/** Parent directory of a path ("" when at a root); keeps the input's separator style. */
 export function parentOf(path: string): string {
   const parts = segments(path)
   parts.pop()
-  return parts.join("/")
+  const sep = path.includes("\\") ? "\\" : "/"
+  return (path.startsWith("/") ? "/" : "") + parts.join(sep)
 }
 
 /** Normalise separators to "/" for comparisons (git paths, archive keys). */

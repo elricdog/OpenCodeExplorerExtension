@@ -2,7 +2,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { setMockCtx } from "./mocks/plugin-gui.js"
 import { ManagerView } from "../src/gui/manager.js"
-import { QuickView } from "../src/gui/quickview.js"
 import type { FsEntry } from "../src/rpc.js"
 
 const session = {
@@ -47,23 +46,6 @@ function makeCtx(overrides: Record<string, (input: never) => Promise<unknown>> =
         })),
       })) as never,
     gitStatus: (async () => ({ changes: [{ path: "C:/proj/readme.md", status: "modified" }] })) as never,
-    searchInFiles: ((input: { query: string }) =>
-      Promise.resolve({
-        results: [
-          {
-            path: "C:/proj/a.ts",
-            relative: "a.ts",
-            line: 1,
-            column: 1,
-            text: `x ${input.query} y`,
-            matchStart: 2,
-            matchEnd: 2 + input.query.length,
-          },
-        ],
-        scanned: 1,
-        truncated: false,
-      })) as never,
-    projectFiles: (async () => ({ files: ["src/a.ts", "src/manager.tsx", "readme.md"], truncated: false })) as never,
     fsDelete: ((input: { paths: string[] }) =>
       Promise.resolve({ results: input.paths.map((path) => ({ path, ok: true })) })) as never,
     fsReadText: (async () => ({ text: "line1\nline2", encoding: "utf-8", size: 11, truncated: false })) as never,
@@ -185,14 +167,4 @@ describe("ManagerView", () => {
   })
 })
 
-describe("QuickView", () => {
-  it("previews the text of the cursor entry", async () => {
-    const { ctx } = makeCtx()
-    setMockCtx(ctx)
-    const entry = () => file("readme.md", "C:/proj/readme.md")
-    const el = mount(() => <QuickView entry={entry} open={() => true} />)
-    await vi.waitFor(() => {
-      expect(el.querySelector(".exp-quickview-text")?.textContent).toContain("line1")
-    })
-  })
-})
+

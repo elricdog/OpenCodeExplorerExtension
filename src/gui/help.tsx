@@ -47,12 +47,10 @@ const KEYS_OPS: KeyRow[] = [
 ]
 
 const KEYS_VIEW: KeyRow[] = [
-  { keys: "F3", what: { en: "Quick view strip under the panes", ca: "Franja de vista ràpida sota els panells", es: "Franja de vista rápida bajo los paneles" } },
+  { keys: "F3", what: { en: "Open the cursor file in the viewer", ca: "Obre el fitxer del cursor al visor", es: "Abrir el archivo del cursor en el visor" } },
   { keys: "F4", what: { en: "Edit the cursor file (text viewer)", ca: "Edita el fitxer del cursor (visor de text)", es: "Editar el archivo del cursor (visor de texto)" } },
   { keys: "Ctrl+S", what: { en: "Save while editing", ca: "Desa mentre edites", es: "Guardar mientras editas" } },
   { keys: "Ctrl+F", what: { en: "Find inside the viewer/editor", ca: "Cerca dins del visor/editor", es: "Buscar dentro del visor/editor" } },
-  { keys: "Ctrl+Shift+G", what: { en: "Content search panel", ca: "Panell de cerca de contingut", es: "Panel de búsqueda de contenido" } },
-  { keys: "Ctrl+Shift+U", what: { en: "Quick open panel", ca: "Panell d'obertura ràpida", es: "Panel de apertura rápida" } },
   { keys: "Ctrl+Shift+E", what: { en: "Toggle the Files panel", ca: "Commuta el panell de fitxers", es: "Alternar el panel de archivos" } },
   { keys: "F1", what: { en: "This help", ca: "Aquesta ajuda", es: "Esta ayuda" } },
 ]
@@ -112,9 +110,9 @@ const SECTIONS: HelpSection[] = [
     id: "search",
     title: { en: "Search", ca: "Cerca", es: "Búsqueda" },
     text: {
-      en: "Ctrl+Shift+G searches file contents (plain, regex, case-sensitive, glob) with per-file groups and previews; Ctrl+Shift+U fuzzy-searches project file names. The per-pane filter narrows the listing as you type.",
-      ca: "Ctrl+Shift+G cerca el contingut dels fitxers (plana, regex, sensibilitat a majúscules, glob) amb grups per fitxer i previsualitzacions; Ctrl+Shift+U cerca difusa els noms dels fitxers del projecte. El filtre per panell estreula el llistat en escriure.",
-      es: "Ctrl+Shift+G busca el contenido de los archivos (plano, regex, sensible a mayúsculas, glob) con grupos por archivo y previsualizaciones; Ctrl+Shift+U busca difusa los nombres de archivos del proyecto. El filtro por panel estrecha el listado al escribir.",
+      en: "The per-pane filter narrows the listing as you type (Enter remembers it; ArrowUp/ArrowDown cycle the history). The ⇄ tool finds and replaces text in every file of the current directory, with live preview and optional backups.",
+      ca: "El filtre per panell estreula el llistat en escriure (Enter el recorda; Fletxa amunt/avall en cycleja l'historial). L'eina ⇄ cerca i reemplaça text a tots els fitxers del directori actual, amb previsualització en directe i còpies de seguretat opcionals.",
+      es: "El filtro por panel estrecha el listado al escribir (Enter lo recuerda; Flecha arriba/abajo recorre el historial). La herramienta ⇄ busca y reemplaza texto en todos los archivos del directorio actual, con previsualización en directo y copias de seguridad opcionales.",
     },
   },
   {

@@ -83,41 +83,6 @@ export interface FsDetailsResult {
   entries: FsDetailsEntry[]
 }
 
-/** One content-search match. */
-export interface SearchMatch {
-  /** Absolute path of the file. */
-  path: string
-  /** Path relative to the searched directory, with "/" separators. */
-  relative: string
-  /** 1-based line number. */
-  line: number
-  /** 1-based column of the match. */
-  column: number
-  /** Line preview (truncated). */
-  text: string
-  /** Match span inside the preview. */
-  matchStart: number
-  matchEnd: number
-}
-
-/** Result of the `searchInFiles` RPC method. */
-export interface SearchInFilesResult {
-  results: SearchMatch[]
-  /** Files scanned. */
-  scanned: number
-  /** The walk or the result limit was reached. */
-  truncated: boolean
-  error?: string
-}
-
-/** Result of the `projectFiles` RPC method (flat file list for quick open). */
-export interface ProjectFilesResult {
-  /** Paths relative to the directory, with "/" separators. */
-  files: string[]
-  truncated: boolean
-  error?: string
-}
-
 /** One git change in the working tree. */
 export interface GitChange {
   /** Absolute path of the changed file (repository root resolved). */
@@ -267,70 +232,6 @@ export const Explorer = Rpc.define({
           error: { type: "string" },
         },
         required: ["data", "size", "start", "end"],
-        additionalProperties: false,
-      },
-    },
-    searchInFiles: {
-      input: {
-        type: "object",
-        properties: {
-          query: { type: "string" },
-          directory: { type: "string" },
-          isRegex: { type: "boolean" },
-          caseSensitive: { type: "boolean" },
-          maxResults: { type: "number" },
-          /** Optional glob over the relative path (e.g. "*.ts"). */
-          glob: { type: "string" },
-        },
-        required: ["query", "directory"],
-        additionalProperties: false,
-      },
-      output: {
-        type: "object",
-        properties: {
-          results: {
-            type: "array",
-            items: {
-              type: "object",
-              properties: {
-                path: { type: "string" },
-                relative: { type: "string" },
-                line: { type: "number" },
-                column: { type: "number" },
-                text: { type: "string" },
-                matchStart: { type: "number" },
-                matchEnd: { type: "number" },
-              },
-              required: ["path", "relative", "line", "column", "text", "matchStart", "matchEnd"],
-              additionalProperties: false,
-            },
-          },
-          scanned: { type: "number" },
-          truncated: { type: "boolean" },
-          error: { type: "string" },
-        },
-        required: ["results", "scanned", "truncated"],
-        additionalProperties: false,
-      },
-    },
-    projectFiles: {
-      input: {
-        type: "object",
-        properties: {
-          directory: { type: "string" },
-          maxFiles: { type: "number" },
-        },
-        required: ["directory"],
-        additionalProperties: false,
-      },
-      output: {
-        type: "object",
-        properties: {
-          files: { type: "array", items: { type: "string" } },
-          truncated: { type: "boolean" },
-          error: { type: "string" },
-        },
-        required: ["files", "truncated"],
         additionalProperties: false,
       },
     },

@@ -3,19 +3,21 @@ import { recordUndo } from "./undolog.js"
 import { Explorer } from "../rpc.js"
 import type { FsEntry, FsOpResult } from "../rpc.js"
 import type { PaneStore } from "./paneState.js"
+import { formatSize } from "./paneState.js"
 import type { definition } from "./definition.js"
 import type { SetupContext } from "@opencode/plugin/gui"
+import { joinPath, parentOf } from "./paths.js"
 
 type Ctx = SetupContext<typeof definition>
 
-interface OpsDeps {
+export interface OpsDeps {
   ctx: Ctx
   active: PaneStore
   other: PaneStore
 }
 
 /** Reloads both panes after an operation and reports per-item errors. */
-async function afterOperation(deps: OpsDeps, result: FsOpResult | { ok: boolean; error?: string }): Promise<void> {
+export async function afterOperation(deps: OpsDeps, result: FsOpResult | { ok: boolean; error?: string }): Promise<void> {
   const failures: { path: string; error?: string }[] =
     "results" in result
       ? result.results.filter((item) => !item.ok).map((item) => ({ path: item.path, error: item.error }))
@@ -29,6 +31,16 @@ async function afterOperation(deps: OpsDeps, result: FsOpResult | { ok: boolean;
     })
   }
   await Promise.all([deps.active.load(), deps.other.load()])
+}
+
+/** Renames one entry in place, records the undo step and reloads the panes. */
+async function renameFlow(deps: OpsDeps, entry: FsEntry, newName: string): Promise<void> {
+  const result = (await deps.ctx.client.rpc(Explorer).fsRename({ path: entry.path, newName })) as {
+    ok: boolean
+    error?: string
+  }
+  if (result.ok) recordUndo({ kind: "rename", from: entry.path, to: joinPath(parentOf(entry.path), newName) })
+  await afterOperation(deps, result)
 }
 
 /** Runs a batch transfer; on collisions, asks to overwrite and retries. */
@@ -83,15 +95,7 @@ export async function opMove(deps: OpsDeps): Promise<void> {
       placeholder: entry.name,
     })
     if (!newName || newName === entry.name) return
-    const result = (await deps.ctx.client.rpc(Explorer).fsRename({ path: entry.path, newName })) as {
-      ok: boolean
-      error?: string
-    }
-    if (result.ok) {
-      const parent = entry.path.split(/[\\/]/).slice(0, -1).join("\\")
-      recordUndo({ kind: "rename", from: entry.path, to: `${parent}\\${newName}` })
-    }
-    await afterOperation(deps, result)
+    await renameFlow(deps, entry, newName)
     return
   }
 
@@ -130,15 +134,7 @@ export async function opRename(deps: OpsDeps): Promise<void> {
     value: entry.name,
   })
   if (!newName || newName === entry.name) return
-  const result = (await deps.ctx.client.rpc(Explorer).fsRename({ path: entry.path, newName })) as {
-    ok: boolean
-    error?: string
-  }
-  if (result.ok) {
-    const parent = entry.path.split(/[\\/]/).slice(0, -1).join("\\")
-    recordUndo({ kind: "rename", from: entry.path, to: `${parent}\\${newName}` })
-  }
-  await afterOperation(deps, result)
+  await renameFlow(deps, entry, newName)
 }
 
 /** Context menu: a properties dialog for one entry. */
@@ -157,7 +153,7 @@ export async function opProperties(ctx: Ctx, entry: FsEntry): Promise<void> {
         </tr>
         <tr>
           <td>{ctx.t("props.size")}</td>
-          <td>{detail ? formatBytes(detail.size) : "—"}</td>
+          <td>{detail ? formatSize(detail.size) : "—"}</td>
         </tr>
         <tr>
           <td>{ctx.t("props.modified")}</td>
@@ -221,12 +217,6 @@ export async function opDiff(ctx: Ctx, entry: FsEntry): Promise<void> {
       <button type="button" onClick={() => dialog.close()}>{ctx.t("close")}</button>
     </div>
   ))
-}
-
-function formatBytes(size: number): string {
-  if (size < 1024) return `${size} B`
-  if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`
-  return `${(size / 1024 / 1024).toFixed(1)} MB`
 }
 
 /** F8: deletes the selection (or the cursor entry) after a clear confirmation. */
