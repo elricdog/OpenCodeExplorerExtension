@@ -5,7 +5,6 @@ import { createPane } from "../src/gui/paneState.js"
 import { ManagerView } from "../src/gui/manager.js"
 import { CsvViewer } from "../src/gui/viewer/table.js"
 import { JsonViewer } from "../src/gui/viewer/json.js"
-import { QuickOpenView } from "../src/gui/quickopen.js"
 import { HelpOverlay } from "../src/gui/help.js"
 import type { FsEntry } from "../src/rpc.js"
 
@@ -226,16 +225,6 @@ describe("viewers (#10, #11, #16)", () => {
     await vi.waitFor(() => expect(el.querySelectorAll(".exp-json-line").length).toBe(3))
   })
 
-  it("quick open highlights matched characters (#16)", async () => {
-    const ctx = viewerCtx("", ["src/manager.tsx"])
-    setMockCtx(ctx)
-    const el = mount(() => <QuickOpenView session={session} />)
-    await vi.waitFor(() => expect(el.querySelectorAll(".exp-quickopen-row").length).toBe(1))
-    const input = el.querySelector(".exp-search-input") as HTMLInputElement
-    input.value = "mngr"
-    input.dispatchEvent(new Event("input", { bubbles: true }))
-    await vi.waitFor(() => expect(el.querySelector(".exp-quickopen-row b")).toBeTruthy())
-  })
 })
 
 describe("help keyboard (#18)", () => {

@@ -10,7 +10,6 @@ import { HexViewer } from "../src/gui/viewer/hex.js"
 import { ImageViewer } from "../src/gui/viewer/image.js"
 import { TextViewer } from "../src/gui/viewer/text.js"
 import { SearchView } from "../src/gui/search.js"
-import { QuickOpenView } from "../src/gui/quickopen.js"
 import { markDirty, dirtyPaths } from "../src/gui/viewer/dirty.js"
 import { defaultPrefs } from "../src/gui/definition.js"
 import type { FsEntry } from "../src/rpc.js"
@@ -322,29 +321,6 @@ describe("search and quick open batch 2", () => {
     await vi.waitFor(() => expect(layoutOpen).toHaveBeenCalled())
   })
 
-  it("#11 ctrl+enter opens the editor tab", async () => {
-    const { ctx, layoutOpen } = managerCtx()
-    setMockCtx(ctx)
-    const el = mount(() => <QuickOpenView session={session} />)
-    await vi.waitFor(() => expect(el.querySelectorAll(".exp-quickopen-row").length).toBe(1))
-    const container = el.querySelector(".exp-quickopen") as HTMLElement
-    container.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "Enter", ctrlKey: true }))
-    await vi.waitFor(() => expect(layoutOpen).toHaveBeenCalled())
-    expect(String(layoutOpen.mock.calls[0][0])).toContain(":edit")
-  })
-
-  it("#19 empty query shows recent files", async () => {
-    const { ctx } = managerCtx()
-    ctx.stores.prefs.value.recentFiles = ["C:/other/late.ts"]
-    setMockCtx(ctx)
-    const el = mount(() => <QuickOpenView session={session} />)
-    await vi.waitFor(() => {
-      const rows = Array.from(el.querySelectorAll(".exp-quickopen-row")).map((row) =>
-        row.textContent?.replace(/[☆★]/g, ""),
-      )
-      expect(rows).toEqual(["late.ts"])
-    })
-  })
 })
 
 describe("batch 2 extras", () => {

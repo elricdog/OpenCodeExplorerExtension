@@ -20,7 +20,6 @@ import { MediaViewer } from "../src/gui/viewer/media.js"
 import { JsonViewer } from "../src/gui/viewer/json.js"
 import { SearchView } from "../src/gui/search.js"
 import { hexHead } from "../src/gui/quickview.js"
-import { QuickOpenView } from "../src/gui/quickopen.js"
 import { HelpOverlay } from "../src/gui/help.js"
 import { clearUndo } from "../src/gui/undolog.js"
 import type { FsEntry } from "../src/rpc.js"
@@ -822,16 +821,6 @@ describe("batch 2026: dialogs", () => {
     setMockCtx({ id: "explorer", t: (key: string) => key, locale: { locale: () => "en", direction: () => "ltr" } })
     const el = mount(() => <HelpOverlay onClose={() => undefined} />)
     await vi.waitFor(() => expect(el.textContent).toContain("Power tools"))
-  })
-
-  it("#b6-3 quick open pins a file", async () => {
-    const { ctx } = managerCtx()
-    setMockCtx(ctx)
-    const el = mount(() => <QuickOpenView session={session} />)
-    await vi.waitFor(() => expect(el.querySelectorAll(".exp-quickopen-row").length).toBe(3))
-    const pin = el.querySelector(".exp-quickopen-pin") as HTMLElement
-    pin.dispatchEvent(new MouseEvent("click", { bubbles: true }))
-    await vi.waitFor(() => expect((ctx.stores.prefs.value.pinnedFiles as string[]).length).toBe(1))
   })
 
   it("#b6-4 hotlist removes favorites", async () => {

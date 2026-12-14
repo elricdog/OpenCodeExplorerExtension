@@ -21,7 +21,6 @@ import {
 } from "./tools.js"
 import { ChangelogDialog } from "./changelogdialog.js"
 import { SearchView } from "./search.js"
-import { QuickOpenView } from "./quickopen.js"
 import { extensionOf } from "./viewer/kind.js"
 import { ViewerHost } from "./viewer/index.js"
 import { viewerTabId } from "./paths.js"
@@ -113,7 +112,7 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
   const [menu, setMenu] = createSignal<{ x: number; y: number; targets: FsEntry[] } | undefined>(undefined)
   const [helpOpen, setHelpOpen] = createSignal(false)
   const [updateAvailable, setUpdateAvailable] = createSignal(false)
-  const [view, setView] = createSignal<"files" | "search" | "quickopen">("files")
+  const [view, setView] = createSignal<"files" | "search">("files")
   const [dragPaths, setDragPaths] = createSignal<string[] | undefined>(undefined)
   const [hotlist, setHotlist] = createSignal(false)
   let typeAheadTimer: ReturnType<typeof setTimeout> | undefined
@@ -718,11 +717,6 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
       setView((value) => (value === "search" ? "files" : "search"))
       return
     }
-    if (ctrl && (key === "u" || key === "U")) {
-      event.preventDefault()
-      setView((value) => (value === "quickopen" ? "files" : "quickopen"))
-      return
-    }
 
     // File operations.
     if (key === "F1") {
@@ -842,9 +836,6 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
           <button type="button" aria-label={ctx.t("menu.search")} title={ctx.t("menu.search")} classList={{ active: view() === "search" }} onClick={() => setView((value) => (value === "search" ? "files" : "search"))}>
             ⌕
           </button>
-          <button type="button" aria-label={ctx.t("menu.quickopen")} title={ctx.t("menu.quickopen")} classList={{ active: view() === "quickopen" }} onClick={() => setView((value) => (value === "quickopen" ? "files" : "quickopen"))}>
-            ⚡
-          </button>
           <button type="button" aria-label={ctx.t("tool.hotlist")} title={ctx.t("tool.hotlist")} onClick={() => setHotlist((value) => !value)}>
             ★
           </button>
@@ -962,16 +953,7 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
       <Show when={view() === "search"}>
         <SearchView session={props.session} />
       </Show>
-      <Show when={view() === "quickopen"}>
-        <QuickOpenView
-          session={props.session}
-          onOpen={(path, edit) => {
-            setPreviewEdit(edit === true)
-            setPreview(path)
-            setView("files")
-          }}
-        />
-      </Show>
+
       <div class="exp-keyhints">
         <For
           each={[

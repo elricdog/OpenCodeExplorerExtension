@@ -3,7 +3,6 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import { setMockCtx } from "./mocks/plugin-gui.js"
 import { ManagerView } from "../src/gui/manager.js"
 import { SearchView } from "../src/gui/search.js"
-import { QuickOpenView } from "../src/gui/quickopen.js"
 import { QuickView } from "../src/gui/quickview.js"
 import type { FsEntry } from "../src/rpc.js"
 
@@ -200,23 +199,6 @@ describe("SearchView", () => {
       expect(el.querySelector(".exp-search-file")?.textContent).toContain("a.ts")
     })
     expect(el.querySelector(".exp-search-match b")?.textContent).toBe("needle")
-  })
-})
-
-describe("QuickOpenView", () => {
-  it("filters project files fuzzily", async () => {
-    const { ctx } = makeCtx()
-    setMockCtx(ctx)
-    const el = mount(() => <QuickOpenView session={session} />)
-    await vi.waitFor(() => expect(el.querySelectorAll(".exp-quickopen-row").length).toBe(3))
-    const input = el.querySelector(".exp-search-input") as HTMLInputElement
-    type(input, "manager")
-    await vi.waitFor(() => {
-      const rows = Array.from(el.querySelectorAll(".exp-quickopen-row")).map((row) =>
-        row.textContent?.replace(/[☆★]/g, ""),
-      )
-      expect(rows).toEqual(["src/manager.tsx"])
-    })
   })
 })
 

@@ -9,7 +9,6 @@ import { HexViewer } from "../src/gui/viewer/hex.js"
 import { ImageViewer } from "../src/gui/viewer/image.js"
 import { TextViewer } from "../src/gui/viewer/text.js"
 import { SearchView } from "../src/gui/search.js"
-import { QuickOpenView } from "../src/gui/quickopen.js"
 import { HelpOverlay } from "../src/gui/help.js"
 import { VERSION } from "../src/gui/definition.js"
 import type { FsEntry } from "../src/rpc.js"
@@ -334,24 +333,6 @@ describe("search/quickopen/help batch 3", () => {
     await vi.waitFor(() => {
       const label = checkbox.closest("label")
       expect(label?.classList.contains("active")).toBe(true)
-    })
-  })
-
-  it("#17 quick open Home/End move the cursor", async () => {
-    const { ctx } = managerCtx()
-    setMockCtx(ctx)
-    const el = mount(() => <QuickOpenView session={session} />)
-    await vi.waitFor(() => expect(el.querySelectorAll(".exp-quickopen-row").length).toBe(3))
-    const container = el.querySelector(".exp-quickopen") as HTMLElement
-    container.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "End" }))
-    await vi.waitFor(() => {
-      const cursor = el.querySelector(".exp-quickopen-row.cursor")
-      expect(cursor?.textContent?.replace(/[☆★]/g, "")).toBe("src/c.ts")
-    })
-    container.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "Home" }))
-    await vi.waitFor(() => {
-      const cursor = el.querySelector(".exp-quickopen-row.cursor")
-      expect(cursor?.textContent?.replace(/[☆★]/g, "")).toBe("src/a.ts")
     })
   })
 

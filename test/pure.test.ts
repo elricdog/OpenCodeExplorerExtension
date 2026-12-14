@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import { parseLine } from "../src/gui/viewer/table.js"
 import { highlightLine } from "../src/gui/viewer/highlight.js"
 import { extensionOf, kindOf } from "../src/gui/viewer/kind.js"
-import { fuzzyScore } from "../src/gui/quickopen.js"
+import { fuzzyScore } from "../src/gui/fuzzy.js"
 
 describe("fuzzyScore", () => {
   it("matches subsequences with gaps", () => {
