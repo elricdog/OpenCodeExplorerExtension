@@ -116,6 +116,25 @@
   background: var(--hover, rgba(128, 128, 128, 0.12));
 }
 
+/* The ".." up-row looks like a directory row but is not part of the listing. */
+.exp-up-row {
+  display: flex;
+  align-items: center;
+  height: 20px;
+  box-sizing: border-box;
+  padding: 1px 8px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.exp-up-row:hover {
+  background: var(--hover, rgba(128, 128, 128, 0.12));
+}
+
+.exp-up-row.dir .exp-col-name {
+  font-weight: 600;
+}
+
 .exp-row.cursor {
   background: var(--selection, rgba(74, 144, 217, 0.25));
 }

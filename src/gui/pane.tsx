@@ -61,11 +61,14 @@ export function Pane(props: PaneProps) {
   const [dragOver, setDragOver] = createSignal(false)
   createEffect(() => setPathDraft(store.path()))
 
-  // Virtualized window over the (possibly large) listing.
+  // Virtualized window over the (possibly large) listing. The ".." row sits at
+  // the top of the scroll content, so the entry window starts one row lower.
   const allEntries = () => store.entries()
-  const firstVisible = () => Math.max(0, Math.floor(scrollTop() / ROW_H) - 5)
-  const lastVisible = () => Math.min(allEntries().length, Math.ceil((scrollTop() + viewportH()) / ROW_H) + 5)
+  const effScroll = () => Math.max(0, scrollTop() - ROW_H)
+  const firstVisible = () => Math.max(0, Math.floor(effScroll() / ROW_H) - 5)
+  const lastVisible = () => Math.min(allEntries().length, Math.ceil((effScroll() + viewportH()) / ROW_H) + 5)
   const windowed = () => allEntries().slice(firstVisible(), lastVisible())
+  const showUpRow = () => store.path() !== "" && store.parent() !== ""
 
   const onRowClick = (event: MouseEvent, index: number) => {
     props.onActivate()
@@ -298,6 +301,21 @@ export function Pane(props: PaneProps) {
             <button type="button" onClick={() => void store.load()}>
               ↻
             </button>
+          </div>
+        </Show>
+        <Show when={showUpRow()}>
+          <div
+            class="exp-up-row dir"
+            title={store.parent()}
+            onClick={() => void store.up()}
+            onDblClick={() => void store.up()}
+          >
+            <span class="exp-col-name">
+              <span class="exp-row-icon">📁</span>
+              <span>..</span>
+            </span>
+            <span class="exp-col-size" />
+            <span class="exp-col-date" />
           </div>
         </Show>
         <div style={{ height: `${firstVisible() * ROW_H}px` }} />
