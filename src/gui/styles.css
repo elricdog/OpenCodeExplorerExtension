@@ -165,6 +165,11 @@
 }
 
 .exp-row-icon {
+  /* Fixed width so variable-width emoji don't shift the name column. */
+  display: inline-block;
+  width: 18px;
+  text-align: center;
+  flex-shrink: 0;
   margin-right: 4px;
 }
 
