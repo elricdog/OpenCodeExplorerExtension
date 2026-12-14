@@ -88,7 +88,7 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
           get title() {
             return basenameOf(path) + (dirtyPaths().has(path) ? " ●" : "")
           },
-          closable: "hover",
+          closable: "compact",
         }
         viewerTabs.set(id, tab)
         return [tab]
