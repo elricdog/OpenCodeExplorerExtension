@@ -253,7 +253,7 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
     }
   }
 
-  const openEntry = (entry: FsEntry) => {
+  const openEntry = async (entry: FsEntry) => {
     if (entry.type === "directory") {
       void current().cd(entry)
       return
@@ -261,17 +261,24 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
     // Keep the cursor on the opened file so F4 edits the same one.
     const idx = current().entries().indexOf(entry)
     if (idx >= 0) current().setCursor(idx)
-    // Complex files (formats the in-panel preview can't resolve well) open in
-    // the "open file in viewer" panel; the rest use the bottom preview.
+    // Text/Markdown preview in the bottom panel; everything non-text, very
+    // large, or archives open in the "open file in viewer" panel.
     const kind = kindOf(entry.path)
-    if (kind === "pdf" || kind === "audio" || kind === "video" || kind === "hex") {
+    const textLike = kind === "text" || kind === "markdown"
+    let big = false
+    try {
+      const st = (await ctx.client.rpc(Explorer).fsStat({ path: entry.path })) as { size?: number }
+      big = (st.size ?? 0) > 2_000_000
+    } catch {
+      big = false
+    }
+    if (!textLike || big) {
       ctx.layout.open(`${ctx.id}:${viewerTabId(entry.path)}`, props.session, {
         tab: "select",
         background: true,
       })
       return
     }
-    // All other previews open in the panel below the dual panes.
     setPreviewEdit(false)
     setPreview(entry.path)
   }
