@@ -26,13 +26,22 @@ export function MediaViewer(props: { path: string; kind: "pdf" | "audio" | "vide
     if (objectUrl) URL.revokeObjectURL(objectUrl)
   })
 
+  const name = () => props.path.split(/[\\/]/).pop() ?? props.path
+
   return (
     <div class="exp-viewer">
       <div class="exp-viewer-bar">
-        <span>{props.kind}</span>
+        <span class="exp-viewer-name" title={props.path}>
+          {name()}
+        </span>
         <Show when={error()}>
           <span class="exp-viewer-warn">{error()}</span>
         </Show>
+        <span class="exp-viewer-actions">
+          <button type="button" title={ctx.t("menu.shellOpen")} onClick={() => void ctx.client.rpc(Explorer).shellOpen({ path: props.path })}>
+            ↗
+          </button>
+        </span>
       </div>
       <Show when={url()}>
         <div class="exp-viewer-media">
@@ -45,6 +54,11 @@ export function MediaViewer(props: { path: string; kind: "pdf" | "audio" | "vide
           <Show when={props.kind === "video"}>
             <video src={url()} controls class="exp-media-video" />
           </Show>
+        </div>
+      </Show>
+      <Show when={!url() && !error()}>
+        <div class="exp-viewer-media">
+          <span class="exp-viewer-status">…</span>
         </div>
       </Show>
     </div>

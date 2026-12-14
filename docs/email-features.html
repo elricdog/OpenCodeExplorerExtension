@@ -1,0 +1,48 @@
+<h2>OpenCode Explorer — llista de features (v1.2.0)</h2>
+<p>Gestor dual-panell de fitxers per OpenCode Desktop / SMIOpenCode (estil Total Commander / Midnight Commander). Tot s'executa localment via l'API del servidor; sense serveis externs.</p>
+
+<h3>Panells i navegació</h3>
+<ul>
+<li>Dos panells independents (esq./dreta) de qualsevol carpeta o unitat; panell actiu ressaltat; <b>Tab</b> commuta.</li>
+<li>Columnes estilo Total Commander (nom, mida, data), carpetes primer, marcadors git (M/A/D/U/R), commutador de fitxers ocults.</li>
+<li>Cursor i selecció: fletxes/PgUp/PgDn/Inici/Fin; <b>Espai/Ins</b> marca i baixa; <b>Ctrl+A</b> tot; Ctrl/Shift+clic; salt per nom en escriure.</li>
+<li>Navegació: <b>Enter</b> obre, <b>Backspace</b> puja, historial per panell (Alt+←/→), llista d'unitats, botons inici/amunt, barra de ruta editable.</li>
+<li>Filtre ràpid per panell; <b>Esc</b> neteja. Arrossega i deixa entre panells (Ctrl+deixa mou). Mode arbre/plana per panell. Panells sincronitzats (opcional).</li>
+</ul>
+
+<h3>Operacions de fitxers</h3>
+<ul>
+<li><b>F5</b> copia, <b>F6</b> mou (reanomena si mateixa carpeta), <b>F7</b> nova carpeta, <b>F8/Del</b> elimina — sempre amb confirmació nativa.</li>
+<li>Menú contextual: obrir, editar, vista ràpida, copia/retalla/enganxa, reanomenar, eliminar, propietats, diff git, obrir amb app per defecte, mostrar a l'Explorador.</li>
+<li>Reanomenar en lote (prefix/sufix/regex, previsualització, comptador). Desfer còpia/mou/reanomena/nova carpeta.</li>
+<li>Paperera: eliminar-hi (opcional), navegar-la i restaurar. Mida recursiva de carpeta (Alt+S). Cerca de duplicats (mida+sha256). Arxius zip/tar (llista i extreure).</li>
+</ul>
+
+<h3>Visors i editor</h3>
+<ul>
+<li>Una pestanya per fitxer: codi/text (Shiki, virtualitzat, cerca, go-to-line, wrap, mida de lletra), Markdown (GFM sanejat, TOC), imatge (zoom/rota/EXIF, prev/next), CSV/TSV (taula ordenable), JSON (col·lapsable + cerca), binari (hex + ASCII + editor de bytes, streaming).</li>
+<li>PDF (incrustat), àudio i vídeo. Vista ràpida <b>F3</b> (franja sota els panells).</li>
+<li><b>F4</b> converteix visors de text/hex en editors: <b>Ctrl+S</b> desa amb guard mtime i preserva encoding/BOM; cerca i reemplaça; editor extern.</li>
+</ul>
+
+<h3>Cerca i eines</h3>
+<ul>
+<li>Cerca de contingut <b>Ctrl+Shift+G</b> (plana/regex/majúscules/glob) amb grups per fitxer i previsualitzacions.</li>
+<li>Obertura ràpida <b>Ctrl+Shift+U</b> (cerca difusa de noms). Llista calenta ★ (preferits, fixats, recents).</li>
+<li>Cerca i reemplaça al directori amb previsualització i .bak. Git: marcadors als dos panells, diff contra HEAD, stage/unstage.</li>
+</ul>
+
+<h3>Comandes, preferències i i18n</h3>
+<ul>
+<li><b>Ctrl+Shift+E</b> panell; <b>F1</b> ajuda; <b>F2</b> reanomena; <b>F4</b> edita; <b>Ctrl+C/X/V</b> portapapers intern; tot reassignable a Settings›Shortcuts.</li>
+<li>Settings: fitxers ocults, editor extern, carpeta d'inici, mida de lletra, wrap, refresc automàtic, sincronització, paperera. Export/import de preferències (JSON).</li>
+<li>Idiomes: anglès, català i castellà (segons l'app); extensible per desenvolupadors.</li>
+</ul>
+
+<h3>Eines per l'agent i qualitat</h3>
+<ul>
+<li>Agent: <b>project_tree</b> (arbre compacte) i <b>open_file</b> (obre al visor).</li>
+<li>Accesibilitat: ARIA roles/labels, aria-selected, focus rings visibles. 123 tests + harness visual.</li>
+</ul>
+
+<p>Instal·lació en una comanda: <code>irm https://raw.githubusercontent.com/elricdog/OpenCodeExplorerExtension/main/install.ps1 | iex</code> (Windows) o <code>curl -fsSL …/install.sh | bash</code> (mac/Linux).</p>

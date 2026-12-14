@@ -103,6 +103,9 @@ export function ImageViewer(props: { path: string }) {
   const [scale, setScale] = createSignal(1)
   const [offset, setOffset] = createSignal({ x: 0, y: 0 })
   const [rotation, setRotation] = createSignal(0)
+  const [flipH, setFlipH] = createSignal(false)
+  const [flipV, setFlipV] = createSignal(false)
+  const [slideshow, setSlideshow] = createSignal(false)
   const [dimensions, setDimensions] = createSignal("")
   let objectUrl: string | undefined
   let drag: { x: number; y: number; ox: number; oy: number } | undefined
@@ -159,7 +162,20 @@ export function ImageViewer(props: { path: string }) {
   }
 
   createEffect(() => {
+    // Reset the view whenever the shown image changes.
+    setScale(1)
+    setOffset({ x: 0, y: 0 })
+    setRotation(0)
+    setFlipH(false)
+    setFlipV(false)
     void reload(currentPath())
+  })
+
+  // Slideshow: auto-advance through the folder's images.
+  createEffect(() => {
+    if (!slideshow()) return
+    const timer = setInterval(() => step(1), 3000)
+    onCleanup(() => clearInterval(timer))
   })
 
   onMount(async () => {
@@ -183,6 +199,31 @@ export function ImageViewer(props: { path: string }) {
     const next = (pos() + delta + list.length) % list.length
     setPos(next)
     setCurrentPath(list[next])
+  }
+
+  /** Copies the current image to the clipboard. */
+  const copyImage = async () => {
+    const current = url()
+    if (!current) return
+    try {
+      const blob = await (await fetch(current)).blob()
+      await navigator.clipboard.write([new ClipboardItem({ [blob.type]: blob })])
+      ctx.toast.show({ title: ctx.t("viewer.copyImage") })
+    } catch {
+      ctx.toast.show({ title: ctx.t("edit.copyFailed"), variant: "error" })
+    }
+  }
+
+  /** Keyboard shortcuts while the image area is focused. */
+  const onKey = (event: KeyboardEvent) => {
+    if (event.key === "ArrowLeft") step(-1)
+    else if (event.key === "ArrowRight") step(1)
+    else if (event.key === "+" || event.key === "=") { setZoom("full"); setScale((value) => Math.min(8, value * 1.25)) }
+    else if (event.key === "-") { setZoom("full"); setScale((value) => Math.max(0.2, value * 0.8)) }
+    else if (event.key === "r" || event.key === "R") setRotation((value) => (value + 90) % 360)
+    else if (event.key === "f" || event.key === "F") setFlipH((value) => !value)
+    else if (event.key === "v" || event.key === "V") setFlipV((value) => !value)
+    else if (event.key === " ") { event.preventDefault(); setSlideshow((value) => !value) }
   }
 
   onCleanup(() => {
@@ -209,6 +250,21 @@ export function ImageViewer(props: { path: string }) {
         </button>
         <button type="button" title={ctx.t("image.rotate")} onClick={() => setRotation((value) => (value + 90) % 360)}>
           ⟳
+        </button>
+        <button type="button" title={ctx.t("viewer.flipH")} classList={{ active: flipH() }} onClick={() => setFlipH((value) => !value)}>
+          ⇋
+        </button>
+        <button type="button" title={ctx.t("viewer.flipV")} classList={{ active: flipV() }} onClick={() => setFlipV((value) => !value)}>
+          ⇅
+        </button>
+        <button type="button" title={ctx.t("viewer.slideshow")} classList={{ active: slideshow() }} onClick={() => setSlideshow((value) => !value)}>
+          {slideshow() ? "⏸" : "▶"}
+        </button>
+        <button type="button" title={ctx.t("viewer.copyImage")} onClick={() => void copyImage()}>
+          ⧉
+        </button>
+        <button type="button" title={ctx.t("menu.shellOpen")} onClick={() => void ctx.client.rpc(Explorer).shellOpen({ path: currentPath() })}>
+          ↗
         </button>
         <button
           type="button"
@@ -241,8 +297,10 @@ export function ImageViewer(props: { path: string }) {
         <div
           class="exp-viewer-image"
           classList={{ full: zoom() === "full" }}
+          tabIndex={0}
           onWheel={onWheel}
           onMouseDown={onDown}
+          onKeyDown={onKey}
           onDblClick={() => setZoom(zoom() === "fit" ? "full" : "fit")}
         >
           <img
@@ -253,7 +311,7 @@ export function ImageViewer(props: { path: string }) {
               setDimensions(`${img.naturalWidth}×${img.naturalHeight}`)
             }}
             style={{
-              transform: `translate(${offset().x}px, ${offset().y}px) scale(${zoom() === "full" ? scale() : 1}) rotate(${rotation()}deg)`,
+              transform: `translate(${offset().x}px, ${offset().y}px) scale(${(zoom() === "full" ? scale() : 1) * (flipH() ? -1 : 1)}, ${(zoom() === "full" ? scale() : 1) * (flipV() ? -1 : 1)}) rotate(${rotation()}deg)`,
             }}
           />
         </div>

@@ -72,14 +72,24 @@ export function CsvViewer(props: { path: string }) {
     }
   })
 
+  const name = () => props.path.split(/[\\/]/).pop() ?? props.path
+
   return (
     <div class="exp-viewer">
       <div class="exp-viewer-bar">
+        <span class="exp-viewer-name" title={props.path}>
+          {name()}
+        </span>
         <Show when={rows().length > 0}>
           <span>
             {rows().length - 1}×{rows()[0].length}
           </span>
         </Show>
+        <span class="exp-viewer-actions">
+          <button type="button" title={ctx.t("menu.shellOpen")} onClick={() => void ctx.client.rpc(Explorer).shellOpen({ path: props.path })}>
+            ↗
+          </button>
+        </span>
       </div>
       <Show when={loading()}>
         <div class="exp-viewer-status">…</div>

@@ -392,6 +392,20 @@
   font-weight: 600;
 }
 
+.exp-table-row:not(.head):nth-child(even) {
+  background: var(--hover, rgba(128, 128, 128, 0.05));
+}
+
+.exp-table-row:not(.head):hover {
+  background: var(--hover, rgba(128, 128, 128, 0.12));
+}
+
+.exp-viewer-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .exp-table-cell {
   flex: 1;
   min-width: 80px;
