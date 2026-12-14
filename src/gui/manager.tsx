@@ -843,21 +843,21 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
       <div class="exp-keyhints">
         <For
           each={[
-            { k: "F1", t: ctx.t("tool.help") },
-            { k: "F2", t: ctx.t("menu.rename") },
-            { k: "F3", t: ctx.t("menu.quickview") },
-            { k: "F4", t: ctx.t("menu.edit") },
-            { k: "F5", t: ctx.t("menu.copy") },
-            { k: "F6", t: ctx.t("menu.move") },
-            { k: "F7", t: ctx.t("menu.mkdir") },
-            { k: "F8", t: ctx.t("menu.delete") },
-            { k: "F9", t: ctx.t("tool.hidden") },
+            { k: "F1", t: ctx.t("tool.help"), run: () => setHelpOpen((value) => !value) },
+            { k: "F2", t: ctx.t("menu.rename"), run: () => void opRename(deps()) },
+            { k: "F3", t: ctx.t("menu.quickview"), run: () => setQuickView((value) => !value) },
+            { k: "F4", t: ctx.t("menu.edit"), run: () => actions.edit() },
+            { k: "F5", t: ctx.t("menu.copy"), run: () => void opCopy(deps()) },
+            { k: "F6", t: ctx.t("menu.move"), run: () => void opMove(deps()) },
+            { k: "F7", t: ctx.t("menu.mkdir"), run: () => void opMkdir(deps()) },
+            { k: "F8", t: ctx.t("menu.delete"), run: () => void opDelete(deps()) },
+            { k: "F9", t: ctx.t("tool.hidden"), run: () => ctx.stores.prefs.update((draft) => { draft.showHidden = !draft.showHidden }) },
           ]}
         >
           {(hint) => (
-            <span class="exp-keyhint">
+            <button type="button" class="exp-keyhint" onClick={hint.run}>
               <b>{hint.k}</b> {hint.t}
-            </span>
+            </button>
           )}
         </For>
       </div>
