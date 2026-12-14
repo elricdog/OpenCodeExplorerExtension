@@ -92,6 +92,17 @@ export function Pane(props: PaneProps) {
   const [scrollTop, setScrollTop] = createSignal(0)
   const [viewportH, setViewportH] = createSignal(400)
   const [dragOver, setDragOver] = createSignal(false)
+  let listEl: HTMLDivElement | undefined
+  // Keep the cursor row visible when moving with the arrow keys.
+  createEffect(() => {
+    const el = listEl
+    if (!el) return
+    const rowTop = ROW_H + store.cursor() * ROW_H
+    const top = el.scrollTop
+    const view = el.clientHeight
+    if (rowTop < top) el.scrollTop = rowTop
+    else if (rowTop + ROW_H > top + view) el.scrollTop = rowTop + ROW_H - view
+  })
   createEffect(() => setPathDraft(store.path()))
 
   // Virtualized window over the (possibly large) listing. The ".." row sits at
@@ -330,6 +341,7 @@ export function Pane(props: PaneProps) {
         classList={{ "exp-drop-target": dragOver() }}
         role="listbox"
         ref={(node) => {
+          listEl = node ?? undefined
           if (!node) return
           const measure = () => {
             const height = node.offsetHeight
