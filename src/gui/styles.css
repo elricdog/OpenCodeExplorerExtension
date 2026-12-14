@@ -243,6 +243,7 @@
 /* Manager wrapper + quick view. */
 
 .exp-manager-wrap {
+  color-scheme: light dark;
   display: flex;
   flex-direction: column;
   height: 100%;

@@ -119,6 +119,18 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
   const deps = () => ({ ctx, active: current(), other: other() })
   const openHelp = () => setHelpOpen(true)
 
+  /** Manual "check & update now" from the top bar. */
+  const runUpdate = () => {
+    void call("applyUpdate", {})
+      .then((res) => {
+        const r = res as { updated?: boolean }
+        setUpdateAvailable(false)
+        if (r.updated) ctx.toast.show({ title: ctx.t("toast.updated") })
+        else ctx.toast.show({ title: ctx.t("update.upToDate") })
+      })
+      .catch(() => ctx.toast.show({ title: ctx.t("update.failed"), variant: "error" }))
+  }
+
   // Keep the server auto-update flag in sync with the preference.
   createEffect(() => {
     void call("setAutoUpdate", { enabled: prefs.value.autoUpdate }).catch(() => undefined)
@@ -825,6 +837,9 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
           </button>
           <button type="button" aria-label={ctx.t("changelog.title")} title={ctx.t("changelog.title")} onClick={() => ctx.dialogs.open((dialog) => <ChangelogDialog onClose={() => dialog.close()} />)}>
             📜
+          </button>
+          <button type="button" aria-label={ctx.t("update.now")} title={ctx.t("update.now")} onClick={() => runUpdate()}>
+            ⬇
           </button>
           <span class="exp-version" title={ctx.t("version.title")}>
             v{VERSION}
