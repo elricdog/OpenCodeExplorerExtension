@@ -1,6 +1,6 @@
 {
   "name": "opencode-explorer",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Total Commander / Midnight Commander style dual-pane file explorer for OpenCode Desktop",
   "type": "module",
   "exports": {

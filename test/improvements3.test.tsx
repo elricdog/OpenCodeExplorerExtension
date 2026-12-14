@@ -239,6 +239,6 @@ describe("search/quickopen/help batch 3", () => {
     })
     const el = mount(() => <HelpOverlay onClose={() => undefined} />)
     expect(el.querySelector(".exp-help-version")?.textContent).toBe(`v${VERSION}`)
-    expect(VERSION).toBe("2.0.0")
+    expect(VERSION).toBe("2.0.1")
   })
 })

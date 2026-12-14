@@ -7,6 +7,14 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.0.1",
+    date: "2026-12-14",
+    notes: [
+      "La fila «..» puja amb doble clic; un clic la posa en focus.",
+      "El doble clic a la fila «..» ja no obre el diàleg de crear carpeta.",
+    ],
+  },
+  {
     version: "2.0.0",
     date: "2026-12-14",
     notes: [

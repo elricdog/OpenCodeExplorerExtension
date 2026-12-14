@@ -54,7 +54,7 @@ export const PrefsSchema = Schema.Struct({
 })
 
 /** Plugin version, shown in the help overlay. */
-export const VERSION = "2.0.0"
+export const VERSION = "2.0.1"
 
 /** Factory defaults of the preferences store (used by «Restore defaults»). */
 export function defaultPrefs(): Prefs {
