@@ -45,6 +45,7 @@ function managerCtx(overrides: Record<string, unknown> = {}) {
   Object.defineProperty(globalThis.navigator, "clipboard", { value: clipboard, configurable: true })
   const calls: string[] = []
   const rpcCalls: Array<{ method: string; input: unknown }> = []
+  const eventHandlers: Record<string, (event: unknown) => void> = {}
   const [tick, setTick] = createSignal(0)
   const prefsValue: Record<string, unknown> = {
     showHidden: false,
@@ -191,7 +192,12 @@ function managerCtx(overrides: Record<string, unknown> = {}) {
             return Promise.resolve({ ok: true })
           },
         }
-        api.events = { on: () => () => {} }
+        api.events = {
+          on: (name: string, cb: (event: unknown) => void) => {
+            eventHandlers[name] = cb
+            return () => {}
+          },
+        }
         return api
       },
     },
@@ -221,7 +227,7 @@ function managerCtx(overrides: Record<string, unknown> = {}) {
     appearance: { mode: () => "dark", direction: () => "ltr" },
     ui: {},
   }
-  return { ctx, clipboard, calls, rpcCalls }
+  return { ctx, clipboard, calls, rpcCalls, eventHandlers }
 }
 
 describe("batch 2026: manager features", () => {
@@ -237,22 +243,15 @@ describe("batch 2026: manager features", () => {
     await vi.waitFor(() => expect(calls).toContain("fsCopy"))
   })
 
-  it("#3 auto-refresh reloads panes on the interval", async () => {
-    vi.useFakeTimers()
-    try {
-      const { ctx, rpcCalls } = managerCtx()
-      ctx.stores.prefs.value.autoRefresh = true
-      setMockCtx(ctx)
-      mount(() => <ManagerView session={session} />)
-      // Flush the initial loads' microtasks.
-      await vi.advanceTimersByTimeAsync(0)
-      const before = rpcCalls.filter((c) => c.method === "fsList").length
-      await vi.advanceTimersByTimeAsync(5000)
-      const after = rpcCalls.filter((c) => c.method === "fsList").length
-      expect(after).toBeGreaterThan(before)
-    } finally {
-      vi.useRealTimers()
-    }
+  it("#3 auto-refresh reloads panes on fsChanged", async () => {
+    const { ctx, rpcCalls, eventHandlers } = managerCtx()
+    ctx.stores.prefs.value.autoRefresh = true
+    setMockCtx(ctx)
+    mount(() => <ManagerView session={session} />)
+    await vi.waitFor(() => expect(document.querySelectorAll(".exp-row").length).toBeGreaterThan(0))
+    const before = rpcCalls.filter((c) => c.method === "fsList").length
+    eventHandlers["fsChanged"]?.({ data: { directory: "C:/proj" } })
+    await vi.waitFor(() => expect(rpcCalls.filter((c) => c.method === "fsList").length).toBeGreaterThan(before))
   })
 
   it("#5 tree toggle loads fsTree and indents", async () => {

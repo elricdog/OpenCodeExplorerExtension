@@ -956,6 +956,30 @@ export const Explorer = Rpc.define({
         additionalProperties: false,
       },
     },
+    fsWatch: {
+      input: {
+        type: "object",
+        properties: {
+          /** Directory to watch for changes. */
+          path: { type: "string" },
+        },
+        required: ["path"],
+        additionalProperties: false,
+      },
+      output: { type: "object", properties: { ok: { type: "boolean" } }, required: ["ok"], additionalProperties: false },
+    },
+    fsUnwatch: {
+      input: {
+        type: "object",
+        properties: {
+          /** Directory to stop watching; omit to stop every watcher. */
+          path: { type: "string" },
+        },
+        required: [],
+        additionalProperties: false,
+      },
+      output: { type: "object", properties: { ok: { type: "boolean" } }, required: ["ok"], additionalProperties: false },
+    },
   },
   events: {
     openFile: {
@@ -972,6 +996,17 @@ export const Explorer = Rpc.define({
           line: { type: "number" },
         },
         required: ["path", "directory", "sessionID"],
+        additionalProperties: false,
+      },
+    },
+    fsChanged: {
+      schema: {
+        type: "object",
+        properties: {
+          /** Absolute directory whose contents changed. */
+          directory: { type: "string" },
+        },
+        required: ["directory"],
         additionalProperties: false,
       },
     },

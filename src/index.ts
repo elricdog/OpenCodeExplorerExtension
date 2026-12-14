@@ -31,6 +31,7 @@ import { MAX_TREE_DEPTH_DEFAULT, MAX_TREE_DEPTH_LIMIT, buildTree, relativeInside
 import { toSlashPath } from "./server-common.js"
 import { applyUpdate, behindCount, localVersion } from "./update.js"
 import { logLine } from "./log.js"
+import { unwatchAll, unwatchDirectory, watchDirectory } from "./server-watch.js"
 import { archiveAdd as archiveAddImpl, archiveRemove as archiveRemoveImpl, rememberPassword } from "./archive.js"
 
 export default Plugin.define({
@@ -39,6 +40,7 @@ export default Plugin.define({
     // Auto-update state: the timer pulls silently; the GUI is told to restart.
     let justUpdated = false
     let autoUpdateEnabled = true
+    let emitFsChanged: ((directory: string) => void) | undefined
     logLine("server", `explorer ${localVersion()} started (${process.platform})`)
     // RPC registration: `fsList` powers the dual-pane file manager; `fsStat`,
     // `fsReadText` and `fsReadBytes` feed the plugin's file viewers; the
@@ -184,6 +186,17 @@ export default Plugin.define({
         const { path: requested, depth } = (input ?? {}) as { path?: string; depth?: number }
         return fsTreeImpl(requested ?? "", depth)
       },
+      fsWatch: async (input: unknown) => {
+        const { path: requested } = (input ?? {}) as { path?: string }
+        if (requested && emitFsChanged) watchDirectory(requested, emitFsChanged)
+        return { ok: true }
+      },
+      fsUnwatch: async (input: unknown) => {
+        const { path: requested } = (input ?? {}) as { path?: string }
+        if (requested) unwatchDirectory(requested)
+        else unwatchAll()
+        return { ok: true }
+      },
       checkUpdate: async () => ({
         behind: await behindCount(),
         justUpdated,
@@ -238,6 +251,7 @@ export default Plugin.define({
         ]),
       ) as never,
     )
+    emitFsChanged = (directory) => void registration.events.emit("fsChanged", { directory })
 
     await ctx.tool.transform((editor) => {
       editor.add({
@@ -361,6 +375,7 @@ export default Plugin.define({
 
     return () => {
       clearInterval(updateTimer)
+      unwatchAll()
       registration.dispose()
     }
   },

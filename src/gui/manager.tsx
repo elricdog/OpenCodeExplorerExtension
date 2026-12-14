@@ -98,8 +98,13 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
   }
   const modeOf = (side: "left" | "right") => () => (prefs.value.paneMode?.[side] === "tree" ? "tree" : "flat") as "flat" | "tree"
 
-  const left = createPane("left", { showHidden, mode: modeOf("left"), onLoaded: (p) => mirror("left", p), saved, rpc: (method, input) => call(method, input) as Promise<never> })
-  const right = createPane("right", { showHidden, mode: modeOf("right"), onLoaded: (p) => mirror("right", p), saved, rpc: (method, input) => call(method, input) as Promise<never> })
+  /** Instant refresh: watch a directory while auto-refresh is on. */
+  const watchPath = (path: string) => {
+    if (prefs.value.autoRefresh && path) void call("fsWatch", { path }).catch(() => undefined)
+  }
+
+  const left = createPane("left", { showHidden, mode: modeOf("left"), onLoaded: (p) => { mirror("left", p); watchPath(p) }, saved, rpc: (method, input) => call(method, input) as Promise<never> })
+  const right = createPane("right", { showHidden, mode: modeOf("right"), onLoaded: (p) => { mirror("right", p); watchPath(p) }, saved, rpc: (method, input) => call(method, input) as Promise<never> })
 
   const [active, setActive] = createSignal<"left" | "right">("left")
   const [typeAhead, setTypeAhead] = createSignal("")
@@ -142,11 +147,21 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
     void call("setAutoUpdate", { enabled: prefs.value.autoUpdate }).catch(() => undefined)
   })
 
+  // Auto-refresh drives the directory watchers: on = watch both panes, off = stop.
+  createEffect(() => {
+    if (prefs.value.autoRefresh) {
+      watchPath(left.path())
+      watchPath(right.path())
+    } else {
+      void call("fsUnwatch", {}).catch(() => undefined)
+    }
+  })
+
   let container: HTMLDivElement | undefined
   const focus = () => container?.focus()
 
-  let refreshTimer: ReturnType<typeof setInterval> | undefined
   let updateTimer: ReturnType<typeof setInterval> | undefined
+  let offFsChanged: (() => void) | undefined
 
   onMount(() => {
     guiLog(ctx, "gui", "ManagerView mounted", { directory: props.session.directory, session: props.session.id })
@@ -160,10 +175,14 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
     window.addEventListener(FOCUS_EVENT, focus)
     container?.addEventListener("contextmenu", onContextCapture, true)
     window.addEventListener("opencode-explorer:help", openHelp)
-    // Auto-refresh: reload both panes every few seconds while enabled.
-    refreshTimer = setInterval(() => {
-      if (prefs.value.autoRefresh) reloadQuiet()
-    }, 5000)
+    // Instant refresh: the server watches the panes' directories and notifies changes.
+    offFsChanged = ctx.client.rpc(Explorer).events.on("fsChanged", (event) => {
+      const data = (event as unknown as { data?: { directory?: string } }).data
+      const directory = data?.directory
+      if (!directory) return
+      if (left.path() === directory) void left.load(undefined, { history: false })
+      if (right.path() === directory) void right.load(undefined, { history: false })
+    })
     // Surface server-side auto-updates: toast when a pull just happened, and
     // keep the "new version" badge in sync.
     const pollUpdate = () => {
@@ -180,8 +199,9 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
   })
   onCleanup(() => {
     clearTimeout(typeAheadTimer)
-    clearInterval(refreshTimer)
     clearInterval(updateTimer)
+    offFsChanged?.()
+    void call("fsUnwatch", {}).catch(() => undefined)
     window.removeEventListener(FOCUS_EVENT, focus)
     container?.removeEventListener("contextmenu", onContextCapture, true)
     window.removeEventListener("opencode-explorer:help", openHelp)

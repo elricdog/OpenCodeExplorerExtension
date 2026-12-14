@@ -115,6 +115,8 @@ const rpcImpl: Record<string, (input: Record<string, unknown>) => unknown> = {
   shellOpen: () => ({ ok: true }),
   showInExplorer: () => ({ ok: true }),
   openInEditor: () => ({ ok: true }),
+  fsWatch: () => ({ ok: true }),
+  fsUnwatch: () => ({ ok: true }),
   log: () => ({ ok: true }),
 }
 
