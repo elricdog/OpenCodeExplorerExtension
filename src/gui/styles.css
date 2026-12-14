@@ -1174,6 +1174,10 @@
   min-width: 420px;
   max-width: 90vw;
   max-height: 80vh;
+  background: var(--panel, rgba(30, 30, 30, 0.98));
+  border: 1px solid var(--border, rgba(128, 128, 128, 0.3));
+  border-radius: 8px;
+  padding: 12px;
 }
 
 .exp-changelog-head {
