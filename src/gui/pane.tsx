@@ -221,9 +221,23 @@ export function Pane(props: PaneProps) {
             <div class="exp-path-history">
               <For each={store.historyList()}>
                 {(entry) => (
-                  <button type="button" class="exp-path-history-item" onClick={() => { setHistoryOpen(false); void store.load(entry) }}>
-                    {entry}
-                  </button>
+                  <span class="exp-path-history-row">
+                    <button type="button" class="exp-path-history-item" onClick={() => { setHistoryOpen(false); void store.load(entry) }}>
+                      {entry}
+                    </button>
+                    <button
+                      type="button"
+                      class="exp-path-history-del"
+                      aria-label={ctx.t("history.remove")}
+                      title={ctx.t("history.remove")}
+                      onClick={(event) => {
+                        event.stopPropagation()
+                        store.removeHistory(entry)
+                      }}
+                    >
+                      🗑
+                    </button>
+                  </span>
                 )}
               </For>
             </div>

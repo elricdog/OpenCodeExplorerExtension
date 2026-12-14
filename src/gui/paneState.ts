@@ -75,6 +75,7 @@ export interface PaneStore {
   visibleCount(): number
   /** Navigation history (newest first for display). */
   historyList(): string[]
+  removeHistory(path: string): void
   /** Drive list for the path-bar combobox (Windows) or roots. */
   fetchDrives(): Promise<FsEntry[]>
   cursorEntry(): FsEntry | undefined
@@ -289,7 +290,8 @@ export function createPane(side: PaneSide, context: LoadContext): PaneStore {
       setUpFocused(false)
       setFilter("")
       if (options?.history !== false) {
-        const stack = history().slice(0, historyIndex() + 1)
+        // Drop duplicates so the history list stays unique.
+        const stack = history().slice(0, historyIndex() + 1).filter((p) => p !== next)
         stack.push(next)
         setHistory(stack)
         setHistoryIndex(stack.length - 1)
@@ -330,6 +332,13 @@ export function createPane(side: PaneSide, context: LoadContext): PaneStore {
     if (index >= history().length - 1) return Promise.resolve()
     setHistoryIndex(index + 1)
     return load(history()[index + 1], { history: false })
+  }
+
+  /** Removes a path from the navigation history. */
+  const removeHistory = (path: string) => {
+    const next = history().filter((p) => p !== path)
+    setHistory(next)
+    setHistoryIndex((idx) => Math.min(idx, next.length - 1))
   }
 
   const setCursorSafe = (index: number) => {
@@ -454,6 +463,7 @@ export function createPane(side: PaneSide, context: LoadContext): PaneStore {
     toggleCollapse,
     visibleCount,
     historyList: () => [...history()].reverse(),
+    removeHistory,
     fetchDrives: async () => {
       const result = await context.rpc<FsListResult>("fsList", { path: "" })
       return result.entries

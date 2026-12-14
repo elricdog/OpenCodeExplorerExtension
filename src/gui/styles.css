@@ -1141,9 +1141,15 @@
   padding: 4px;
 }
 
+.exp-path-history-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
 .exp-path-history-item {
-  display: block;
-  width: 100%;
+  flex: 1;
+  min-width: 0;
   text-align: left;
   padding: 2px 6px;
   border-radius: 4px;
@@ -1156,6 +1162,16 @@
 
 .exp-path-history-item:hover {
   background: var(--hover, rgba(128, 128, 128, 0.12));
+}
+
+.exp-path-history-del {
+  padding: 0 4px;
+  font-size: 10px;
+  opacity: 0.7;
+}
+
+.exp-path-history-del:hover {
+  opacity: 1;
 }
 
 .exp-drive-select {
