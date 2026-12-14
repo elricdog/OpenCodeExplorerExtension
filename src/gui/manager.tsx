@@ -21,7 +21,7 @@ import {
 } from "./tools.js"
 import { ChangelogDialog } from "./changelogdialog.js"
 
-import { extensionOf } from "./viewer/kind.js"
+import { extensionOf, kindOf } from "./viewer/kind.js"
 import { ViewerHost } from "./viewer/index.js"
 import { viewerTabId } from "./paths.js"
 import { Explorer } from "../rpc.js"
@@ -261,7 +261,14 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
     // Keep the cursor on the opened file so F4 edits the same one.
     const idx = current().entries().indexOf(entry)
     if (idx >= 0) current().setCursor(idx)
-    // All file previews open in the panel below the dual panes.
+    // Complex files (formats the in-panel preview can't resolve well) are
+    // delegated to the app's own viewer instead of the bottom preview.
+    const kind = kindOf(entry.path)
+    if (kind === "pdf" || kind === "audio" || kind === "video" || kind === "hex") {
+      void ctx.client.rpc(Explorer).shellOpen({ path: entry.path })
+      return
+    }
+    // All other previews open in the panel below the dual panes.
     setPreviewEdit(false)
     setPreview(entry.path)
   }
