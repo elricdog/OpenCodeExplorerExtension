@@ -393,7 +393,7 @@ export function Pane(props: PaneProps) {
                 }}
                 title={entry.path}
               >
-                <span class="exp-col-name" style={{ "padding-left": `${(entry.depth ?? 0) * 12}px` }}>
+                <span class="exp-col-name" title={entry.name} style={{ "padding-left": `${(entry.depth ?? 0) * 12}px` }}>
                   <Show when={store.mode() === "tree" && entry.type === "directory"}>
                     <button
                       type="button"
@@ -419,8 +419,12 @@ export function Pane(props: PaneProps) {
                     )}
                   </Show>
                 </span>
-                <span class="exp-col-size">{entry.type === "file" && detail() ? formatSize(detail()!.size) : ""}</span>
-                <span class="exp-col-date">{detail() ? formatDate(detail()!.mtimeMs) : ""}</span>
+                <span class="exp-col-size" title={entry.type === "file" && detail() ? formatSize(detail()!.size) : ""}>
+                  {entry.type === "file" && detail() ? formatSize(detail()!.size) : ""}
+                </span>
+                <span class="exp-col-date" title={detail() ? formatDate(detail()!.mtimeMs) : ""}>
+                  {detail() ? formatDate(detail()!.mtimeMs) : ""}
+                </span>
                 <Show when={showAttrs()}>
                   <span class="exp-col-attr">{attrOf(entry, detail())}</span>
                 </Show>

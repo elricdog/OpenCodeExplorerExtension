@@ -74,6 +74,9 @@
   width: var(--exp-col-size-w, 64px);
   text-align: right;
   flex-shrink: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .exp-col-date {
@@ -81,10 +84,8 @@
   text-align: right;
   flex-shrink: 0;
   white-space: nowrap;
-}
-
-.exp-col-size {
-  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .exp-col-attr {
