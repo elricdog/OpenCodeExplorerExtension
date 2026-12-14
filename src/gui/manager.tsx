@@ -155,9 +155,6 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
     ]).then(() => {
       synced = true
     })
-    // Restore the last opened file in the viewer panel.
-    const lastViewer = prefs.value.lastViewer
-    if (lastViewer) openViewer(lastViewer)
     window.addEventListener("opencode-explorer:preview", onPreviewEvent)
     focus()
     window.addEventListener(FOCUS_EVENT, focus)
