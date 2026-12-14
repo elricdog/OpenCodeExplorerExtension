@@ -7,6 +7,17 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.0.0",
+    date: "2026-12-14",
+    notes: [
+      "Versió final: els fitxers s'obren al visor natiu d'OpenCode (F3, doble clic i open_file); s'ha eliminat el preview intern del plugin.",
+      "F4 obre el fitxer amb software extern (editor configurat o diàleg «Obrir amb»).",
+      "Icones de colors per categoria de fitxer.",
+      "Log detallat a fitxer (%TEMP%/opencode/opencode-explorer.log) per a diagnòstic.",
+      "Refactorització en profunditat: servidor modularitzat, menú contextual i tecles extrets; bundle de 2,8 MB a 130 kB.",
+    ],
+  },
+  {
     version: "1.3.3",
     date: "2026-12-14",
     notes: [
