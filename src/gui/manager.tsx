@@ -22,7 +22,7 @@ import {
 import { extensionOf } from "./viewer/kind.js"
 import { viewerTabId } from "./paths.js"
 import { Explorer } from "../rpc.js"
-import type { definition } from "./definition.js"
+import { VERSION, type definition } from "./definition.js"
 import type { FsEntry } from "../rpc.js"
 
 const TYPE_AHEAD_MS = 500
@@ -108,6 +108,7 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
   const [clip, setClip] = createSignal<{ mode: "copy" | "move"; paths: string[] } | undefined>(undefined)
   const [menu, setMenu] = createSignal<{ x: number; y: number; targets: FsEntry[] } | undefined>(undefined)
   const [helpOpen, setHelpOpen] = createSignal(false)
+  const [updateAvailable, setUpdateAvailable] = createSignal(false)
   const [dragPaths, setDragPaths] = createSignal<string[] | undefined>(undefined)
   const [hotlist, setHotlist] = createSignal(false)
   let typeAheadTimer: ReturnType<typeof setTimeout> | undefined
@@ -146,14 +147,19 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
       void left.load(undefined, { history: false })
       void right.load(undefined, { history: false })
     }, 5000)
-    // Surface server-side auto-updates: toast when a pull just happened.
-    updateTimer = setInterval(() => {
+    // Surface server-side auto-updates: toast when a pull just happened, and
+    // keep the "new version" badge in sync.
+    const pollUpdate = () => {
       void call("checkUpdate", {})
         .then((res) => {
-          if ((res as { justUpdated?: boolean })?.justUpdated) ctx.toast.show({ title: ctx.t("toast.updated") })
+          const r = res as { justUpdated?: boolean; behind?: number }
+          setUpdateAvailable((r.behind ?? 0) > 0)
+          if (r.justUpdated) ctx.toast.show({ title: ctx.t("toast.updated") })
         })
         .catch(() => undefined)
-    }, 5 * 60 * 1000)
+    }
+    pollUpdate()
+    updateTimer = setInterval(pollUpdate, 5 * 60 * 1000)
   })
   onCleanup(() => {
     clearTimeout(typeAheadTimer)
@@ -813,6 +819,12 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
           >
             ⚙
           </button>
+          <span class="exp-version" title={ctx.t("version.title")}>
+            v{VERSION}
+            <Show when={updateAvailable()}>
+              <span class="exp-version-badge" title={ctx.t("version.new")}>●</span>
+            </Show>
+          </span>
         </div>
       <div
         ref={container}

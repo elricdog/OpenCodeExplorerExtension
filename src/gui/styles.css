@@ -1206,6 +1206,22 @@
   background: var(--hover, rgba(128, 128, 128, 0.25));
 }
 
+/* Version + update badge, pinned to the top-right corner. */
+.exp-version {
+  margin-left: auto;
+  align-self: center;
+  font-size: 11px;
+  opacity: 0.8;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.exp-version-badge {
+  color: #6abe5a;
+  font-size: 10px;
+}
+
 /* Hotlist dropdown. */
 
 .exp-hotlist {
