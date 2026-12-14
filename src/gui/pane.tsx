@@ -5,6 +5,7 @@ import { usePlugin } from "@opencode/plugin/gui"
 import type { definition } from "./definition.js"
 import type { PaneActions } from "./manager.js"
 import { Explorer, type FsEntry } from "../rpc.js"
+import { iconFor } from "./fileicon.js"
 
 interface PaneProps {
   store: PaneStore
@@ -49,22 +50,7 @@ function crumbs(path: string): { name: string; path: string }[] {
 /** Fixed row height, in px; the listing is virtualized with it. */
 export const ROW_H = 20
 
-/** Representative icon per extension, Total Commander style. */
-const EXT_ICONS: [RegExp, string][] = [
-  [/\.(png|jpe?g|gif|webp|bmp|svg|ico)$/i, "🖼"],
-  [/\.(mp3|wav|flac|ogg|m4a|aac)$/i, "🎵"],
-  [/\.(mp4|mkv|avi|mov|webm)$/i, "🎬"],
-  [/\.(zip|tar|gz|tgz|7z|rar)$/i, "📦"],
-  [/\.(pdf)$/i, "📕"],
-  [/\.(csv|tsv|xlsx?|ods)$/i, "📊"],
-  [/\.(json|ya?ml|toml)$/i, "🧩"],
-  [/\.(md|markdown)$/i, "📝"],
-  [/\.(js|ts|tsx|jsx|py|rb|go|rs|c|h|cpp|java|cs|php|sh|html|css|xml)$/i, "💻"],
-]
-const extIcon = (name: string): string => {
-  for (const [re, icon] of EXT_ICONS) if (re.test(name)) return icon
-  return "📄"
-}
+
 
 /** True when the path is a zip/rar archive or lives inside one. */
 const insideArchive = (value: string): boolean => /(^|[\\/])[^\\/]*\.(zip|rar)([\\/]|$)/i.test(value)
@@ -376,7 +362,11 @@ export function Pane(props: PaneProps) {
             onDblClick={() => void store.up()}
           >
             <span class="exp-col-name">
-              <span class="exp-row-icon">📁</span>
+              <span class="exp-row-icon">
+                <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d={iconFor("..", "directory")} />
+                </svg>
+              </span>
               <span>..</span>
             </span>
             <span class="exp-col-size" />
@@ -433,7 +423,11 @@ export function Pane(props: PaneProps) {
                       {store.collapsed().has(entry.path) ? "＋" : "－"}
                     </button>
                   </Show>
-                  <span class="exp-row-icon">{entry.type === "directory" ? "📁" : extIcon(entry.name)}</span>
+                  <span class="exp-row-icon">
+                    <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d={iconFor(entry.name, entry.type)} />
+                    </svg>
+                  </span>
                   <For each={nameChunks(entry.name, store.filter())}>
                     {(chunk) => (chunk.bold ? <b>{chunk.text}</b> : <span>{chunk.text}</span>)}
                   </For>
