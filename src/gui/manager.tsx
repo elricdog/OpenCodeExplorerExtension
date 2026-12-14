@@ -22,7 +22,8 @@ import {
 import { ChangelogDialog } from "./changelogdialog.js"
 import { SearchView } from "./search.js"
 import { QuickOpenView } from "./quickopen.js"
-import { extensionOf } from "./viewer/kind.js"
+import { extensionOf, IMAGE_EXTENSIONS } from "./viewer/kind.js"
+import { ImageViewer } from "./viewer/image.js"
 import { viewerTabId } from "./paths.js"
 import { Explorer } from "../rpc.js"
 import { VERSION, type definition } from "./definition.js"
@@ -206,9 +207,16 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
     typeAheadTimer = setTimeout(() => setTypeAhead(""), TYPE_AHEAD_MS)
   }
 
+  const [lightbox, setLightbox] = createSignal<string | undefined>(undefined)
+
   const openEntry = (entry: FsEntry) => {
     if (entry.type === "directory") {
       void current().cd(entry)
+      return
+    }
+    // Images preview in an in-panel lightbox so the Files pane stays reachable.
+    if (IMAGE_EXTENSIONS.has(extensionOf(entry.path))) {
+      setLightbox(entry.path)
       return
     }
     prefs.update((draft) => {
@@ -981,6 +989,19 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
       <Show when={menu()}>
         {(state) => (
           <ContextMenu x={state().x} y={state().y} entries={menuEntries} onClose={() => setMenu(undefined)} />
+        )}
+      </Show>
+      <Show when={lightbox()}>
+        {(path) => (
+          <div class="exp-lightbox">
+            <div class="exp-lightbox-bar">
+              <span title={path()}>{path().split(/[\\/]/).pop()}</span>
+              <button type="button" aria-label={ctx.t("close")} onClick={() => setLightbox(undefined)}>
+                ×
+              </button>
+            </div>
+            <ImageViewer path={path()} />
+          </div>
         )}
       </Show>
     </div>
