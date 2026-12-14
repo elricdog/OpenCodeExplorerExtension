@@ -21,8 +21,7 @@ import {
 } from "./tools.js"
 import { ChangelogDialog } from "./changelogdialog.js"
 
-import { extensionOf, kindOf } from "./viewer/kind.js"
-import { ViewerHost } from "./viewer/index.js"
+import { extensionOf } from "./viewer/kind.js"
 import { viewerTabId } from "./paths.js"
 import { Explorer } from "../rpc.js"
 import { VERSION, type definition } from "./definition.js"
@@ -153,9 +152,11 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
     ]).then(() => {
       synced = true
     })
-    // Restore the last preview in the bottom panel.
+    // Restore the last opened file in the viewer panel.
     const lastViewer = prefs.value.lastViewer
-    if (lastViewer) setPreview(lastViewer)
+    if (lastViewer) {
+      ctx.layout.open(`${ctx.id}:${viewerTabId(lastViewer)}`, props.session, { tab: "select", background: true })
+    }
     window.addEventListener("opencode-explorer:preview", onPreviewEvent)
     focus()
     window.addEventListener(FOCUS_EVENT, focus)
@@ -208,48 +209,15 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
     typeAheadTimer = setTimeout(() => setTypeAhead(""), TYPE_AHEAD_MS)
   }
 
-  const [preview, setPreview] = createSignal<string | undefined>(undefined)
-  const [previewEdit, setPreviewEdit] = createSignal(false)
+
 
   const onPreviewEvent = (event: Event) => {
     const detail = (event as CustomEvent<{ path?: string; edit?: boolean }>).detail
     if (detail?.path) {
-      setPreviewEdit(detail.edit === true)
-      setPreview(detail.path)
-    }
-  }
-
-  let previewEl: HTMLDivElement | undefined
-  // Keep keyboard focus in the preview: the editor textarea when editing,
-  // otherwise the panel so arrows scroll it.
-  createEffect(() => {
-    if (!preview()) return
-    if (previewEdit()) previewEl?.querySelector("textarea")?.focus()
-    else previewEl?.focus()
-  })
-
-  const onPreviewKey = (event: KeyboardEvent) => {
-    const scroller = (event.currentTarget as HTMLElement).querySelector(".exp-viewer-scroll") as HTMLElement | null
-    if (!scroller) return
-    const step = 40
-    if (event.key === "ArrowDown") {
-      event.preventDefault()
-      scroller.scrollTop += step
-    } else if (event.key === "ArrowUp") {
-      event.preventDefault()
-      scroller.scrollTop -= step
-    } else if (event.key === "PageDown") {
-      event.preventDefault()
-      scroller.scrollTop += scroller.clientHeight * 0.9
-    } else if (event.key === "PageUp") {
-      event.preventDefault()
-      scroller.scrollTop -= scroller.clientHeight * 0.9
-    } else if (event.key === "Home") {
-      event.preventDefault()
-      scroller.scrollTop = 0
-    } else if (event.key === "End") {
-      event.preventDefault()
-      scroller.scrollTop = scroller.scrollHeight
+      ctx.layout.open(`${ctx.id}:${viewerTabId(detail.path, detail.edit === true)}`, props.session, {
+        tab: "select",
+        background: true,
+      })
     }
   }
 
@@ -261,39 +229,28 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
     // Keep the cursor on the opened file so F4 edits the same one.
     const idx = current().entries().indexOf(entry)
     if (idx >= 0) current().setCursor(idx)
-    // Text/Markdown preview in the bottom panel; everything non-text, very
-    // large, or archives open in the "open file in viewer" panel.
-    const kind = kindOf(entry.path)
-    const textLike = kind === "text" || kind === "markdown"
-    let big = false
-    try {
-      const st = (await ctx.client.rpc(Explorer).fsStat({ path: entry.path })) as { size?: number }
-      big = (st.size ?? 0) > 2_000_000
-    } catch {
-      big = false
-    }
-    if (!textLike || big) {
+    // Previews use the native OpenCode viewer panel.
+    ctx.layout.open(`${ctx.id}:${viewerTabId(entry.path)}`, props.session, {
+      tab: "select",
+      background: true,
+    })
+  }
+
+  const editEntry = (entry: FsEntry) => {
+    ctx.layout.open(`${ctx.id}:${viewerTabId(entry.path, true)}`, props.session, {
+      tab: "select",
+      background: true,
+    })
+  }
+
+  /** F3 / quick view: same as double-click, opens the cursor file in the viewer. */
+  const previewCursor = () => {
+    const entry = current().cursorEntry()
+    if (entry && entry.type === "file") {
       ctx.layout.open(`${ctx.id}:${viewerTabId(entry.path)}`, props.session, {
         tab: "select",
         background: true,
       })
-      return
-    }
-    setPreviewEdit(false)
-    setPreview(entry.path)
-  }
-
-  const editEntry = (entry: FsEntry) => {
-    setPreviewEdit(true)
-    setPreview(entry.path)
-  }
-
-  /** F3 / quick view: same as double-click, opens the cursor file in the preview. */
-  const previewCursor = () => {
-    const entry = current().cursorEntry()
-    if (entry && entry.type === "file") {
-      setPreviewEdit(false)
-      setPreview(entry.path)
     }
   }
 
@@ -991,19 +948,7 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
         </div>
       </div>
 
-      <Show when={preview()}>
-        {(path) => (
-          <div class="exp-preview" classList={{ edit: previewEdit() }} tabIndex={0} ref={previewEl} onKeyDown={onPreviewKey}>
-            <div class="exp-preview-bar">
-              <span title={path()}>{path().split(/[\\/]/).pop()}</span>
-              <button type="button" aria-label={ctx.t("close")} onClick={() => setPreview(undefined)}>
-                ×
-              </button>
-            </div>
-            <ViewerHost path={path()} edit={previewEdit()} />
-          </div>
-        )}
-      </Show>
+
 
       <div class="exp-keyhints">
         <For
