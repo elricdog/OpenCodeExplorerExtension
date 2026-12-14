@@ -53,6 +53,7 @@ export function Pane(props: PaneProps) {
   const ctx = usePlugin<typeof definition>()
   const store = props.store
   const showAttrs = () => ctx.stores.prefs.value.showAttrs
+  const UP_ICON = iconFor("..", "directory")
 
   /** Asks for the archive password and stores it server-side (60 min session). */
   const askPassword = () => {
@@ -365,8 +366,8 @@ export function Pane(props: PaneProps) {
           >
             <span class="exp-col-name">
               <span class="exp-row-icon">
-                <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d={iconFor("..", "directory")} />
+                <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d={UP_ICON.d} stroke={UP_ICON.color} />
                 </svg>
               </span>
               <span>..</span>
@@ -380,6 +381,7 @@ export function Pane(props: PaneProps) {
           {(entry, offset) => {
             const index = () => firstVisible() + offset()
             const detail = () => store.details().get(entry.path)
+            const icon = iconFor(entry.name, entry.type)
             return (
               <div
                 class="exp-row"
@@ -423,8 +425,8 @@ export function Pane(props: PaneProps) {
                     </button>
                   </Show>
                   <span class="exp-row-icon">
-                    <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                      <path d={iconFor(entry.name, entry.type)} />
+                    <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d={icon.d} stroke={icon.color} />
                     </svg>
                   </span>
                   <For each={nameChunks(entry.name, store.filter())}>
