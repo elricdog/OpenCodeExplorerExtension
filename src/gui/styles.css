@@ -794,6 +794,42 @@
   border-radius: 4px;
 }
 
+/* Side-by-side diff columns. */
+.exp-diff-cols {
+  max-height: 60vh;
+  overflow: auto;
+  font-family: var(--font-mono, monospace);
+  font-size: 11px;
+  background: var(--hover, rgba(128, 128, 128, 0.08));
+  border-radius: 4px;
+}
+
+.exp-diff-row {
+  display: flex;
+}
+
+.exp-diff-row.hunk {
+  opacity: 0.6;
+}
+
+.exp-diff-row.del .exp-diff-l {
+  background: rgba(217, 83, 79, 0.25);
+}
+
+.exp-diff-row.add .exp-diff-r {
+  background: rgba(106, 190, 90, 0.25);
+}
+
+.exp-diff-l,
+.exp-diff-r {
+  flex: 1;
+  min-width: 0;
+  white-space: pre;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 0 6px;
+}
+
 /* Floating help window: the plugin's own overlay, above everything. */
 
 .exp-help-overlay {

@@ -1,4 +1,4 @@
-import { Show } from "solid-js"
+import { For, Show } from "solid-js"
 import { recordUndo } from "./undolog.js"
 import { Explorer } from "../rpc.js"
 import type { FsEntry, FsOpResult } from "../rpc.js"
@@ -182,15 +182,42 @@ export async function opProperties(ctx: Ctx, entry: FsEntry): Promise<void> {
 }
 
 /** Context menu: the unified git diff of one file, in a dialog. */
+/** Splits a unified diff into side-by-side rows. */
+function parseDiff(diff: string): { l?: string; r?: string; kind: string }[] {
+  const rows: { l?: string; r?: string; kind: string }[] = []
+  for (const line of diff.split(/\r?\n/)) {
+    if (line.startsWith("@@")) rows.push({ l: line, r: "", kind: "hunk" })
+    else if (line.startsWith("-")) rows.push({ l: line.slice(1), kind: "del" })
+    else if (line.startsWith("+")) rows.push({ r: line.slice(1), kind: "add" })
+    else if (line.startsWith(" ")) rows.push({ l: line.slice(1), r: line.slice(1), kind: "same" })
+  }
+  return rows
+}
+
 export async function opDiff(ctx: Ctx, entry: FsEntry): Promise<void> {
   const result = (await ctx.client.rpc(Explorer).gitDiff({ path: entry.path })) as { diff: string; error?: string }
+  const rows = parseDiff(result.diff ?? "")
   ctx.dialogs.open((dialog) => (
     <div class="exp-diff">
       <h2>{entry.name}</h2>
       <Show when={result.error}>
         <p class="exp-viewer-warn">{result.error}</p>
       </Show>
-      <pre class="exp-diff-body">{result.diff || ctx.t("diff.empty")}</pre>
+      <Show when={rows.length > 0}>
+        <div class="exp-diff-cols">
+          <For each={rows}>
+            {(row) => (
+              <div class={`exp-diff-row ${row.kind}`}>
+                <span class="exp-diff-l">{row.l ?? ""}</span>
+                <span class="exp-diff-r">{row.r ?? ""}</span>
+              </div>
+            )}
+          </For>
+        </div>
+      </Show>
+      <Show when={rows.length === 0}>
+        <pre class="exp-diff-body">{result.diff || ctx.t("diff.empty")}</pre>
+      </Show>
       <button type="button" onClick={() => dialog.close()}>{ctx.t("close")}</button>
     </div>
   ))
