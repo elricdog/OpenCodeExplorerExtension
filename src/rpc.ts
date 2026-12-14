@@ -990,6 +990,20 @@ export const Explorer = Rpc.define({
         additionalProperties: false,
       },
     },
+    setArchivePassword: {
+      input: {
+        type: "object",
+        properties: { archive: { type: "string" }, password: { type: "string" } },
+        required: ["archive", "password"],
+        additionalProperties: false,
+      },
+      output: {
+        type: "object",
+        properties: { ok: { type: "boolean" } },
+        required: ["ok"],
+        additionalProperties: false,
+      },
+    },
   },
   events: {
     openFile: {

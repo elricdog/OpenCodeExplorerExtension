@@ -4,7 +4,7 @@ import { formatDate, formatSize } from "./paneState.js"
 import { usePlugin } from "@opencode/plugin/gui"
 import type { definition } from "./definition.js"
 import type { PaneActions } from "./manager.js"
-import type { FsEntry } from "../rpc.js"
+import { Explorer, type FsEntry } from "../rpc.js"
 
 interface PaneProps {
   store: PaneStore
@@ -66,6 +66,9 @@ const extIcon = (name: string): string => {
   return "📄"
 }
 
+/** True when the path is a zip/rar archive or lives inside one. */
+const insideArchive = (value: string): boolean => /(^|[\\/])[^\\/]*\.(zip|rar)([\\/]|$)/i.test(value)
+
 /** Attribute letters (d=dir, r=readonly, h=hidden) for the optional column. */
 const attrOf = (entry: FsEntry, detail?: { readonly?: boolean }): string => {
   let out = ""
@@ -80,6 +83,23 @@ export function Pane(props: PaneProps) {
   const ctx = usePlugin<typeof definition>()
   const store = props.store
   const showAttrs = () => ctx.stores.prefs.value.showAttrs
+
+  /** Asks for the archive password and stores it server-side (60 min session). */
+  const askPassword = () => {
+    const m = /^(.*\.(?:zip|rar))/i.exec(store.path())
+    const archive = m ? m[1] : store.path()
+    void ctx.dialogs
+      .prompt({ title: ctx.t("archive.password"), placeholder: "" })
+      .then((password) => {
+        if (!password) return
+        void ctx.client
+          .rpc(Explorer)
+          .setArchivePassword({ archive, password })
+          .then(() => void store.load(store.path()))
+          .catch(() => undefined)
+      })
+      .catch(() => undefined)
+  }
   const [pathDraft, setPathDraft] = createSignal(store.path())
   const [historyOpen, setHistoryOpen] = createSignal(false)
   const [drives, setDrives] = createSignal<FsEntry[]>([])
@@ -252,6 +272,12 @@ export function Pane(props: PaneProps) {
               )}
             </For>
           </select>
+          <Show when={insideArchive(store.path())}>
+            <span class="exp-archive-badge" title={ctx.t("archive.inside")}>📦</span>
+            <button type="button" title={ctx.t("archive.password")} onClick={() => askPassword()}>
+              🔑
+            </button>
+          </Show>
         </span>
       </div>
       <div class="exp-pane-columns">

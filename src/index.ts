@@ -33,6 +33,7 @@ import {
   replaceInFilesImpl,
 } from "./server-ops.js"
 import { applyUpdate, behindCount, localVersion } from "./update.js"
+import { listArchive, readArchiveText, rememberPassword, splitArchive } from "./archive.js"
 
 const execFileAsync = promisify(execFile)
 
@@ -214,6 +215,25 @@ async function listDirectory(requested: string): Promise<FsListResult> {
       return { ...base, entries }
     }
 
+    // Virtual browsing inside a zip/rar archive.
+    const arch = splitArchive(requested)
+    if (arch) {
+      const list = await listArchive(arch.archive, arch.inner)
+      if (list.length === 0) return { ...base, error: "Archive is empty, unreadable or password required." }
+      const entries: FsEntry[] = list.map((entry) => ({
+        name: entry.name,
+        path: `${arch.archive}/${entry.path}`,
+        type: entry.type,
+        hidden: false,
+      }))
+      entries.sort(compareEntries)
+      const parent =
+        arch.inner === ""
+          ? path.dirname(arch.archive)
+          : `${arch.archive}/${arch.inner.split(/[\\/]/).slice(0, -1).join("/")}`.replace(/[\\/]+$/, "")
+      return { ...base, entries, parent, home, truncated: false }
+    }
+
     // A bare drive letter ("C:") means the drive's CWD on Windows, not the root;
     // normalise it to "C:\" so listing the root always works.
     let target = requested
@@ -322,6 +342,12 @@ async function readTextFile(requested: string, maxBytes?: number): Promise<FsRea
   const base: FsReadTextResult = { text: "", encoding: "binary", size: 0, truncated: false }
   const limit = clampBytes(maxBytes, MAX_TEXT_BYTES_DEFAULT, MAX_TEXT_BYTES_LIMIT)
   try {
+    const arch = splitArchive(requested)
+    if (arch && arch.inner) {
+      const text = await readArchiveText(arch.archive, arch.inner)
+      const chunk = text.slice(0, limit)
+      return { ...base, text: chunk, encoding: "utf-8", size: text.length, truncated: text.length > chunk.length }
+    }
     const stats = await fs.stat(requested)
     if (!stats.isFile()) return { ...base, size: stats.size, error: "The path is not a file." }
     const handle = await fs.open(requested, "r")
@@ -1236,6 +1262,11 @@ export default Plugin.define({
         const { enabled } = (input ?? {}) as { enabled?: boolean }
         autoUpdateEnabled = enabled === true
         return { ok: true, autoUpdate: autoUpdateEnabled }
+      },
+      setArchivePassword: async (input) => {
+        const { archive, password } = (input ?? {}) as { archive?: string; password?: string }
+        if (archive && password) rememberPassword(archive, password)
+        return { ok: true }
       },
     })
 
