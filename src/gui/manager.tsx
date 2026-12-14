@@ -261,11 +261,14 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
     // Keep the cursor on the opened file so F4 edits the same one.
     const idx = current().entries().indexOf(entry)
     if (idx >= 0) current().setCursor(idx)
-    // Complex files (formats the in-panel preview can't resolve well) are
-    // delegated to the app's own viewer instead of the bottom preview.
+    // Complex files (formats the in-panel preview can't resolve well) open in
+    // the "open file in viewer" panel; the rest use the bottom preview.
     const kind = kindOf(entry.path)
     if (kind === "pdf" || kind === "audio" || kind === "video" || kind === "hex") {
-      void ctx.client.rpc(Explorer).shellOpen({ path: entry.path })
+      ctx.layout.open(`${ctx.id}:${viewerTabId(entry.path)}`, props.session, {
+        tab: "select",
+        background: true,
+      })
       return
     }
     // All other previews open in the panel below the dual panes.
