@@ -3,11 +3,6 @@ import { render } from "solid-js/web"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { setMockCtx } from "./mocks/plugin-gui.js"
 import { ManagerView } from "../src/gui/manager.js"
-import { CsvViewer } from "../src/gui/viewer/table.js"
-import { JsonViewer } from "../src/gui/viewer/json.js"
-import { HexViewer } from "../src/gui/viewer/hex.js"
-import { ImageViewer } from "../src/gui/viewer/image.js"
-import { TextViewer } from "../src/gui/viewer/text.js"
 import { HelpOverlay } from "../src/gui/help.js"
 import { VERSION } from "../src/gui/definition.js"
 import type { FsEntry } from "../src/rpc.js"
@@ -232,93 +227,6 @@ describe("pane interactions batch 3", () => {
     const el = mount(() => <ManagerView session={session} />)
     await vi.waitFor(() => expect(el.querySelector(".exp-pane-sort")?.textContent).toContain("column.name"))
     expect(el.querySelector(".exp-pane-sort")?.textContent).toContain("▲")
-  })
-})
-
-describe("viewers batch 3", () => {
-  it("#9/#10 hex goto and base toggle", async () => {
-    const { ctx } = managerCtx()
-    setMockCtx(ctx)
-    const el = mount(() => <HexViewer path="C:/proj/x.bin" />)
-    await vi.waitFor(() => expect(el.querySelectorAll(".exp-hex-ascii-byte").length).toBe(2))
-    const goto = el.querySelector(".exp-hex-goto") as HTMLInputElement
-    goto.value = "1"
-    goto.dispatchEvent(new Event("input", { bubbles: true }))
-    goto.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "Enter" }))
-    await vi.waitFor(() => {
-      const selected = el.querySelectorAll(".exp-hex-ascii-byte.selected")
-      expect(selected.length).toBe(1)
-      expect(selected[0].textContent).toBe("B")
-    })
-    const baseButton = Array.from(el.querySelectorAll(".exp-viewer-actions button")).find((button) =>
-      button.textContent === "hex",
-    ) as HTMLElement
-    baseButton.dispatchEvent(new MouseEvent("click", { bubbles: true }))
-    await vi.waitFor(() => expect(el.querySelector(".exp-hex-offset")?.textContent?.trim()).toBe("0"))
-  })
-
-  it("#11/#12 image rotate and dimensions", async () => {
-    const { ctx } = managerCtx()
-    setMockCtx(ctx)
-    const el = mount(() => <ImageViewer path="C:/proj/x.png" />)
-    await vi.waitFor(() => expect(el.querySelector(".exp-viewer-image img")).toBeTruthy())
-    const img = el.querySelector(".exp-viewer-image img") as HTMLImageElement
-    const rotate = Array.from(el.querySelectorAll(".exp-viewer-bar button")).find((button) =>
-      button.textContent === "⟳",
-    ) as HTMLElement
-    rotate.dispatchEvent(new MouseEvent("click", { bubbles: true }))
-    await vi.waitFor(() => expect(img.style.transform).toContain("rotate(90deg)"))
-    img.dispatchEvent(new Event("load"))
-    await vi.waitFor(() =>
-      expect(Array.from(el.querySelectorAll(".exp-viewer-count")).some((span) => span.textContent?.includes("×"))).toBe(true),
-    )
-  })
-
-  it("#13 csv shows the row/column count", async () => {
-    const { ctx } = managerCtx({
-      fsReadText: () => ({ text: "a;b;c\n1;2;3", encoding: "utf-8", size: 11, truncated: false }),
-    })
-    setMockCtx(ctx)
-    const el = mount(() => <CsvViewer path="C:/proj/x.csv" />)
-    await vi.waitFor(() => expect(el.querySelector(".exp-viewer-bar")?.textContent).toContain("1×3"))
-  })
-
-  it("#14/#15 json collapse all and invalid badge", async () => {
-    const { ctx } = managerCtx({
-      fsReadText: () => ({ text: '{\n  "a": {\n    "b": 1\n  }\n}', encoding: "utf-8", size: 5, truncated: false }),
-    })
-    setMockCtx(ctx)
-    const el = mount(() => <JsonViewer path="C:/proj/x.json" />)
-    await vi.waitFor(() => expect(el.querySelectorAll(".exp-json-line").length).toBe(5))
-    const collapse = Array.from(el.querySelectorAll(".exp-viewer-bar button")).find((button) =>
-      button.textContent === "▾",
-    ) as HTMLElement
-    collapse.dispatchEvent(new MouseEvent("click", { bubbles: true }))
-    // Collapse-all hides every node body: only the outermost open line remains.
-    await vi.waitFor(() => expect(el.querySelectorAll(".exp-json-line").length).toBe(1))
-
-    const { ctx: ctx2 } = managerCtx({ fsReadText: () => ({ text: "{bad", encoding: "utf-8", size: 4, truncated: false }) })
-    setMockCtx(ctx2)
-    const el2 = mount(() => <JsonViewer path="C:/proj/y.json" />)
-    await vi.waitFor(() => expect(el2.querySelector(".exp-viewer-warn")?.textContent).toBe("json.invalid"))
-  })
-
-  it("#18/#19 text reload and mtime", async () => {
-    let reads = 0
-    const { ctx } = managerCtx({
-      fsReadText: () => {
-        reads += 1
-        return { text: "a\nb", encoding: "utf-8", size: 3, truncated: false }
-      },
-    })
-    setMockCtx(ctx)
-    const el = mount(() => <TextViewer path="C:/proj/readme.md" />)
-    await vi.waitFor(() => expect(el.querySelector(".exp-viewer-bar")?.textContent).toContain("1970"))
-    const reload = Array.from(el.querySelectorAll(".exp-viewer-actions button")).find((button) =>
-      button.textContent === "↻",
-    ) as HTMLElement
-    reload.dispatchEvent(new MouseEvent("click", { bubbles: true }))
-    await vi.waitFor(() => expect(reads).toBe(2))
   })
 })
 

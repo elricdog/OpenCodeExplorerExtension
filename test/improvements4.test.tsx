@@ -13,11 +13,6 @@ import {
   RecycleDialog,
   ReplaceDialog,
 } from "../src/gui/tools.js"
-import { TextViewer } from "../src/gui/viewer/text.js"
-import { HexViewer } from "../src/gui/viewer/hex.js"
-import { ImageViewer, parseJpegExif } from "../src/gui/viewer/image.js"
-import { MediaViewer } from "../src/gui/viewer/media.js"
-import { JsonViewer } from "../src/gui/viewer/json.js"
 import { HelpOverlay } from "../src/gui/help.js"
 import { clearUndo } from "../src/gui/undolog.js"
 import type { FsEntry } from "../src/rpc.js"
@@ -446,71 +441,6 @@ describe("batch 2026: dialogs", () => {
     await vi.waitFor(() => expect(ctx.stores.prefs.value.showHidden).toBe(true))
   })
 
-  it("#10 editor replace-all rewrites the draft", async () => {
-    const { ctx } = managerCtx()
-    setMockCtx(ctx)
-    const el = mount(() => <TextViewer path="C:/proj/a.txt" edit={true} />)
-    await vi.waitFor(() => expect((el.querySelector(".exp-viewer-editor") as HTMLTextAreaElement).value).toBe("foo foo\nbar"))
-    const inputs = el.querySelectorAll(".exp-editor-replace")
-    const find = inputs[0] as HTMLInputElement
-    const withValue = inputs[1] as HTMLInputElement
-    find.value = "foo"
-    find.dispatchEvent(new Event("input", { bubbles: true }))
-    withValue.value = "bar"
-    withValue.dispatchEvent(new Event("input", { bubbles: true }))
-    const replace = Array.from(el.querySelectorAll(".exp-viewer-bar button")).find((button) =>
-      button.getAttribute("title") === "editor.replaceAll",
-    ) as HTMLElement
-    replace.dispatchEvent(new MouseEvent("click", { bubbles: true }))
-    await vi.waitFor(() => {
-      const editor = el.querySelector(".exp-viewer-editor") as HTMLTextAreaElement
-      expect(editor.value).toContain("bar bar")
-    })
-  })
-
-  it("#11 hex streams the next chunk on scroll", async () => {
-    const { ctx } = managerCtx({
-      fsReadBytes: (input: { offset: number }) =>
-        input.offset === 0
-          ? { data: "AAA=", size: 4, start: 0, end: 2 }
-          : { data: "BBB=", size: 4, start: 2, end: 4 },
-    })
-    setMockCtx(ctx)
-    const el = mount(() => <HexViewer path="C:/proj/x.bin" />)
-    await vi.waitFor(() => expect(el.querySelectorAll(".exp-hex-ascii-byte").length).toBe(2))
-    const scroller = el.querySelector(".exp-viewer-hex") as HTMLElement
-    scroller.dispatchEvent(new Event("scroll", { bubbles: true }))
-    await vi.waitFor(() => expect(el.querySelectorAll(".exp-hex-ascii-byte").length).toBe(4))
-  })
-
-  it("#12 image navigates to the next sibling", async () => {
-    const { ctx, rpcCalls } = managerCtx({
-      fsReadBytes: () => ({ data: "AA==", size: 2, start: 0, end: 2 }),
-      fsList: (input: { path: string }) =>
-        input.path.split("\\").join("/") === "C:/proj"
-          ? {
-              entries: [
-                { name: "a.png", path: "C:/proj/a.png", type: "file", hidden: false },
-                { name: "b.png", path: "C:/proj/b.png", type: "file", hidden: false },
-              ],
-              parent: "C:/",
-              home: "",
-              truncated: false,
-            }
-          : { entries: [], parent: "", home: "", truncated: false },
-    })
-    setMockCtx(ctx)
-    // The sibling list comes from fsList on the parent directory.
-    const el = mount(() => <ImageViewer path="C:/proj/a.png" />)
-    await vi.waitFor(() => expect(el.querySelector(".exp-viewer-image img")).toBeTruthy())
-    const next = el.querySelector('.exp-viewer-bar button[aria-label="viewer.nextImage"]') as HTMLButtonElement
-    await vi.waitFor(() => expect(next.disabled).toBe(false))
-    next.dispatchEvent(new MouseEvent("click", { bubbles: true }))
-    await vi.waitFor(() =>
-      expect(rpcCalls.some((c) => c.method === "fsReadBytes" && (c.input as { path: string }).path.includes("b.png"))).toBe(true),
-    )
-  })
-
   it("#b5-1 listing is virtualized for large directories", async () => {
     const many: FsEntry[] = Array.from({ length: 300 }, (_, i) => ({
       name: `f${String(i).padStart(3, "0")}.txt`,
@@ -743,61 +673,6 @@ describe("batch 2026: dialogs", () => {
     await vi.waitFor(() => expect(el.querySelectorAll(".exp-rename-item.collision").length).toBe(2))
   })
 
-  it("#b5-4 hex dump is virtualized", async () => {
-    const big = Buffer.alloc(1000, 65).toString("base64")
-    const { ctx } = managerCtx({ fsReadBytes: () => ({ data: big, size: 1000, start: 0, end: 1000 }) })
-    setMockCtx(ctx)
-    const el = mount(() => <HexViewer path="C:/proj/x.bin" />)
-    await vi.waitFor(() => expect(el.querySelectorAll(".exp-hex-row").length).toBeGreaterThan(0))
-    expect(el.querySelectorAll(".exp-hex-row").length).toBeLessThan(63)
-  })
-
-  it("#b5-6 json find highlights lines", async () => {
-    const { ctx } = managerCtx({
-      fsReadText: () => ({ text: '{\n  "alpha": 1,\n  "beta": 2\n}', encoding: "utf-8", size: 30, truncated: false }),
-    })
-    setMockCtx(ctx)
-    const el = mount(() => <JsonViewer path="C:/proj/x.json" />)
-    await vi.waitFor(() => expect(el.querySelectorAll(".exp-json-line").length).toBe(4))
-    const find = el.querySelector(".exp-viewer-search") as HTMLInputElement
-    find.value = "beta"
-    find.dispatchEvent(new Event("input", { bubbles: true }))
-    await vi.waitFor(() => expect(el.querySelectorAll(".exp-json-match").length).toBe(1))
-  })
-
-  it("#b5-7 parseJpegExif reads orientation and date", () => {
-    const tiff = new Uint8Array(8 + 2 + 2 * 12 + 4 + 19 + 2)
-    const dv = new DataView(tiff.buffer)
-    tiff[0] = 0x49
-    tiff[1] = 0x49
-    dv.setUint16(2, 42, true)
-    dv.setUint32(4, 8, true)
-    dv.setUint16(8, 2, true)
-    dv.setUint16(10, 0x0112, true)
-    dv.setUint16(12, 3, true)
-    dv.setUint32(14, 1, true)
-    dv.setUint16(18, 6, true)
-    dv.setUint16(22, 0x0132, true)
-    dv.setUint16(24, 2, true)
-    dv.setUint32(26, 20, true)
-    dv.setUint32(30, 8 + 2 + 24 + 4, true)
-    const date = "2026:06:01 10:00:00\0"
-    for (let i = 0; i < date.length; i++) tiff[38 + i] = date.charCodeAt(i)
-    const jpeg = new Uint8Array(2 + 4 + 6 + tiff.length)
-    jpeg[0] = 0xff
-    jpeg[1] = 0xd8
-    jpeg[2] = 0xff
-    jpeg[3] = 0xe1
-    const len = 6 + tiff.length
-    jpeg[4] = (len >> 8) & 0xff
-    jpeg[5] = len & 0xff
-    jpeg.set([0x45, 0x78, 0x69, 0x66, 0, 0], 6)
-    jpeg.set(tiff, 12)
-    const exif = parseJpegExif(jpeg)
-    expect(exif?.orientation).toBe(6)
-    expect(exif?.date).toBe("2026:06:01 10:00:00")
-  })
-
   it("#b5-9 help includes the power tools section", async () => {
     setMockCtx({ id: "explorer", t: (key: string) => key, locale: { locale: () => "en", direction: () => "ltr" } })
     const el = mount(() => <HelpOverlay onClose={() => undefined} />)
@@ -822,13 +697,5 @@ describe("batch 2026: dialogs", () => {
     for (const locale of ["ca", "es"]) {
       expect(Object.keys(i18n[locale]).sort()).toEqual(en)
     }
-  })
-
-  it("#b5-13 media viewer embeds audio", async () => {
-    if (!("createObjectURL" in URL)) (URL as unknown as { createObjectURL: unknown }).createObjectURL = () => "blob:test"
-    const { ctx } = managerCtx({ fsReadBytes: () => ({ data: "AA==", size: 2, start: 0, end: 2 }) })
-    setMockCtx(ctx)
-    const el = mount(() => <MediaViewer path="C:/proj/a.mp3" kind="audio" />)
-    await vi.waitFor(() => expect(el.querySelector(".exp-media-audio")).toBeTruthy())
   })
 })

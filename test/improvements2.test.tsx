@@ -4,12 +4,6 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import { setMockCtx } from "./mocks/plugin-gui.js"
 import { createPane } from "../src/gui/paneState.js"
 import { ManagerView } from "../src/gui/manager.js"
-import { CsvViewer } from "../src/gui/viewer/table.js"
-import { JsonViewer } from "../src/gui/viewer/json.js"
-import { HexViewer } from "../src/gui/viewer/hex.js"
-import { ImageViewer } from "../src/gui/viewer/image.js"
-import { TextViewer } from "../src/gui/viewer/text.js"
-import { markDirty, dirtyPaths } from "../src/gui/viewer/dirty.js"
 import { defaultPrefs } from "../src/gui/definition.js"
 import type { FsEntry } from "../src/rpc.js"
 
@@ -26,7 +20,6 @@ afterEach(() => {
   for (const dispose of disposers.splice(0)) dispose()
   document.body.innerHTML = ""
   vi.restoreAllMocks()
-  markDirty("C:/proj/readme.md", false)
 })
 
 function mount(node: () => unknown): HTMLElement {
@@ -239,91 +232,7 @@ describe("new improvements batch 2", () => {
   })
 })
 
-describe("viewers batch 2", () => {
-  it("#8 csv detects semicolons", async () => {
-    const { ctx } = managerCtx({ fsReadText: () => ({ text: "a;b;c", encoding: "utf-8", size: 5, truncated: false }) })
-    setMockCtx(ctx)
-    const el = mount(() => <CsvViewer path="C:/proj/x.csv" />)
-    await vi.waitFor(() => expect(el.querySelectorAll(".exp-table-cell").length).toBe(3))
-  })
-
-  it("#9 json copies the key path", async () => {
-    const { ctx, clipboard } = managerCtx({ fsReadText: () => ({ text: '{\n  "a": {\n    "b": 1\n  }\n}', encoding: "utf-8", size: 5, truncated: false }) })
-    setMockCtx(ctx)
-    const el = mount(() => <JsonViewer path="C:/proj/x.json" />)
-    await vi.waitFor(() => expect(el.querySelectorAll(".exp-json-line").length).toBe(5))
-    const bLine = el.querySelectorAll(".exp-json-line")[2] as HTMLElement
-    bLine.dispatchEvent(new MouseEvent("click", { bubbles: true }))
-    await vi.waitFor(() => expect(clipboard.writeText).toHaveBeenCalled())
-    expect(clipboard.writeText.mock.calls[0][0]).toBe("a.b")
-  })
-
-  it("#6 hex ascii click selects the byte", async () => {
-    const { ctx } = managerCtx()
-    setMockCtx(ctx)
-    const el = mount(() => <HexViewer path="C:/proj/x.bin" />)
-    await vi.waitFor(() => expect(el.querySelectorAll(".exp-hex-ascii-byte").length).toBe(2))
-    const ascii = el.querySelectorAll(".exp-hex-ascii-byte")[1] as HTMLElement
-    ascii.dispatchEvent(new MouseEvent("click", { bubbles: true }))
-    await vi.waitFor(() => {
-      const selected = el.querySelectorAll(".exp-hex-ascii-byte.selected")
-      expect(selected.length).toBe(1)
-    })
-  })
-
-  it("#7 image double click toggles zoom", async () => {
-    const { ctx } = managerCtx()
-    setMockCtx(ctx)
-    const el = mount(() => <ImageViewer path="C:/proj/x.png" />)
-    await vi.waitFor(() => expect(el.querySelector(".exp-viewer-image")).toBeTruthy())
-    const image = el.querySelector(".exp-viewer-image") as HTMLElement
-    image.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }))
-    await vi.waitFor(() => expect(el.querySelector(".exp-viewer-bar")?.textContent).toContain("100%"))
-  })
-
-  it("#15/#16 editor wrap class and caret position", async () => {
-    const { ctx } = managerCtx()
-    setMockCtx(ctx)
-    ctx.stores.prefs.value.viewerWrap = true
-    setMockCtx(ctx)
-    const el = mount(() => <TextViewer path="C:/proj/readme.md" edit />)
-    await vi.waitFor(() => expect(el.querySelector(".exp-viewer-editor")).toBeTruthy())
-    const editor = el.querySelector(".exp-viewer-editor") as HTMLTextAreaElement
-    expect(editor.classList.contains("wrap")).toBe(true)
-    editor.value = "x\nyy"
-    editor.selectionStart = 3
-    editor.dispatchEvent(new KeyboardEvent("keyup", { bubbles: true, key: "y" }))
-    await vi.waitFor(() => expect(el.querySelector(".exp-viewer-edit-badge")?.textContent).toContain("2:2"))
-  })
-
-  it("#18 dirty paths drive the tab dot", async () => {
-    const { ctx } = managerCtx()
-    setMockCtx(ctx)
-    mount(() => <TextViewer path="C:/proj/readme.md" edit />)
-    await vi.waitFor(() => expect(dirtyPaths().has("C:/proj/readme.md")).toBe(false))
-    markDirty("C:/proj/readme.md", true)
-    expect(dirtyPaths().has("C:/proj/readme.md")).toBe(true)
-  })
-})
-
-
-
 describe("batch 2 extras", () => {
-  it("#5 wrap button shows active state", async () => {
-    const { ctx } = managerCtx()
-    setMockCtx(ctx)
-    const el = mount(() => <TextViewer path="C:/proj/readme.md" />)
-    await vi.waitFor(() => expect(el.querySelectorAll(".exp-viewer-actions button").length).toBeGreaterThan(0))
-    const wrapButton = Array.from(el.querySelectorAll(".exp-viewer-actions button")).find((button) =>
-      button.title === "viewer.wrap",
-    ) as HTMLElement
-    expect(wrapButton.classList.contains("active")).toBe(false)
-    ctx.stores.prefs.update((draft) => {
-      draft.viewerWrap = true
-    })
-    await vi.waitFor(() => expect(wrapButton.classList.contains("active")).toBe(true))
-  })
-
   it("#12 pane remembers its last path", async () => {
     const savedPaths = new Map<string, string>()
     const saved = {

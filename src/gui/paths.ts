@@ -63,3 +63,10 @@ export function splitArchive(value: string): { archive: string; inner: string } 
   if (!m) return undefined
   return { archive: m[1], inner: m[2] ?? "" }
 }
+
+/** Extension of an absolute path, lowercased, without the dot. */
+export function extensionOf(path: string): string {
+  const name = path.split(/[\\/]/).pop() ?? ""
+  const dot = name.lastIndexOf(".")
+  return dot >= 0 ? name.slice(dot + 1).toLowerCase() : ""
+}

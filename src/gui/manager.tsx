@@ -21,7 +21,8 @@ import {
 } from "./tools.js"
 import { ChangelogDialog } from "./changelogdialog.js"
 
-import { basenameOf, joinPath, parentOf, splitArchive, viewerTabId } from "./paths.js"
+import { basenameOf, joinPath, parentOf, splitArchive } from "./paths.js"
+import { openInNativeViewer } from "./openfile.js"
 import { guiLog } from "./log.js"
 import { Explorer, type FsEntry, type FsOpResult } from "../rpc.js"
 import { VERSION, type definition } from "./definition.js"
@@ -155,7 +156,6 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
     ]).then(() => {
       synced = true
     })
-    window.addEventListener("opencode-explorer:preview", onPreviewEvent)
     focus()
     window.addEventListener(FOCUS_EVENT, focus)
     container?.addEventListener("contextmenu", onContextCapture, true)
@@ -185,7 +185,6 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
     window.removeEventListener(FOCUS_EVENT, focus)
     container?.removeEventListener("contextmenu", onContextCapture, true)
     window.removeEventListener("opencode-explorer:help", openHelp)
-    window.removeEventListener("opencode-explorer:preview", onPreviewEvent)
   })
 
   const typeAheadPush = (char: string) => {
@@ -207,17 +206,12 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
 
   // --- Viewer panel (native OpenCode) -------------------------------------------
 
-  const openViewer = (path: string, edit = false) => {
-    guiLog(ctx, "gui", "openViewer", { path, edit, session: props.session.id })
-    ctx.layout.open(`${ctx.id}:${viewerTabId(path, edit)}`, props.session, {
-      tab: "select",
-      background: true,
-    })
-  }
-
-  const onPreviewEvent = (event: Event) => {
-    const detail = (event as CustomEvent<{ path?: string; edit?: boolean }>).detail
-    if (detail?.path) openViewer(detail.path, detail.edit === true)
+  /** Opens a file in OpenCode's native viewer. */
+  const openViewer = (path: string) => {
+    guiLog(ctx, "gui", "openViewer", { path, session: props.session.id })
+    if (!openInNativeViewer(ctx, props.session, path)) {
+      ctx.toast.show({ title: ctx.t("viewer.missing"), variant: "error" })
+    }
   }
 
   const openEntry = (entry: FsEntry) => {
@@ -231,9 +225,13 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
     openViewer(entry.path)
   }
 
-  const editEntry = (entry: FsEntry) => openViewer(entry.path, true)
+  /** F4: opens the cursor file in the external editor. */
+  const editEntry = (entry: FsEntry) => {
+    guiLog(ctx, "gui", "editEntry", { path: entry.path })
+    void call("openInEditor", { path: entry.path, editor: prefs.value.editorApp })
+  }
 
-  /** F3 / quick view: opens the cursor file in the viewer. */
+  /** F3 / quick view: opens the cursor file in the native viewer. */
   const previewCursor = () => {
     const entry = current().cursorEntry()
     if (entry && entry.type === "file") openViewer(entry.path)

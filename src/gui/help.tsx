@@ -47,22 +47,10 @@ const KEYS_OPS: KeyRow[] = [
 ]
 
 const KEYS_VIEW: KeyRow[] = [
-  { keys: "F3", what: { en: "Open the cursor file in the viewer", ca: "Obre el fitxer del cursor al visor", es: "Abrir el archivo del cursor en el visor" } },
-  { keys: "F4", what: { en: "Edit the cursor file (text viewer)", ca: "Edita el fitxer del cursor (visor de text)", es: "Editar el archivo del cursor (visor de texto)" } },
-  { keys: "Ctrl+S", what: { en: "Save while editing", ca: "Desa mentre edites", es: "Guardar mientras editas" } },
-  { keys: "Ctrl+F", what: { en: "Find inside the viewer/editor", ca: "Cerca dins del visor/editor", es: "Buscar dentro del visor/editor" } },
+  { keys: "F3", what: { en: "Open the cursor file in OpenCode's viewer", ca: "Obre el fitxer del cursor al visor d'OpenCode", es: "Abrir el archivo del cursor en el visor de OpenCode" } },
+  { keys: "F4", what: { en: "Open the cursor file in the external editor", ca: "Obre el fitxer del cursor a l'editor extern", es: "Abrir el archivo del cursor en el editor externo" } },
   { keys: "Ctrl+Shift+E", what: { en: "Toggle the Files panel", ca: "Commuta el panell de fitxers", es: "Alternar el panel de archivos" } },
   { keys: "F1", what: { en: "This help", ca: "Aquesta ajuda", es: "Esta ayuda" } },
-]
-
-const KEYS_EDITOR: KeyRow[] = [
-  { keys: "F4", what: { en: "Toggle edit mode (text & hex)", ca: "Commuta el mode edició (text i hex)", es: "Alternar modo edición (texto y hex)" } },
-  { keys: "Ctrl+S", what: { en: "Save (mtime conflict guard)", ca: "Desa (guard de conflicte mtime)", es: "Guardar (guard de conflicto mtime)" } },
-  { keys: "Ctrl+F", what: { en: "Find in the editor", ca: "Cerca a l'editor", es: "Buscar en el editor" } },
-  { keys: "⇄", what: { en: "Find & replace in the draft", ca: "Cerca i reemplaça al borrador", es: "Buscar y reemplazar en el borrador" } },
-  { keys: "↩", what: { en: "Revert unsaved changes", ca: "Reverteix canvis sense desar", es: "Revertir cambios sin guardar" } },
-  { keys: "↗", what: { en: "Open in external editor", ca: "Obrir a l'editor extern", es: "Abrir en editor externo" } },
-  { keys: "hex ✎", what: { en: "Edit bytes, apply and save", ca: "Edita bytes, aplica i desa", es: "Editar bytes, aplicar i guardar" } },
 ]
 
 const SECTIONS: HelpSection[] = [
@@ -91,19 +79,9 @@ const SECTIONS: HelpSection[] = [
     title: { en: "Viewers", ca: "Visors", es: "Visores" },
     keys: KEYS_VIEW,
     text: {
-      en: "One viewer tab per file: code with Shiki highlighting and virtualized lines, Markdown (with TOC), image (zoom/rotate/EXIF, prev/next), CSV (sortable), JSON (collapsible + find), hex (virtualized + streaming) and PDF/audio/video.",
-      ca: "Una pestanya de visor per fitxer: codi amb ressaltat Shiki i línies virtualitzades, Markdown (amb TOC), imatge (zoom/rota/EXIF, prev/next), CSV (ordre), JSON (col·lapsable + cerca), hex (virtualitzat + streaming) i PDF/àudio/vídeo.",
-      es: "Una pestaña de visor por archivo: código con resaltado Shiki y líneas virtualizadas, Markdown (con TOC), imagen (zoom/rotar/EXIF, prev/next), CSV (ordenable), JSON (colapsable + buscar), hex (virtualizado + streaming) y PDF/audio/vídeo.",
-    },
-  },
-  {
-    id: "editor",
-    title: { en: "Editor", ca: "Editor", es: "Editor" },
-    keys: KEYS_EDITOR,
-    text: {
-      en: "F4 turns the text and hex viewers into editors. The text editor has find, find & replace, save with an mtime conflict guard, revert and an external-editor button; the hex editor edits bytes in place. Saving preserves encoding/BOM.",
-      ca: "F4 converteix els visors de text i hex en editors. L'editor de text té cerca, cerca i reemplaça, desa amb guard de conflicte mtime, revertir i un botó d'editor extern; l'editor hex edita bytes al lloc. En desar es preserva l'encoding/BOM.",
-      es: "F4 convierte los visores de texto y hex en editores. El editor de texto tiene buscar, buscar y reemplazar, guardar con guard de conflicto mtime, revertir y un botón de editor externo; el editor hex edita bytes en el sitio. Al guardar se preserva el encoding/BOM.",
+      en: "Files open in OpenCode's own viewer: code, Markdown, images, CSV, JSON, hex and PDF/audio/video. F4 hands the file to your external editor.",
+      ca: "Els fitxers s'obren al visor propi d'OpenCode: codi, Markdown, imatges, CSV, JSON, hex i PDF/àudio/vídeo. F4 passa el fitxer a l'editor extern.",
+      es: "Los archivos se abren en el visor propio de OpenCode: código, Markdown, imágenes, CSV, JSON, hex y PDF/audio/vídeo. F4 pasa el archivo al editor externo.",
     },
   },
   {

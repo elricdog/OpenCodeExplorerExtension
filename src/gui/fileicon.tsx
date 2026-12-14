@@ -1,4 +1,4 @@
-import { extensionOf } from "./viewer/kind.js"
+import { extensionOf } from "./paths.js"
 
 /** Themed (monochrome, currentColor) file icons, replacing emoji. */
 const PATHS: { test: RegExp; d: string }[] = [

@@ -3,11 +3,9 @@ import { createSignal } from "solid-js"
 import { setMockCtx } from "./mock-gui.js"
 import { definition } from "../src/gui/definition.js"
 import { ManagerView } from "../src/gui/manager.js"
+import "../src/gui/styles.css"
 
 const EN = (definition as { i18n: { en: Record<string, string> } }).i18n.en
-import { ViewerHost } from "../src/gui/viewer/index.js"
-import { viewerPathOf } from "../src/gui/paths.js"
-import "../src/gui/styles.css"
 
 const MTIME = 1700000000000
 const PNG =
@@ -140,7 +138,6 @@ function buildCtx() {
     syncPanes: false,
     paneMode: {},
   })
-  const [viewerPath, setViewerPath] = createSignal("C:/proj/readme.md")
   const [toasts, setToasts] = createSignal<string[]>([])
   const session = { id: "ses_1", directory: "C:/proj" }
   const ctx = {
@@ -154,14 +151,15 @@ function buildCtx() {
     locale: { locale: () => "en", direction: () => "ltr" },
     toast: { show: ({ title }: { title: string }) => setToasts((list) => [...list.slice(-3), title]) },
     layout: {
-      open: (key: string) => {
-        const body = key.includes(":") ? key.slice(key.indexOf(":") + 1) : key
-        const path = viewerPathOf(body)
-        console.log("harness layout.open", key, path)
-        if (path) setViewerPath(path)
-      },
+      open: (key: string) => console.log("harness layout.open", key),
       close: () => undefined,
       state: () => "closed",
+    },
+    links: {
+      open: (link: { href: string }) => {
+        console.log("harness links.open", link.href)
+        return true
+      },
     },
     sessions: { list: () => [session], current: () => session },
     client: {
@@ -201,12 +199,11 @@ function buildCtx() {
     appearance: { mode: () => "dark", direction: () => "ltr" },
     ui: {},
   }
-  return { ctx, viewerPath, setViewerPath, toasts, session }
+  return { ctx, toasts, session }
 }
 
 const built = buildCtx()
 setMockCtx(built.ctx)
-;(globalThis as unknown as { __setViewer: (p: string) => void }).__setViewer = built.setViewerPath
 
 const root = document.createElement("div")
 root.id = "app"
@@ -216,24 +213,6 @@ render(
   () => (
     <div class="harness-root">
       <ManagerView session={built.session} />
-      <div class="harness-viewer">
-        {/* Mirrors the viewer panel structure in window.tsx (wrap + close button). */}
-        <div class="exp-viewer-wrap">
-          <button
-            type="button"
-            class="exp-viewer-close"
-            aria-label="close"
-            title="close"
-            onClick={() => {
-              console.log("harness viewer close clicked")
-              built.setViewerPath("")
-            }}
-          >
-            ×
-          </button>
-          <ViewerHost path={built.viewerPath()} />
-        </div>
-      </div>
       <div class="harness-toasts">
         {built.toasts().map((title) => (
           <div class="harness-toast">{title}</div>

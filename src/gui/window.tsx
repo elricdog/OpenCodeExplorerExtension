@@ -13,12 +13,11 @@ import { Explorer } from "../rpc.js"
 import { definition } from "./definition.js"
 import { ManagerView } from "./manager.js"
 
-import { ViewerHost } from "./viewer/index.js"
-import { dirtyPaths } from "./viewer/dirty.js"
 import { defaultPrefs } from "./definition.js"
 import css from "./styles.css?inline"
 
-import { basenameOf, joinPath, viewerIsEdit, viewerPathOf, viewerTabId } from "./paths.js"
+import { joinPath } from "./paths.js"
+import { openInNativeViewer } from "./openfile.js"
 import { guiLog } from "./log.js"
 
 interface OpenFileEvent {
@@ -84,69 +83,7 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
     enter: () => window.dispatchEvent(new CustomEvent("opencode-explorer:focus")),
   })
 
-  // The viewer panel: one tab per open file, anywhere on disk.
-  const viewerTabs = new Map<string, PanelTab>()
-  ctx.add(Panel, {
-    id: "viewer",
-    region: "side",
-    width: 720,
-    list: (input) =>
-      input.open.flatMap((id) => {
-        const path = viewerPathOf(id)
-        if (!path) return []
-        guiLog(ctx, "gui", "viewer list", { id, path })
-        const cached = viewerTabs.get(id)
-        if (cached) return [cached]
-        const tab: PanelTab = {
-          id,
-          get title() {
-            return basenameOf(path) + (dirtyPaths().has(path) ? " ●" : "")
-          },
-          closable: "compact",
-        }
-        viewerTabs.set(id, tab)
-        return [tab]
-      }),
-    render: (props) => {
-      const path = viewerPathOf(props.tab.id)
-      if (!path) return <div />
-      /** Closes the tab; falls back to toggle and restores the Files tab. */
-      const closeTab = () => {
-        const key = `${ctx.id}:${props.tab.id}`
-        const session = props.session
-        guiLog(ctx, "gui", "viewer close start", { key, session: session.id, state: ctx.layout.state(key, session) })
-        ctx.layout.close(key, session)
-        queueMicrotask(() => {
-          const afterClose = ctx.layout.state(key, session)
-          guiLog(ctx, "gui", "viewer close after close", { state: afterClose })
-          if (afterClose !== "closed") ctx.layout.toggle(key, session)
-          queueMicrotask(() => {
-            const state = ctx.layout.state(key, session)
-            guiLog(ctx, "gui", "viewer close done", { state })
-            if (state !== "closed") {
-              ctx.toast.show({ title: ctx.t("close.failed", { state }) })
-              return
-            }
-            ctx.layout.open(`${ctx.id}:files`, session, { tab: "select" })
-          })
-        })
-      }
-      return (
-        <div class="exp-viewer-wrap">
-          <button
-            type="button"
-            class="exp-viewer-close"
-            aria-label={ctx.t("close")}
-            title={ctx.t("close")}
-            onClick={closeTab}
-          >
-            ×
-          </button>
-          <ViewerHost path={path} edit={viewerIsEdit(props.tab.id)} />
-        </div>
-      )
-    },
-  })
+  // The viewer panel lived here until files moved to OpenCode's native viewer.
 
   // Commands: command palette, keybinds and Settings > Shortcuts.
   ctx.add(Command, (): Command => ({
@@ -334,12 +271,10 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
         : undefined
     const session = target ?? fallback
     if (!session) return
-    // Open the file in the native viewer panel via the manager's preview event.
-    window.dispatchEvent(
-      new CustomEvent("opencode-explorer:preview", {
-        detail: { path: joinPath(data.directory, data.path) },
-      }),
-    )
+    // Open the file in OpenCode's native viewer.
+    if (!openInNativeViewer(ctx, session, joinPath(data.directory, data.path))) {
+      ctx.toast.show({ title: ctx.t("viewer.missing"), variant: "error" })
+    }
   })
   onCleanup(off)
 }

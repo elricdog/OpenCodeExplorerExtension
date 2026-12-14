@@ -3,8 +3,6 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import { setMockCtx } from "./mocks/plugin-gui.js"
 import { createPane } from "../src/gui/paneState.js"
 import { ManagerView } from "../src/gui/manager.js"
-import { CsvViewer } from "../src/gui/viewer/table.js"
-import { JsonViewer } from "../src/gui/viewer/json.js"
 import { HelpOverlay } from "../src/gui/help.js"
 import type { FsEntry } from "../src/rpc.js"
 
@@ -175,56 +173,6 @@ describe("manager interactions (#4-#6)", () => {
     await vi.waitFor(() => expect(clipboard.writeText).toHaveBeenCalled())
     expect(clipboard.writeText.mock.calls[0][0]).toBe(entries[1].path)
   })
-})
-
-describe("viewers (#10, #11, #16)", () => {
-  function viewerCtx(text: string, files: string[]) {
-    return {
-      id: "explorer",
-      t: (key: string) => key,
-      locale: { locale: () => "en", direction: () => "ltr" },
-      toast: { show: vi.fn() },
-      layout: { open: vi.fn(), close: vi.fn(), state: () => "closed" },
-      sessions: { list: () => [session], current: () => session },
-      client: {
-        rpc: () => {
-          const api: Record<string, unknown> = {
-            fsReadText: () => Promise.resolve({ text, encoding: "utf-8", size: text.length, truncated: false }),
-            projectFiles: () => Promise.resolve({ files, truncated: false }),
-          }
-          api.events = { on: () => () => {} }
-          return api
-        },
-      },
-      stores: { prefs: { value: { viewerFontSize: 13, viewerWrap: false, recentFiles: [], lastPaths: {} } } },
-      desktop: { os: "windows" },
-      ui: {},
-    }
-  }
-
-  it("csv sorts by column (#10)", async () => {
-    const ctx = viewerCtx("b,2\na,1\nc,3", [])
-    setMockCtx(ctx)
-    const el = mount(() => <CsvViewer path="C:/proj/x.csv" />)
-    await vi.waitFor(() => expect(el.querySelectorAll(".exp-table-row").length).toBe(3))
-    const header = el.querySelectorAll(".exp-table-head")[0] as HTMLElement
-    header.dispatchEvent(new MouseEvent("click", { bubbles: true }))
-    await vi.waitFor(() => {
-      const names = Array.from(el.querySelectorAll(".exp-table-row")).slice(1).map((row) => (row.textContent ?? "").trim()[0])
-      expect(names).toEqual(["a", "c"])
-    })
-  })
-
-  it("json collapses nodes (#11)", async () => {
-    const ctx = viewerCtx('{\n  "a": {\n    "b": 1\n  }\n}', [])
-    setMockCtx(ctx)
-    const el = mount(() => <JsonViewer path="C:/proj/x.json" />)
-    await vi.waitFor(() => expect(el.querySelectorAll(".exp-json-line").length).toBe(5))
-    const secondOpen = el.querySelectorAll(".exp-json-line.open")[1] as HTMLElement
-    secondOpen.dispatchEvent(new MouseEvent("click", { bubbles: true }))
-    await vi.waitFor(() => expect(el.querySelectorAll(".exp-json-line").length).toBe(3))
-  })
-
 })
 
 describe("help keyboard (#18)", () => {
