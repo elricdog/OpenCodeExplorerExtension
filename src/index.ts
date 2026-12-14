@@ -213,10 +213,15 @@ async function listDirectory(requested: string): Promise<FsListResult> {
       return { ...base, entries }
     }
 
-    const stat = await fs.stat(requested)
+    // A bare drive letter ("C:") means the drive's CWD on Windows, not the root;
+    // normalise it to "C:\" so listing the root always works.
+    let target = requested
+    if (isWindows && /^[A-Za-z]:$/.test(target)) target = `${target}\\`
+
+    const stat = await fs.stat(target)
     if (!stat.isDirectory()) return { ...base, error: "Not a directory." }
 
-    const dirents = await fs.readdir(requested, { withFileTypes: true })
+    const dirents = await fs.readdir(target, { withFileTypes: true })
     const entries: FsEntry[] = []
     let truncated = false
 
@@ -229,14 +234,14 @@ async function listDirectory(requested: string): Promise<FsListResult> {
       if (dirent.isDirectory()) type = "directory"
       else if (dirent.isSymbolicLink()) {
         try {
-          type = (await fs.stat(path.join(requested, dirent.name))).isDirectory() ? "directory" : "file"
+          type = (await fs.stat(path.join(target, dirent.name))).isDirectory() ? "directory" : "file"
         } catch {
           type = "file"
         }
       }
       entries.push({
         name: dirent.name,
-        path: path.join(requested, dirent.name),
+        path: path.join(target, dirent.name),
         type,
         hidden: dirent.name.startsWith("."),
       })

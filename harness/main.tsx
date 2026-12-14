@@ -22,6 +22,7 @@ interface VNode {
 }
 
 const tree: Record<string, VNode> = {
+  "C:/": { type: "dir", mtime: MTIME, children: ["proj"] },
   "C:/proj": { type: "dir", mtime: MTIME, children: ["docs", "readme.md", "data.csv", "config.json", "image.png", "sample.bin", "notes.txt", "archive.zip"] },
   "C:/proj/docs": { type: "dir", mtime: MTIME, children: ["inner.txt", "sub"] },
   "C:/proj/docs/sub": { type: "dir", mtime: MTIME, children: ["deep.txt"] },
@@ -40,15 +41,20 @@ const sizeOf = (node: VNode): number => (node.b64 ? Math.floor((node.b64.length 
 
 const rpcImpl: Record<string, (input: Record<string, unknown>) => unknown> = {
   fsList: (input) => {
-    const path = String(input.path ?? "")
+    let path = String(input.path ?? "")
     if (!path) return { entries: [{ name: "C:", path: "C:\\", type: "directory", hidden: false }], parent: "", home: "C:/home", truncated: false }
+    // Normalise a bare drive ("C:"/"C:\") to the root "C:/".
+    path = path.replace(/^[A-Za-z]:\\?$/, (m) => `${m[0]}:/`)
     const node = tree[path]
     if (!node || node.type !== "dir") return { entries: [], parent: "", home: "C:/home", truncated: false, error: "Directory not found." }
     const entries = (node.children ?? []).map((name) => {
       const child = tree[`${path}/${name}`]
       return { name, path: `${path}/${name}`, type: child?.type === "dir" ? "directory" : "file", hidden: name.startsWith(".") }
     })
-    return { entries, parent: path.split("/").slice(0, -1).join("/") || "", home: "C:/home", truncated: false }
+    const parentRaw = path.split("/").slice(0, -1).join("/") || ""
+    const parentNorm = /^[A-Za-z]:$/.test(parentRaw) ? `${parentRaw}/` : parentRaw
+    const parent = parentNorm === path ? "" : parentNorm
+    return { entries, parent, home: "C:/home", truncated: false }
   },
   fsTree: (input) => {
     const path = String(input.path ?? "")
