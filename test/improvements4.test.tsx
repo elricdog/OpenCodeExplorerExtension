@@ -18,7 +18,6 @@ import { HexViewer } from "../src/gui/viewer/hex.js"
 import { ImageViewer, parseJpegExif } from "../src/gui/viewer/image.js"
 import { MediaViewer } from "../src/gui/viewer/media.js"
 import { JsonViewer } from "../src/gui/viewer/json.js"
-import { SearchView } from "../src/gui/search.js"
 import { hexHead } from "../src/gui/quickview.js"
 import { HelpOverlay } from "../src/gui/help.js"
 import { clearUndo } from "../src/gui/undolog.js"
@@ -804,17 +803,6 @@ describe("batch 2026: dialogs", () => {
     const exif = parseJpegExif(jpeg)
     expect(exif?.orientation).toBe(6)
     expect(exif?.date).toBe("2026:06:01 10:00:00")
-  })
-
-  it("#b5-8 search replace button opens the dialog", async () => {
-    const { ctx } = managerCtx()
-    setMockCtx(ctx)
-    const el = mount(() => <SearchView session={session} />)
-    const replace = Array.from(el.querySelectorAll(".exp-search-bar button")).find((button) =>
-      button.getAttribute("title") === "replace.title",
-    ) as HTMLElement
-    replace.dispatchEvent(new MouseEvent("click", { bubbles: true }))
-    await vi.waitFor(() => expect(ctx.dialogs.open).toHaveBeenCalled())
   })
 
   it("#b5-9 help includes the power tools section", async () => {

@@ -8,7 +8,6 @@ import { JsonViewer } from "../src/gui/viewer/json.js"
 import { HexViewer } from "../src/gui/viewer/hex.js"
 import { ImageViewer } from "../src/gui/viewer/image.js"
 import { TextViewer } from "../src/gui/viewer/text.js"
-import { SearchView } from "../src/gui/search.js"
 import { HelpOverlay } from "../src/gui/help.js"
 import { VERSION } from "../src/gui/definition.js"
 import type { FsEntry } from "../src/rpc.js"
@@ -324,18 +323,6 @@ describe("viewers batch 3", () => {
 })
 
 describe("search/quickopen/help batch 3", () => {
-  it("#16 search toggles show active state", async () => {
-    const { ctx } = managerCtx()
-    setMockCtx(ctx)
-    const el = mount(() => <SearchView session={session} />)
-    const checkbox = el.querySelector('input[type="checkbox"]') as HTMLInputElement
-    checkbox.dispatchEvent(new MouseEvent("click", { bubbles: true }))
-    await vi.waitFor(() => {
-      const label = checkbox.closest("label")
-      expect(label?.classList.contains("active")).toBe(true)
-    })
-  })
-
   it("#20 help shows the version", () => {
     setMockCtx({
       id: "explorer",

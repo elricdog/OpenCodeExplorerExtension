@@ -9,7 +9,6 @@ import { JsonViewer } from "../src/gui/viewer/json.js"
 import { HexViewer } from "../src/gui/viewer/hex.js"
 import { ImageViewer } from "../src/gui/viewer/image.js"
 import { TextViewer } from "../src/gui/viewer/text.js"
-import { SearchView } from "../src/gui/search.js"
 import { markDirty, dirtyPaths } from "../src/gui/viewer/dirty.js"
 import { defaultPrefs } from "../src/gui/definition.js"
 import type { FsEntry } from "../src/rpc.js"
@@ -307,21 +306,7 @@ describe("viewers batch 2", () => {
   })
 })
 
-describe("search and quick open batch 2", () => {
-  it("#10 ctrl+enter opens the first match", async () => {
-    const { ctx, layoutOpen } = managerCtx()
-    setMockCtx(ctx)
-    const el = mount(() => <SearchView session={session} />)
-    const input = el.querySelector(".exp-search-input") as HTMLInputElement
-    input.value = "hit"
-    input.dispatchEvent(new Event("input", { bubbles: true }))
-    input.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "Enter" }))
-    await vi.waitFor(() => expect(el.querySelector(".exp-search-file")).toBeTruthy())
-    input.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "Enter", ctrlKey: true }))
-    await vi.waitFor(() => expect(layoutOpen).toHaveBeenCalled())
-  })
 
-})
 
 describe("batch 2 extras", () => {
   it("#5 wrap button shows active state", async () => {

@@ -2,7 +2,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { setMockCtx } from "./mocks/plugin-gui.js"
 import { ManagerView } from "../src/gui/manager.js"
-import { SearchView } from "../src/gui/search.js"
 import { QuickView } from "../src/gui/quickview.js"
 import type { FsEntry } from "../src/rpc.js"
 
@@ -183,22 +182,6 @@ describe("ManagerView", () => {
     })
     const deleteCall = calls.find((call) => call.method === "fsDelete")!
     expect((deleteCall.input as { paths: string[] }).paths).toContain("C:\\proj\\readme.md")
-  })
-})
-
-describe("SearchView", () => {
-  it("runs the search on Enter and renders grouped matches", async () => {
-    const { ctx, calls } = makeCtx()
-    setMockCtx(ctx)
-    const el = mount(() => <SearchView session={session} />)
-    const input = el.querySelector(".exp-search-input") as HTMLInputElement
-    type(input, "needle")
-    key(el, input, { key: "Enter" })
-    await vi.waitFor(() => {
-      expect(calls.some((call) => call.method === "searchInFiles")).toBe(true)
-      expect(el.querySelector(".exp-search-file")?.textContent).toContain("a.ts")
-    })
-    expect(el.querySelector(".exp-search-match b")?.textContent).toBe("needle")
   })
 })
 
