@@ -50,6 +50,8 @@ export interface PaneStore {
   goBottom(): void
   toggleSelect(index: number): void
   rangeSelect(index: number): void
+  /** Shift+arrow: select the contiguous range moved into, and move the cursor. */
+  extend(delta: number): void
   selectAll(): void
   clearSelection(): void
   setFilter(text: string): void
@@ -368,6 +370,22 @@ export function createPane(side: PaneSide, context: LoadContext): PaneStore {
     setSelected(next)
   }
 
+  const extend = (delta: number) => {
+    const list = entries()
+    if (list.length === 0) return
+    const next = clampCursor(cursor() + delta, list.length)
+    const from = Math.min(cursor(), next)
+    const to = Math.max(cursor(), next)
+    const sel = new Set<string>()
+    for (let i = from; i <= to; i += 1) {
+      const item = list[i]
+      if (item) sel.add(item.path)
+    }
+    setSelected(sel)
+    setCursor(next)
+    setUpFocused(false)
+  }
+
   const selectAll = () => setSelected(new Set(entries().map((entry) => entry.path)))
 
   const clearSelection = () => setSelected(new Set<string>())
@@ -419,6 +437,7 @@ export function createPane(side: PaneSide, context: LoadContext): PaneStore {
     goBottom,
     toggleSelect,
     rangeSelect,
+    extend,
     selectAll,
     clearSelection,
     setFilter,

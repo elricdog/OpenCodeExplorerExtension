@@ -554,6 +554,10 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
     // Cursor movement.
     if (key === "ArrowUp" && !alt) {
       event.preventDefault()
+      if (event.shiftKey) {
+        store.extend(-1)
+        return
+      }
       if (store.upFocused()) return
       if (store.cursor() === 0) {
         store.setUpFocused(true)
@@ -564,6 +568,10 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
     }
     if (key === "ArrowDown" && !alt) {
       event.preventDefault()
+      if (event.shiftKey) {
+        store.extend(1)
+        return
+      }
       if (store.upFocused()) {
         store.setUpFocused(false)
         store.setCursor(0)
