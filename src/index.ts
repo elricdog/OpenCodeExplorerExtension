@@ -32,6 +32,7 @@ import {
   recycleRestoreImpl,
   replaceInFilesImpl,
 } from "./server-ops.js"
+import { applyUpdate, behindCount, localVersion } from "./update.js"
 
 const execFileAsync = promisify(execFile)
 
@@ -1058,6 +1059,9 @@ async function openInEditorImpl(file: string, editor: string | undefined): Promi
 export default Plugin.define({
   id: "explorer",
   async setup(ctx) {
+    // Auto-update state: the timer pulls silently; the GUI is told to restart.
+    let justUpdated = false
+    let autoUpdateEnabled = true
     // RPC registration: `fsList` powers the dual-pane file manager; `fsStat`,
     // `fsReadText` and `fsReadBytes` feed the plugin's file viewers; the
     // `openFile` event lets the agent open a project file in the viewer panel.
@@ -1217,6 +1221,22 @@ export default Plugin.define({
         const { path: requested, depth } = (input ?? {}) as { path?: string; depth?: number }
         return fsTreeImpl(requested ?? "", depth)
       },
+      checkUpdate: async () => ({
+        behind: await behindCount(),
+        justUpdated,
+        autoUpdate: autoUpdateEnabled,
+        version: localVersion(),
+      }),
+      applyUpdate: async () => {
+        const result = await applyUpdate()
+        if (result.updated) justUpdated = true
+        return result
+      },
+      setAutoUpdate: async (input) => {
+        const { enabled } = (input ?? {}) as { enabled?: boolean }
+        autoUpdateEnabled = enabled === true
+        return { ok: true, autoUpdate: autoUpdateEnabled }
+      },
     })
 
     await ctx.tool.transform((editor) => {
@@ -1328,6 +1348,19 @@ export default Plugin.define({
       })
     })
 
-    return () => registration.dispose()
+    // Check for a newer main every 5 minutes and pull silently when allowed.
+    const updateTimer = setInterval(() => {
+      if (!autoUpdateEnabled) return
+      void applyUpdate()
+        .then((result) => {
+          if (result.updated) justUpdated = true
+        })
+        .catch(() => undefined)
+    }, 5 * 60 * 1000)
+
+    return () => {
+      clearInterval(updateTimer)
+      registration.dispose()
+    }
   },
 })

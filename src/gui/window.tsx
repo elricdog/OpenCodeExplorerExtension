@@ -270,6 +270,17 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
               />
             </ctx.ui.SettingsRow>
             <ctx.ui.SettingsRow
+              id="explorer.autoupdate"
+              title={ctx.t("settings.autoUpdate")}
+              description={ctx.t("settings.autoUpdate.desc")}
+            >
+              <ctx.ui.Switch
+                label={ctx.t("settings.autoUpdate")}
+                checked={prefs.value.autoUpdate}
+                onChange={(checked) => prefs.update((draft) => { draft.autoUpdate = checked })}
+              />
+            </ctx.ui.SettingsRow>
+            <ctx.ui.SettingsRow
               id="explorer.recycle"
               title={ctx.t("settings.recycle")}
               description={ctx.t("settings.recycle.desc")}

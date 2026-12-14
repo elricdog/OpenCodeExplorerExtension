@@ -1,4 +1,4 @@
-import { For, Show, createSignal, onCleanup, onMount } from "solid-js"
+import { For, Show, createEffect, createSignal, onCleanup, onMount } from "solid-js"
 
 const FOCUS_EVENT = "opencode-explorer:focus"
 import { usePlugin, type SessionRef } from "@opencode/plugin/gui"
@@ -117,11 +117,17 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
   const deps = () => ({ ctx, active: current(), other: other() })
   const openHelp = () => setHelpOpen(true)
 
+  // Keep the server auto-update flag in sync with the preference.
+  createEffect(() => {
+    void call("setAutoUpdate", { enabled: prefs.value.autoUpdate }).catch(() => undefined)
+  })
+
   let container: HTMLDivElement | undefined
 
   const focus = () => container?.focus()
 
   let refreshTimer: ReturnType<typeof setInterval> | undefined
+  let updateTimer: ReturnType<typeof setInterval> | undefined
 
   onMount(() => {
     void Promise.all([
@@ -140,10 +146,19 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
       void left.load(undefined, { history: false })
       void right.load(undefined, { history: false })
     }, 5000)
+    // Surface server-side auto-updates: toast when a pull just happened.
+    updateTimer = setInterval(() => {
+      void call("checkUpdate", {})
+        .then((res) => {
+          if ((res as { justUpdated?: boolean })?.justUpdated) ctx.toast.show({ title: ctx.t("toast.updated") })
+        })
+        .catch(() => undefined)
+    }, 5 * 60 * 1000)
   })
   onCleanup(() => {
     clearTimeout(typeAheadTimer)
     clearInterval(refreshTimer)
+    clearInterval(updateTimer)
     window.removeEventListener(FOCUS_EVENT, focus)
     container?.removeEventListener("contextmenu", onContextCapture, true)
     window.removeEventListener("opencode-explorer:help", openHelp)

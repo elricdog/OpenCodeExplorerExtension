@@ -15,6 +15,8 @@ export const PrefsSchema = Schema.Struct({
   showHidden: Schema.Boolean,
   /** Shows the attribute column (d/r/h) in the panes. */
   showAttrs: Schema.Boolean,
+  /** Pull newer releases automatically every few minutes. */
+  autoUpdate: Schema.Boolean,
   /** App name used by the "Open in editor" action, for example "code". */
   editorApp: Schema.String,
   /** Folder used by the «Home» button; empty means the session's project folder. */
@@ -57,6 +59,7 @@ export function defaultPrefs(): Prefs {
   return {
     showHidden: false,
     showAttrs: false,
+    autoUpdate: true,
     editorApp: "code",
     homePath: "",
     recentFiles: [],
@@ -236,6 +239,9 @@ export const definition = Plugin.define({
       "settings.hidden.desc": "List dot-files in the panes.",
       "settings.attrs": "Show attribute column",
       "settings.attrs.desc": "Add a d/r/h attribute column to the panes.",
+      "settings.autoUpdate": "Auto-update",
+      "settings.autoUpdate.desc": "Pull newer releases automatically and ask to restart.",
+      "toast.updated": "Updated; restart the app to apply server changes.",
       "settings.editor": "External editor",
       "settings.editor.desc": "Command used by «Open in external editor».",
       "settings.home": "Home folder",
@@ -452,6 +458,9 @@ export const definition = Plugin.define({
       "settings.hidden.desc": "Llista els fitxers de punt als panells.",
       "settings.attrs": "Mostra la columna d'atributs",
       "settings.attrs.desc": "Afegeix una columna d'atributs d/r/h als panells.",
+      "settings.autoUpdate": "Auto-actualització",
+      "settings.autoUpdate.desc": "Baixa releases noves automàticament i demana reiniciar.",
+      "toast.updated": "Actualitzat; reinic l'app per aplicar els canvis del servidor.",
       "settings.editor": "Editor extern",
       "settings.editor.desc": "Comanda usada per «Obrir a l'editor extern».",
       "settings.home": "Carpeta d'inici",
@@ -668,6 +677,9 @@ export const definition = Plugin.define({
       "settings.hidden.desc": "Listar archivos de punto en los paneles.",
       "settings.attrs": "Mostrar columna de atributos",
       "settings.attrs.desc": "Añade una columna de atributos d/r/h a los paneles.",
+      "settings.autoUpdate": "Auto-actualización",
+      "settings.autoUpdate.desc": "Descarga releases nuevas automáticamente y pide reiniciar.",
+      "toast.updated": "Actualizado; reinicia la app para aplicar los cambios del servidor.",
       "settings.editor": "Editor externo",
       "settings.editor.desc": "Comando usado por «Abrir en editor externo».",
       "settings.home": "Carpeta de inicio",
@@ -733,6 +745,7 @@ export const definition = Plugin.define({
     prefs: Store.global(PrefsSchema, {
       showHidden: false,
       showAttrs: false,
+      autoUpdate: true,
       editorApp: "code",
       homePath: "",
       recentFiles: [],

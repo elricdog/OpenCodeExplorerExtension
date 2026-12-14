@@ -948,6 +948,48 @@ export const Explorer = Rpc.define({
         additionalProperties: false,
       },
     },
+    checkUpdate: {
+      input: { type: "object", properties: {}, additionalProperties: false },
+      output: {
+        type: "object",
+        properties: {
+          behind: { type: "number" },
+          justUpdated: { type: "boolean" },
+          autoUpdate: { type: "boolean" },
+          version: { type: "string" },
+        },
+        required: ["behind", "justUpdated", "autoUpdate", "version"],
+        additionalProperties: false,
+      },
+    },
+    applyUpdate: {
+      input: { type: "object", properties: {}, additionalProperties: false },
+      output: {
+        type: "object",
+        properties: {
+          ok: { type: "boolean" },
+          updated: { type: "boolean" },
+          behind: { type: "number" },
+          message: { type: "string" },
+        },
+        required: ["ok", "updated", "behind"],
+        additionalProperties: false,
+      },
+    },
+    setAutoUpdate: {
+      input: {
+        type: "object",
+        properties: { enabled: { type: "boolean" } },
+        required: ["enabled"],
+        additionalProperties: false,
+      },
+      output: {
+        type: "object",
+        properties: { ok: { type: "boolean" }, autoUpdate: { type: "boolean" } },
+        required: ["ok", "autoUpdate"],
+        additionalProperties: false,
+      },
+    },
   },
   events: {
     openFile: {
