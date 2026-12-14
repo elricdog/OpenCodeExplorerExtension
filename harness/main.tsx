@@ -117,6 +117,7 @@ const rpcImpl: Record<string, (input: Record<string, unknown>) => unknown> = {
   shellOpen: () => ({ ok: true }),
   showInExplorer: () => ({ ok: true }),
   openInEditor: () => ({ ok: true }),
+  log: () => ({ ok: true }),
 }
 
 function buildCtx() {

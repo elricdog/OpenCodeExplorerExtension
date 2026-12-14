@@ -905,6 +905,25 @@ export const Explorer = Rpc.define({
         additionalProperties: false,
       },
     },
+    log: {
+      input: {
+        type: "object",
+        properties: {
+          scope: { type: "string" },
+          message: { type: "string" },
+          /** JSON-serialized payload, kept as a string by the contract. */
+          data: { type: "string" },
+        },
+        required: ["message"],
+        additionalProperties: false,
+      },
+      output: {
+        type: "object",
+        properties: { ok: { type: "boolean" } },
+        required: ["ok"],
+        additionalProperties: false,
+      },
+    },
     archiveAdd: {
       input: {
         type: "object",

@@ -19,6 +19,7 @@ import { defaultPrefs } from "./definition.js"
 import css from "./styles.css?inline"
 
 import { basenameOf, joinPath, viewerIsEdit, viewerPathOf, viewerTabId } from "./paths.js"
+import { guiLog } from "./log.js"
 
 interface OpenFileEvent {
   path: string
@@ -29,6 +30,18 @@ interface OpenFileEvent {
 
 export const setup: Plugin.Setup<typeof definition> = (ctx) => {
   ctx.add(Style, css)
+
+  // Surface GUI crashes in the log file.
+  const onError = (event: Event) => {
+    const message = event instanceof ErrorEvent ? event.message : String((event as { reason?: unknown }).reason ?? event)
+    guiLog(ctx, "gui", "uncaught error", { message })
+  }
+  window.addEventListener("error", onError)
+  window.addEventListener("unhandledrejection", onError)
+  onCleanup(() => {
+    window.removeEventListener("error", onError)
+    window.removeEventListener("unhandledrejection", onError)
+  })
 
   const tabKey = (tab: string) => `${ctx.id}:${tab}`
 
@@ -81,6 +94,7 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
       input.open.flatMap((id) => {
         const path = viewerPathOf(id)
         if (!path) return []
+        guiLog(ctx, "gui", "viewer list", { id, path })
         const cached = viewerTabs.get(id)
         if (cached) return [cached]
         const tab: PanelTab = {
@@ -100,11 +114,15 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
       const closeTab = () => {
         const key = `${ctx.id}:${props.tab.id}`
         const session = props.session
+        guiLog(ctx, "gui", "viewer close start", { key, session: session.id, state: ctx.layout.state(key, session) })
         ctx.layout.close(key, session)
         queueMicrotask(() => {
-          if (ctx.layout.state(key, session) !== "closed") ctx.layout.toggle(key, session)
+          const afterClose = ctx.layout.state(key, session)
+          guiLog(ctx, "gui", "viewer close after close", { state: afterClose })
+          if (afterClose !== "closed") ctx.layout.toggle(key, session)
           queueMicrotask(() => {
             const state = ctx.layout.state(key, session)
+            guiLog(ctx, "gui", "viewer close done", { state })
             if (state !== "closed") {
               ctx.toast.show({ title: ctx.t("close.failed", { state }) })
               return

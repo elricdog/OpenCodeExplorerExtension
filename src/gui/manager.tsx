@@ -22,6 +22,7 @@ import {
 import { ChangelogDialog } from "./changelogdialog.js"
 
 import { basenameOf, joinPath, parentOf, splitArchive, viewerTabId } from "./paths.js"
+import { guiLog } from "./log.js"
 import { Explorer, type FsEntry, type FsOpResult } from "../rpc.js"
 import { VERSION, type definition } from "./definition.js"
 
@@ -147,6 +148,7 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
   let updateTimer: ReturnType<typeof setInterval> | undefined
 
   onMount(() => {
+    guiLog(ctx, "gui", "ManagerView mounted", { directory: props.session.directory, session: props.session.id })
     void Promise.all([
       left.load(saved.lastPath("left") ?? props.session.directory),
       right.load(saved.lastPath("right") ?? props.session.directory),
@@ -209,6 +211,7 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
   // --- Viewer panel (native OpenCode) -------------------------------------------
 
   const openViewer = (path: string, edit = false) => {
+    guiLog(ctx, "gui", "openViewer", { path, edit, session: props.session.id })
     ctx.layout.open(`${ctx.id}:${viewerTabId(path, edit)}`, props.session, {
       tab: "select",
       background: true,

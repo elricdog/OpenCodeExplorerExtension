@@ -30,6 +30,7 @@ import { diskFreeImpl, openInEditorImpl, recycleEntries, shellOpenImpl, showInEx
 import { MAX_TREE_DEPTH_DEFAULT, MAX_TREE_DEPTH_LIMIT, buildTree, relativeInside } from "./server-project.js"
 import { toSlashPath } from "./server-common.js"
 import { applyUpdate, behindCount, localVersion } from "./update.js"
+import { logLine } from "./log.js"
 import { archiveAdd as archiveAddImpl, archiveRemove as archiveRemoveImpl, rememberPassword } from "./archive.js"
 
 export default Plugin.define({
@@ -38,23 +39,24 @@ export default Plugin.define({
     // Auto-update state: the timer pulls silently; the GUI is told to restart.
     let justUpdated = false
     let autoUpdateEnabled = true
+    logLine("server", `explorer ${localVersion()} started (${process.platform})`)
     // RPC registration: `fsList` powers the dual-pane file manager; `fsStat`,
     // `fsReadText` and `fsReadBytes` feed the plugin's file viewers; the
     // `openFile` event lets the agent open a project file in the viewer panel.
-    const registration = await ctx.rpc.register(Explorer, {
-      fsList: async (input) => {
+    const handlers = {
+      fsList: async (input: unknown) => {
         const { path: requested } = (input ?? {}) as { path?: string }
         return listDirectory(requested ?? "")
       },
-      fsStat: async (input) => {
+      fsStat: async (input: unknown) => {
         const { path: requested } = (input ?? {}) as { path?: string }
         return statFile(requested ?? "")
       },
-      fsReadText: async (input) => {
+      fsReadText: async (input: unknown) => {
         const { path: requested, maxBytes } = (input ?? {}) as { path?: string; maxBytes?: number }
         return readTextFile(requested ?? "", maxBytes)
       },
-      fsReadBytes: async (input) => {
+      fsReadBytes: async (input: unknown) => {
         const { path: requested, offset, maxBytes } = (input ?? {}) as {
           path?: string
           offset?: number
@@ -62,23 +64,23 @@ export default Plugin.define({
         }
         return readBytesFile(requested ?? "", offset, maxBytes)
       },
-      fsDetails: async (input) => {
+      fsDetails: async (input: unknown) => {
         const { paths } = (input ?? {}) as { paths?: string[] }
         return detailsForPaths(Array.isArray(paths) ? paths : [])
       },
-      fsMkdir: async (input) => {
+      fsMkdir: async (input: unknown) => {
         const { path: requested } = (input ?? {}) as { path?: string }
         return makeDirectory(requested ?? "")
       },
-      fsRename: async (input) => {
+      fsRename: async (input: unknown) => {
         const { path: requested, newName } = (input ?? {}) as { path?: string; newName?: string }
         return renameEntry(requested ?? "", newName ?? "")
       },
-      fsDelete: async (input) => {
+      fsDelete: async (input: unknown) => {
         const { paths } = (input ?? {}) as { paths?: string[] }
         return deleteEntries(Array.isArray(paths) ? paths : [])
       },
-      fsCopy: async (input) => {
+      fsCopy: async (input: unknown) => {
         const { sources, destDir, overwrite } = (input ?? {}) as {
           sources?: string[]
           destDir?: string
@@ -86,7 +88,7 @@ export default Plugin.define({
         }
         return batchTransfer(Array.isArray(sources) ? sources : [], destDir ?? "", overwrite === true, false)
       },
-      fsMove: async (input) => {
+      fsMove: async (input: unknown) => {
         const { sources, destDir, overwrite } = (input ?? {}) as {
           sources?: string[]
           destDir?: string
@@ -94,7 +96,7 @@ export default Plugin.define({
         }
         return batchTransfer(Array.isArray(sources) ? sources : [], destDir ?? "", overwrite === true, true)
       },
-      fsWriteText: async (input) => {
+      fsWriteText: async (input: unknown) => {
         const { path: requested, text, encoding, expectedMtimeMs } = (input ?? {}) as {
           path?: string
           text?: string
@@ -103,7 +105,7 @@ export default Plugin.define({
         }
         return writeTextFile(requested ?? "", text ?? "", encoding, expectedMtimeMs)
       },
-      fsWriteBytes: async (input) => {
+      fsWriteBytes: async (input: unknown) => {
         const { path: requested, offset, data, expectedMtimeMs } = (input ?? {}) as {
           path?: string
           offset?: number
@@ -112,35 +114,35 @@ export default Plugin.define({
         }
         return writeBytesFile(requested ?? "", offset ?? 0, data ?? "", expectedMtimeMs)
       },
-      gitDiff: async (input) => {
+      gitDiff: async (input: unknown) => {
         const { path: requested } = (input ?? {}) as { path?: string }
         return gitDiffImpl(requested ?? "")
       },
-      shellOpen: async (input) => {
+      shellOpen: async (input: unknown) => {
         const { path: requested } = (input ?? {}) as { path?: string }
         return shellOpenImpl(requested ?? "")
       },
-      showInExplorer: async (input) => {
+      showInExplorer: async (input: unknown) => {
         const { path: requested } = (input ?? {}) as { path?: string }
         return showInExplorerImpl(requested ?? "")
       },
-      diskFree: async (input) => {
+      diskFree: async (input: unknown) => {
         const { path: requested } = (input ?? {}) as { path?: string }
         return diskFreeImpl(requested ?? "")
       },
-      recycle: async (input) => {
+      recycle: async (input: unknown) => {
         const { paths } = (input ?? {}) as { paths?: string[] }
         return recycleEntries(Array.isArray(paths) ? paths : [])
       },
-      openInEditor: async (input) => {
+      openInEditor: async (input: unknown) => {
         const { path: requested, editor } = (input ?? {}) as { path?: string; editor?: string }
         return openInEditorImpl(requested ?? "", editor)
       },
-      gitStatus: async (input) => {
+      gitStatus: async (input: unknown) => {
         const { directory } = (input ?? {}) as { directory?: string }
         return gitStatusImpl(directory ?? "")
       },
-      replaceInFiles: async (input) => {
+      replaceInFiles: async (input: unknown) => {
         const { query, replacement, directory, isRegex, caseSensitive, apply, backup, maxResults } = (input ?? {}) as {
           query?: string
           replacement?: string
@@ -153,32 +155,32 @@ export default Plugin.define({
         }
         return replaceInFilesImpl({ query, replacement, directory, isRegex, caseSensitive, apply, backup, maxResults })
       },
-      dirSize: async (input) => {
+      dirSize: async (input: unknown) => {
         const { path: requested } = (input ?? {}) as { path?: string }
         return dirSizeImpl(requested ?? "")
       },
-      findDuplicates: async (input) => {
+      findDuplicates: async (input: unknown) => {
         const { directory } = (input ?? {}) as { directory?: string }
         return findDuplicatesImpl(directory ?? "")
       },
-      archiveList: async (input) => {
+      archiveList: async (input: unknown) => {
         const { path: requested } = (input ?? {}) as { path?: string }
         return archiveListImpl(requested ?? "")
       },
-      archiveExtract: async (input) => {
+      archiveExtract: async (input: unknown) => {
         const { path: requested, destDir } = (input ?? {}) as { path?: string; destDir?: string }
         return archiveExtractImpl(requested ?? "", destDir ?? "")
       },
-      gitStage: async (input) => {
+      gitStage: async (input: unknown) => {
         const { directory, paths, stage } = (input ?? {}) as { directory?: string; paths?: string[]; stage?: boolean }
         return gitStageImpl(directory ?? "", Array.isArray(paths) ? paths : [], stage === true)
       },
       recycleList: async () => recycleListImpl(),
-      recycleRestore: async (input) => {
+      recycleRestore: async (input: unknown) => {
         const { name } = (input ?? {}) as { name?: string }
         return recycleRestoreImpl(name ?? "")
       },
-      fsTree: async (input) => {
+      fsTree: async (input: unknown) => {
         const { path: requested, depth } = (input ?? {}) as { path?: string; depth?: number }
         return fsTreeImpl(requested ?? "", depth)
       },
@@ -193,25 +195,49 @@ export default Plugin.define({
         if (result.updated) justUpdated = true
         return result
       },
-      setAutoUpdate: async (input) => {
+      setAutoUpdate: async (input: unknown) => {
         const { enabled } = (input ?? {}) as { enabled?: boolean }
         autoUpdateEnabled = enabled === true
         return { ok: true, autoUpdate: autoUpdateEnabled }
       },
-      setArchivePassword: async (input) => {
+      setArchivePassword: async (input: unknown) => {
         const { archive, password } = (input ?? {}) as { archive?: string; password?: string }
         if (archive && password) rememberPassword(archive, password)
         return { ok: true }
       },
-      archiveAdd: async (input) => {
+      archiveAdd: async (input: unknown) => {
         const { archive, source } = (input ?? {}) as { archive?: string; source?: string }
         return archiveAddImpl(archive ?? "", source ?? "")
       },
-      archiveRemove: async (input) => {
+      archiveRemove: async (input: unknown) => {
         const { archive, inner } = (input ?? {}) as { archive?: string; inner?: string }
         return archiveRemoveImpl(archive ?? "", inner ?? "")
       },
-    })
+      log: async (input: unknown) => {
+        const { scope, message, data } = (input ?? {}) as { scope?: string; message?: string; data?: string }
+        logLine(scope ?? "gui", message ?? "", data)
+        return { ok: true }
+      },
+    }
+
+    // Log every RPC entry and failure to the log file.
+    const registration = await ctx.rpc.register(
+      Explorer,
+      Object.fromEntries(
+        Object.entries(handlers).map(([name, fn]) => [
+          name,
+          async (input: unknown) => {
+            logLine("rpc", `-> ${name}`, input)
+            try {
+              return await (fn as (input: unknown) => Promise<unknown>)(input)
+            } catch (error) {
+              logLine("rpc", `!! ${name}`, error)
+              throw error
+            }
+          },
+        ]),
+      ) as never,
+    )
 
     await ctx.tool.transform((editor) => {
       editor.add({
@@ -328,8 +354,9 @@ export default Plugin.define({
       void applyUpdate()
         .then((result) => {
           if (result.updated) justUpdated = true
+          logLine("update", "pull", result)
         })
-        .catch(() => undefined)
+        .catch((error) => logLine("update", "pull failed", error))
     }, 5 * 60 * 1000)
 
     return () => {
