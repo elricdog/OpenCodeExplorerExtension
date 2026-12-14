@@ -7,6 +7,14 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.3.3",
+    date: "2026-12-14",
+    notes: [
+      "Boto d'ajuda unic a la cantonada superior dreta, al costat de la versió.",
+      "Boto de changelog amb l'historial de versions desde la primera.",
+    ],
+  },
+  {
     version: "1.3.2",
     date: "2026-12-14",
     notes: [
