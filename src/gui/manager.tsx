@@ -639,7 +639,8 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
       }
       if (store.upFocused()) return
       if (store.cursor() === 0) {
-        store.setUpFocused(true)
+        // Only climb to the ".." row when one exists (not at a drive root).
+        if (store.path() !== "" && store.parent() !== "") store.setUpFocused(true)
         return
       }
       store.moveCursor(-1)
