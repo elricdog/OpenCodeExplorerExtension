@@ -293,6 +293,18 @@
   overflow: hidden;
 }
 
+.exp-viewer-wrap {
+  position: relative;
+  height: 100%;
+}
+
+.exp-viewer-close {
+  position: absolute;
+  top: 4px;
+  right: 8px;
+  z-index: 5;
+}
+
 .exp-viewer-bar {
   display: flex;
   gap: 10px;

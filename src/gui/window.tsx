@@ -95,7 +95,21 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
       }),
     render: (props) => {
       const path = viewerPathOf(props.tab.id)
-      return path ? <ViewerHost path={path} edit={viewerIsEdit(props.tab.id)} /> : <div />
+      if (!path) return <div />
+      return (
+        <div class="exp-viewer-wrap">
+          <button
+            type="button"
+            class="exp-viewer-close"
+            aria-label={ctx.t("close")}
+            title={ctx.t("close")}
+            onClick={() => ctx.layout.close(`${ctx.id}:${props.tab.id}`, props.session)}
+          >
+            ×
+          </button>
+          <ViewerHost path={path} edit={viewerIsEdit(props.tab.id)} />
+        </div>
+      )
     },
   })
 
