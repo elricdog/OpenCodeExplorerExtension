@@ -259,6 +259,17 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
               />
             </ctx.ui.SettingsRow>
             <ctx.ui.SettingsRow
+              id="explorer.attrs"
+              title={ctx.t("settings.attrs")}
+              description={ctx.t("settings.attrs.desc")}
+            >
+              <ctx.ui.Switch
+                label={ctx.t("settings.attrs")}
+                checked={prefs.value.showAttrs}
+                onChange={(checked) => prefs.update((draft) => { draft.showAttrs = checked })}
+              />
+            </ctx.ui.SettingsRow>
+            <ctx.ui.SettingsRow
               id="explorer.recycle"
               title={ctx.t("settings.recycle")}
               description={ctx.t("settings.recycle.desc")}

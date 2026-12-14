@@ -13,6 +13,8 @@ export type Favorite = typeof FavoriteSchema.Type
 export const PrefsSchema = Schema.Struct({
   /** Shows dot-files in the file manager. */
   showHidden: Schema.Boolean,
+  /** Shows the attribute column (d/r/h) in the panes. */
+  showAttrs: Schema.Boolean,
   /** App name used by the "Open in editor" action, for example "code". */
   editorApp: Schema.String,
   /** Folder used by the «Home» button; empty means the session's project folder. */
@@ -54,6 +56,7 @@ export const VERSION = "1.2.0"
 export function defaultPrefs(): Prefs {
   return {
     showHidden: false,
+    showAttrs: false,
     editorApp: "code",
     homePath: "",
     recentFiles: [],
@@ -103,6 +106,7 @@ export const definition = Plugin.define({
       "forward": "Forward",
       "drives": "This PC",
       "column.name": "Name",
+      "column.attr": "Attr",
       "column.size": "Size",
       "column.date": "Date",
       "filter.placeholder": "Filter…",
@@ -224,6 +228,8 @@ export const definition = Plugin.define({
       "help.empty": "No help section matches",
       "settings.hidden": "Show hidden files",
       "settings.hidden.desc": "List dot-files in the panes.",
+      "settings.attrs": "Show attribute column",
+      "settings.attrs.desc": "Add a d/r/h attribute column to the panes.",
       "settings.editor": "External editor",
       "settings.editor.desc": "Command used by «Open in external editor».",
       "settings.home": "Home folder",
@@ -310,6 +316,7 @@ export const definition = Plugin.define({
       "forward": "Avant",
       "drives": "El meu PC",
       "column.name": "Nom",
+      "column.attr": "Atrib",
       "column.size": "Mida",
       "column.date": "Data",
       "filter.placeholder": "Filtre…",
@@ -431,6 +438,8 @@ export const definition = Plugin.define({
       "help.empty": "Cap secció d'ajuda coincideix",
       "settings.hidden": "Mostra fitxers ocults",
       "settings.hidden.desc": "Llista els fitxers de punt als panells.",
+      "settings.attrs": "Mostra la columna d'atributs",
+      "settings.attrs.desc": "Afegeix una columna d'atributs d/r/h als panells.",
       "settings.editor": "Editor extern",
       "settings.editor.desc": "Comanda usada per «Obrir a l'editor extern».",
       "settings.home": "Carpeta d'inici",
@@ -517,6 +526,7 @@ export const definition = Plugin.define({
       "forward": "Adelante",
       "drives": "Este PC",
       "column.name": "Nombre",
+      "column.attr": "Atrib",
       "column.size": "Tamaño",
       "column.date": "Fecha",
       "filter.placeholder": "Filtro…",
@@ -638,6 +648,8 @@ export const definition = Plugin.define({
       "help.empty": "Ninguna sección de ayuda coincide",
       "settings.hidden": "Mostrar archivos ocultos",
       "settings.hidden.desc": "Listar archivos de punto en los paneles.",
+      "settings.attrs": "Mostrar columna de atributos",
+      "settings.attrs.desc": "Añade una columna de atributos d/r/h a los paneles.",
       "settings.editor": "Editor externo",
       "settings.editor.desc": "Comando usado por «Abrir en editor externo».",
       "settings.home": "Carpeta de inicio",
@@ -702,6 +714,7 @@ export const definition = Plugin.define({
   stores: {
     prefs: Store.global(PrefsSchema, {
       showHidden: false,
+      showAttrs: false,
       editorApp: "code",
       homePath: "",
       recentFiles: [],

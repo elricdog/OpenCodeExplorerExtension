@@ -77,9 +77,26 @@
 }
 
 .exp-col-date {
-  width: 108px;
+  width: 132px;
   text-align: right;
   flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.exp-col-size {
+  white-space: nowrap;
+}
+
+.exp-col-attr {
+  width: 44px;
+  flex-shrink: 0;
+  text-align: left;
+}
+
+/* Monospace listing so name/size/date columns line up. */
+.exp-pane-columns,
+.exp-pane-list {
+  font-family: var(--font-mono, "Courier New", monospace);
 }
 
 .exp-pane-list {

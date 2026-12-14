@@ -49,10 +49,37 @@ function crumbs(path: string): { name: string; path: string }[] {
 /** Fixed row height, in px; the listing is virtualized with it. */
 export const ROW_H = 20
 
+/** Representative icon per extension, Total Commander style. */
+const EXT_ICONS: [RegExp, string][] = [
+  [/\.(png|jpe?g|gif|webp|bmp|svg|ico)$/i, "🖼"],
+  [/\.(mp3|wav|flac|ogg|m4a|aac)$/i, "🎵"],
+  [/\.(mp4|mkv|avi|mov|webm)$/i, "🎬"],
+  [/\.(zip|tar|gz|tgz|7z|rar)$/i, "📦"],
+  [/\.(pdf)$/i, "📕"],
+  [/\.(csv|tsv|xlsx?|ods)$/i, "📊"],
+  [/\.(json|ya?ml|toml)$/i, "🧩"],
+  [/\.(md|markdown)$/i, "📝"],
+  [/\.(js|ts|tsx|jsx|py|rb|go|rs|c|h|cpp|java|cs|php|sh|html|css|xml)$/i, "💻"],
+]
+const extIcon = (name: string): string => {
+  for (const [re, icon] of EXT_ICONS) if (re.test(name)) return icon
+  return "📄"
+}
+
+/** Attribute letters (d=dir, r=readonly, h=hidden) for the optional column. */
+const attrOf = (entry: FsEntry, detail?: { readonly?: boolean }): string => {
+  let out = ""
+  if (entry.type === "directory") out += "d"
+  if (detail?.readonly) out += "r"
+  if (entry.hidden) out += "h"
+  return out
+}
+
 /** One file pane: toolbar, path bar, TC-style listing and the quick filter. */
 export function Pane(props: PaneProps) {
   const ctx = usePlugin<typeof definition>()
   const store = props.store
+  const showAttrs = () => ctx.stores.prefs.value.showAttrs
   const [pathDraft, setPathDraft] = createSignal(store.path())
   const [historyOpen, setHistoryOpen] = createSignal(false)
   const [drives, setDrives] = createSignal<FsEntry[]>([])
@@ -260,6 +287,9 @@ export function Pane(props: PaneProps) {
         <button type="button" class="exp-col-date" onClick={() => store.setSort("date")}>
           {ctx.t("column.date")} {store.sortColumn() === "date" ? (store.sortDirection() === 1 ? "▲" : "▼") : ""}
         </button>
+        <Show when={showAttrs()}>
+          <span class="exp-col-attr">{ctx.t("column.attr")}</span>
+        </Show>
       </div>
       <div
         class="exp-pane-list"
@@ -368,7 +398,7 @@ export function Pane(props: PaneProps) {
                       {store.collapsed().has(entry.path) ? "＋" : "－"}
                     </button>
                   </Show>
-                  <span class="exp-row-icon">{entry.type === "directory" ? "📁" : "📄"}</span>
+                  <span class="exp-row-icon">{entry.type === "directory" ? "📁" : extIcon(entry.name)}</span>
                   <For each={nameChunks(entry.name, store.filter())}>
                     {(chunk) => (chunk.bold ? <b>{chunk.text}</b> : <span>{chunk.text}</span>)}
                   </For>
@@ -382,6 +412,9 @@ export function Pane(props: PaneProps) {
                 </span>
                 <span class="exp-col-size">{entry.type === "file" && detail() ? formatSize(detail()!.size) : ""}</span>
                 <span class="exp-col-date">{detail() ? formatDate(detail()!.mtimeMs) : ""}</span>
+                <Show when={showAttrs()}>
+                  <span class="exp-col-attr">{attrOf(entry, detail())}</span>
+                </Show>
               </div>
             )
           }}
