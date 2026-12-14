@@ -26,7 +26,7 @@ import {
 } from "./server-fs.js"
 import { writeBytesFile, writeTextFile } from "./server-write.js"
 import { gitDiffImpl, gitStatusImpl } from "./server-git.js"
-import { diskFreeImpl, openInEditorImpl, recycleEntries, shellOpenImpl, showInExplorerImpl } from "./server-desktop.js"
+import { diskFreeImpl, openInEditorImpl, recycleEntries, recycleUndoImpl, shellOpenImpl, showInExplorerImpl } from "./server-desktop.js"
 import { MAX_TREE_DEPTH_DEFAULT, MAX_TREE_DEPTH_LIMIT, buildTree, relativeInside } from "./server-project.js"
 import { toSlashPath } from "./server-common.js"
 import { applyUpdate, behindCount, localVersion } from "./update.js"
@@ -135,6 +135,10 @@ export default Plugin.define({
       recycle: async (input: unknown) => {
         const { paths } = (input ?? {}) as { paths?: string[] }
         return recycleEntries(Array.isArray(paths) ? paths : [])
+      },
+      recycleUndo: async (input: unknown) => {
+        const { paths } = (input ?? {}) as { paths?: string[] }
+        return recycleUndoImpl(Array.isArray(paths) ? paths : [])
       },
       openInEditor: async (input: unknown) => {
         const { path: requested, editor } = (input ?? {}) as { path?: string; editor?: string }

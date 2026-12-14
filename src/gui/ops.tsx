@@ -238,5 +238,6 @@ export async function opDelete(deps: OpsDeps, permanent = false): Promise<void> 
   const result = (await deps.ctx.client.rpc(Explorer)[useRecycle ? "recycle" : "fsDelete"]({
     paths,
   })) as FsOpResult
+  if (useRecycle && result.results.every((item) => item.ok)) recordUndo({ kind: "delete", paths })
   await afterOperation(deps, result)
 }

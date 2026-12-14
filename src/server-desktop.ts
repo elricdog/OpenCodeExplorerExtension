@@ -4,8 +4,12 @@ import os from "node:os"
 import path from "node:path"
 import { promisify } from "node:util"
 import type { FsOpItemResult, FsOpResult } from "./rpc.js"
+import { recycleListImpl, recycleRestoreImpl } from "./server-ops.js"
 
 const execFileAsync = promisify(execFile)
+
+/** Undo records for recycle-bin deletes: original path → bin name or trash path. */
+const undoRecords = new Map<string, { binName?: string; trashPath?: string }>()
 
 /** Free and total bytes of the filesystem holding `file`. */
 export async function diskFreeImpl(file: string): Promise<{ free: number; total: number; error?: string }> {
@@ -35,7 +39,9 @@ export async function diskFreeImpl(file: string): Promise<{ free: number; total:
 
 /** Sends paths to the Windows recycle bin (or the XDG trash elsewhere). */
 export async function recycleEntries(paths: string[]): Promise<FsOpResult> {
+  const before = process.platform === "win32" ? await recycleListNames() : []
   const results: FsOpItemResult[] = []
+  const succeeded: string[] = []
   for (const file of paths) {
     try {
       if (process.platform === "win32") {
@@ -52,8 +58,53 @@ export async function recycleEntries(paths: string[]): Promise<FsOpResult> {
       } else {
         const trash = path.join(os.homedir(), ".local", "share", "Trash", "files")
         await fs.mkdir(trash, { recursive: true })
-        await fs.rename(file, path.join(trash, `${path.basename(file)}.${Date.now()}`))
+        const trashPath = path.join(trash, `${path.basename(file)}.${Date.now()}`)
+        await fs.rename(file, trashPath)
+        undoRecords.set(file, { trashPath })
       }
+      succeeded.push(file)
+      results.push({ path: file, ok: true })
+    } catch (error) {
+      results.push({ path: file, ok: false, error: error instanceof Error ? error.message : String(error) })
+    }
+  }
+  if (process.platform === "win32") {
+    // New bin items correspond, in order, to the paths deleted in this batch.
+    const after = await recycleListNames()
+    const fresh = after.filter((name) => !before.includes(name))
+    fresh.forEach((name, index) => {
+      const file = succeeded[index]
+      if (file) undoRecords.set(file, { binName: name })
+    })
+  }
+  return { results }
+}
+
+async function recycleListNames(): Promise<string[]> {
+  try {
+    const result = await recycleListImpl()
+    return result.entries.map((entry) => entry.name)
+  } catch {
+    return []
+  }
+}
+
+/** Restores paths previously sent to the recycle bin / trash (undo support). */
+export async function recycleUndoImpl(paths: string[]): Promise<FsOpResult> {
+  const results: FsOpItemResult[] = []
+  for (const file of paths) {
+    const record = undoRecords.get(file)
+    try {
+      if (record?.trashPath) {
+        await fs.mkdir(path.dirname(file), { recursive: true })
+        await fs.rename(record.trashPath, file)
+      } else if (record?.binName) {
+        const restored = await recycleRestoreImpl(record.binName)
+        if (!restored.ok) throw new Error(restored.error ?? "restore failed")
+      } else {
+        throw new Error("not undoable")
+      }
+      undoRecords.delete(file)
       results.push({ path: file, ok: true })
     } catch (error) {
       results.push({ path: file, ok: false, error: error instanceof Error ? error.message : String(error) })

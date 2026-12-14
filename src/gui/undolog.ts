@@ -4,6 +4,7 @@ export type UndoOp =
   | { kind: "move"; sources: string[]; destDir: string }
   | { kind: "rename"; from: string; to: string }
   | { kind: "mkdir"; path: string }
+  | { kind: "delete"; paths: string[] }
 
 const UNDO_LIMIT = 20
 

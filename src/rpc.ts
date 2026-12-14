@@ -597,6 +597,34 @@ export const Explorer = Rpc.define({
         additionalProperties: false,
       },
     },
+    recycleUndo: {
+      input: {
+        type: "object",
+        properties: {
+          /** Absolute paths previously deleted via the recycle bin / trash. */
+          paths: { type: "array", items: { type: "string" } },
+        },
+        required: ["paths"],
+        additionalProperties: false,
+      },
+      output: {
+        type: "object",
+        properties: {
+          results: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: { path: { type: "string" }, ok: { type: "boolean" }, error: { type: "string" } },
+              required: ["path", "ok"],
+              additionalProperties: false,
+            },
+          },
+          error: { type: "string" },
+        },
+        required: ["results"],
+        additionalProperties: false,
+      },
+    },
     openInEditor: {
       input: {
         type: "object",

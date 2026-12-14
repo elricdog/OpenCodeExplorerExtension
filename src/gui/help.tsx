@@ -107,7 +107,7 @@ const SECTIONS: HelpSection[] = [
     title: { en: "Power tools", ca: "Eines potents", es: "Herramientas potentes" },
     keys: [
       { keys: "★", what: { en: "Hotlist: favorites, pinned and recent files", ca: "Llista calenta: preferits, fixats i recents", es: "Lista caliente: favoritos, fijados y recientes" } },
-      { keys: "↶", what: { en: "Undo the last copy/move/rename/new-folder", ca: "Desfer l'última còpia/mou/reanomena/nova carpeta", es: "Deshacer la última copia/mover/renombrar/nueva carpeta" } },
+      { keys: "↶", what: { en: "Undo the last copy/move/rename/new-folder/delete (recycle bin)", ca: "Desfer l'última còpia/mou/reanomena/nova carpeta/supressió (paperera)", es: "Deshacer la última copia/mover/renombrar/nueva carpeta/borrado (papelera)" } },
       { keys: "⇆", what: { en: "Sync panes: the other pane follows navigation", ca: "Sincronitza panells: l'altre segueix la navegació", es: "Sincronizar paneles: el otro sigue la navegación" } },
       { keys: "⇄", what: { en: "Search & replace in the current directory", ca: "Cerca i reemplaça al directori actual", es: "Buscar y reemplazar en el directorio actual" } },
       { keys: "⧉ ♻ ⚙", what: { en: "Duplicates, recycle bin, prefs export/import", ca: "Duplicats, paperera, export/import de preferències", es: "Duplicados, papelera, export/import de preferencias" } },

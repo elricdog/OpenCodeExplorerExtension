@@ -410,6 +410,9 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
     } else if (op.kind === "rename") {
       await call("fsRename", { path: op.to, newName: basenameOf(op.from) })
       label = op.from
+    } else if (op.kind === "delete") {
+      label = op.paths.join(", ")
+      await call("recycleUndo", { paths: op.paths })
     } else {
       await call("fsDelete", { paths: [op.path] })
       label = op.path
