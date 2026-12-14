@@ -59,9 +59,9 @@ const SECTIONS: HelpSection[] = [
     title: { en: "Panes & navigation", ca: "Panells i navegació", es: "Paneles y navegación" },
     keys: KEYS_NAV,
     text: {
-      en: "Two independent panes with Total Commander-style columns (name, size, date), directories first, per-pane history, quick filter and git change markers. Drag the splitter to resize them.",
-      ca: "Dos panells independents amb columnes estilo Total Commander (nom, mida, data), carpetes primer, historial per panell, filtre ràpid i marcadors de canvis git. Arrossega el divisor per redimensionar-los.",
-      es: "Dos paneles independientes con columnas estilo Total Commander (nombre, tamaño, fecha), carpetas primero, historial por panel, filtro rápido y marcadores de cambios git. Arrastra el divisor para redimensionarlos.",
+      en: "Two independent panes with Total Commander-style columns (name, size, date), directories first, per-pane history, quick filter, colored file icons and git change markers. Drag the splitter to resize them.",
+      ca: "Dos panells independents amb columnes estilo Total Commander (nom, mida, data), carpetes primer, historial per panell, filtre ràpid, icones de colors i marcadors de canvis git. Arrossega el divisor per redimensionar-los.",
+      es: "Dos paneles independientes con columnas estilo Total Commander (nombre, tamaño, fecha), carpetas primero, historial por panel, filtro rápido, iconos de colores y marcadores de cambios git. Arrastra el divisor para redimensionarlos.",
     },
   },
   {
@@ -123,9 +123,9 @@ const SECTIONS: HelpSection[] = [
     id: "settings",
     title: { en: "Settings", ca: "Settings", es: "Settings" },
     text: {
-      en: "Explorer's settings page: hidden files, recycle bin, external editor, home folder, font size, word wrap, auto-refresh and sync. Languages follow the app (English / Catalan / Spanish) and new locales can be added by developers.",
-      ca: "La pàgina de settings de l'Explorador: fitxers ocults, paperera, editor extern, carpeta d'inici, mida de lletra, ajust de línia, refresc automàtic i sincronització. Els idiomes segueixen l'app (anglès / català / castellà) i altres desenvolupadors poden afegir idiomes.",
-      es: "La página de settings del Explorador: archivos ocultos, papelera, editor externo, carpeta de inicio, tamaño de letra, ajuste de línea, refresco automático y sincronización. Los idiomas siguen la app (inglés / catalán / castellano) y otros desarrolladores pueden añadir idiomas.",
+      en: "Explorer's settings page: hidden files, attribute column, auto-update, recycle bin, auto-refresh, sync, home folder and the external editor used by F4. Languages follow the app (English / Catalan / Spanish) and new locales can be added by developers.",
+      ca: "La pàgina de settings de l'Explorador: fitxers ocults, columna d'atributs, autoactualització, paperera, refresc automàtic, sincronització, carpeta d'inici i l'editor extern que fa servir F4. Els idiomes segueixen l'app (anglès / català / castellà) i altres desenvolupadors poden afegir idiomes.",
+      es: "La página de settings del Explorador: archivos ocultos, columna de atributos, autoactualización, papelera, refresco automático, sincronización, carpeta de inicio y el editor externo que usa F4. Los idiomas siguen la app (inglés / catalán / castellano) y otros desarrolladores pueden añadir idiomas.",
     },
   },
 ]

@@ -143,8 +143,6 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
       { id: "explorer.sync", title: ctx.t("tool.sync") },
       { id: "explorer.editor", title: ctx.t("settings.editor") },
       { id: "explorer.home", title: ctx.t("settings.home") },
-      { id: "explorer.wrap", title: ctx.t("settings.wrap") },
-      { id: "explorer.font", title: ctx.t("settings.font") },
     ],
     render: () => {
       const prefs = ctx.stores.prefs
@@ -226,29 +224,10 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
                 onInput={(value) => prefs.update((draft) => { draft.editorApp = value })}
               />
             </ctx.ui.SettingsRow>
-            <ctx.ui.SettingsRow id="explorer.wrap" title={ctx.t("settings.wrap")} description={ctx.t("settings.wrap.desc")}>
-              <ctx.ui.Switch
-                label={ctx.t("settings.wrap")}
-                checked={prefs.value.viewerWrap}
-                onChange={(checked) => prefs.update((draft) => { draft.viewerWrap = checked })}
-              />
-            </ctx.ui.SettingsRow>
             <ctx.ui.SettingsRow id="explorer.reset" title={ctx.t("settings.reset")} description={ctx.t("settings.reset.desc")}>
               <ctx.ui.Button variant="ghost-muted" onClick={() => prefs.set(defaultPrefs())}>
                 {ctx.t("settings.reset")}
               </ctx.ui.Button>
-            </ctx.ui.SettingsRow>
-            <ctx.ui.SettingsRow id="explorer.font" title={ctx.t("settings.font")} description={ctx.t("settings.font.desc")}>
-              <ctx.ui.TextInput
-                label={ctx.t("settings.font")}
-                value={String(prefs.value.viewerFontSize)}
-                onInput={(value) => {
-                  const size = Number(value)
-                  if (Number.isFinite(size) && size >= 8 && size <= 32) {
-                    prefs.update((draft) => { draft.viewerFontSize = size })
-                  }
-                }}
-              />
             </ctx.ui.SettingsRow>
           </ctx.ui.SettingsSection>
         </ctx.ui.SettingsLayout>
