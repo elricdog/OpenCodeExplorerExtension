@@ -1167,22 +1167,22 @@
   margin-left: 4px;
 }
 
-/* In-panel image lightbox. */
-.exp-lightbox {
-  position: fixed;
-  inset: 0;
-  z-index: 1200;
+/* Preview panel below the dual panes. */
+.exp-preview {
   display: flex;
   flex-direction: column;
-  background: rgba(0, 0, 0, 0.72);
+  border-top: 1px solid var(--border, rgba(128, 128, 128, 0.25));
+  max-height: 45vh;
+  min-height: 120px;
+  overflow: hidden;
 }
 
-.exp-lightbox-bar {
+.exp-preview-bar {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 4px 8px;
-  color: #eee;
+  padding: 2px 8px;
+  font-size: 11px;
 }
 
 /* Changelog dialog. */

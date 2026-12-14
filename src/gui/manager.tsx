@@ -22,8 +22,8 @@ import {
 import { ChangelogDialog } from "./changelogdialog.js"
 import { SearchView } from "./search.js"
 import { QuickOpenView } from "./quickopen.js"
-import { extensionOf, IMAGE_EXTENSIONS } from "./viewer/kind.js"
-import { ImageViewer } from "./viewer/image.js"
+import { extensionOf } from "./viewer/kind.js"
+import { ViewerHost } from "./viewer/index.js"
 import { viewerTabId } from "./paths.js"
 import { Explorer } from "../rpc.js"
 import { VERSION, type definition } from "./definition.js"
@@ -207,32 +207,22 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
     typeAheadTimer = setTimeout(() => setTypeAhead(""), TYPE_AHEAD_MS)
   }
 
-  const [lightbox, setLightbox] = createSignal<string | undefined>(undefined)
+  const [preview, setPreview] = createSignal<string | undefined>(undefined)
+  const [previewEdit, setPreviewEdit] = createSignal(false)
 
   const openEntry = (entry: FsEntry) => {
     if (entry.type === "directory") {
       void current().cd(entry)
       return
     }
-    // Images preview in an in-panel lightbox so the Files pane stays reachable.
-    if (IMAGE_EXTENSIONS.has(extensionOf(entry.path))) {
-      setLightbox(entry.path)
-      return
-    }
-    prefs.update((draft) => {
-      draft.lastViewer = entry.path
-    })
-    ctx.layout.open(`${ctx.id}:${viewerTabId(entry.path)}`, props.session, {
-      tab: "select",
-      background: true,
-    })
+    // All file previews open in the panel below the dual panes.
+    setPreviewEdit(false)
+    setPreview(entry.path)
   }
 
   const editEntry = (entry: FsEntry) => {
-    ctx.layout.open(`${ctx.id}:${viewerTabId(entry.path, true)}`, props.session, {
-      tab: "select",
-      background: true,
-    })
+    setPreviewEdit(true)
+    setPreview(entry.path)
   }
 
   // --- Internal clipboard and paste --------------------------------------------
@@ -945,6 +935,19 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
           </div>
         </div>
         <QuickView entry={current().cursorEntry} open={quickView} />
+        <Show when={preview()}>
+          {(path) => (
+            <div class="exp-preview">
+              <div class="exp-preview-bar">
+                <span title={path()}>{path().split(/[\\/]/).pop()}</span>
+                <button type="button" aria-label={ctx.t("close")} onClick={() => setPreview(undefined)}>
+                  ×
+                </button>
+              </div>
+              <ViewerHost path={path()} edit={previewEdit()} />
+            </div>
+          )}
+        </Show>
       </Show>
       <Show when={view() === "search"}>
         <SearchView session={props.session} />
@@ -989,19 +992,6 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
       <Show when={menu()}>
         {(state) => (
           <ContextMenu x={state().x} y={state().y} entries={menuEntries} onClose={() => setMenu(undefined)} />
-        )}
-      </Show>
-      <Show when={lightbox()}>
-        {(path) => (
-          <div class="exp-lightbox">
-            <div class="exp-lightbox-bar">
-              <span title={path()}>{path().split(/[\\/]/).pop()}</span>
-              <button type="button" aria-label={ctx.t("close")} onClick={() => setLightbox(undefined)}>
-                ×
-              </button>
-            </div>
-            <ImageViewer path={path()} />
-          </div>
         )}
       </Show>
     </div>
