@@ -149,6 +149,10 @@
   background: var(--hover, rgba(128, 128, 128, 0.12));
 }
 
+.exp-up-row.cursor {
+  background: var(--selection, rgba(74, 144, 217, 0.25));
+}
+
 .exp-up-row.dir .exp-col-name {
   font-weight: 600;
 }

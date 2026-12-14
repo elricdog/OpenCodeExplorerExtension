@@ -345,6 +345,7 @@ export function Pane(props: PaneProps) {
         <Show when={showUpRow()}>
           <div
             class="exp-up-row dir"
+            classList={{ cursor: store.upFocused() }}
             title={store.parent()}
             onClick={() => void store.up()}
             onDblClick={() => void store.up()}

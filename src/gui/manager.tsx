@@ -539,11 +539,21 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
     // Cursor movement.
     if (key === "ArrowUp" && !alt) {
       event.preventDefault()
+      if (store.upFocused()) return
+      if (store.cursor() === 0) {
+        store.setUpFocused(true)
+        return
+      }
       store.moveCursor(-1)
       return
     }
     if (key === "ArrowDown" && !alt) {
       event.preventDefault()
+      if (store.upFocused()) {
+        store.setUpFocused(false)
+        store.setCursor(0)
+        return
+      }
       store.moveCursor(1)
       return
     }
@@ -571,6 +581,10 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
     // Navigation.
     if (key === "Enter" && !alt) {
       event.preventDefault()
+      if (store.upFocused()) {
+        void store.up()
+        return
+      }
       const entry = store.cursorEntry()
       if (entry) openEntry(entry)
       return

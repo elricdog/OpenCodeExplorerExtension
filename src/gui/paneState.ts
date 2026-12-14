@@ -17,6 +17,9 @@ export interface PaneStore {
   parent: Accessor<string>
   home: Accessor<string>
   cursor: Accessor<number>
+  /** True when the keyboard focus is on the ".." up-row (cursor above index 0). */
+  upFocused: Accessor<boolean>
+  setUpFocused(value: boolean): void
   selected: Accessor<ReadonlySet<string>>
   filter: Accessor<string>
   loading: Accessor<boolean>
@@ -121,6 +124,7 @@ export function createPane(side: PaneSide, context: LoadContext): PaneStore {
   const [parent, setParent] = createSignal("")
   const [home, setHome] = createSignal("")
   const [cursor, setCursor] = createSignal(0)
+  const [upFocused, setUpFocused] = createSignal(false)
   const [selected, setSelected] = createSignal<ReadonlySet<string>>(new Set())
   const [filter, setFilter] = createSignal("")
   const [loading, setLoading] = createSignal(false)
@@ -280,6 +284,7 @@ export function createPane(side: PaneSide, context: LoadContext): PaneStore {
       const restored = remembered ? result.entries.findIndex((entry) => entry.name === remembered) : -1
       setCursor(restored >= 0 ? restored : 0)
       setSelected(new Set<string>())
+      setUpFocused(false)
       setFilter("")
       if (options?.history !== false) {
         const stack = history().slice(0, historyIndex() + 1)
@@ -328,6 +333,7 @@ export function createPane(side: PaneSide, context: LoadContext): PaneStore {
   const setCursorSafe = (index: number) => {
     const next = clampCursor(index, entries().length)
     setCursor(next)
+    setUpFocused(false)
     const name = entries()[next]?.name
     if (name) context.saved?.saveCursorName?.(side, name)
   }
@@ -385,6 +391,8 @@ export function createPane(side: PaneSide, context: LoadContext): PaneStore {
     parent,
     home,
     cursor,
+    upFocused,
+    setUpFocused,
     selected,
     filter,
     loading,
