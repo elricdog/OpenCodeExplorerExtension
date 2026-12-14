@@ -976,7 +976,7 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
 
       <Show when={preview()}>
         {(path) => (
-          <div class="exp-preview" tabIndex={0} ref={previewEl} onKeyDown={onPreviewKey}>
+          <div class="exp-preview" classList={{ edit: previewEdit() }} tabIndex={0} ref={previewEl} onKeyDown={onPreviewKey}>
             <div class="exp-preview-bar">
               <span title={path()}>{path().split(/[\\/]/).pop()}</span>
               <button type="button" aria-label={ctx.t("close")} onClick={() => setPreview(undefined)}>

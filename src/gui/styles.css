@@ -1193,6 +1193,12 @@
   overflow: hidden;
 }
 
+/* Editing needs more room than previewing. */
+.exp-preview.edit {
+  max-height: 75vh;
+  min-height: 320px;
+}
+
 .exp-preview-bar {
   display: flex;
   justify-content: space-between;
