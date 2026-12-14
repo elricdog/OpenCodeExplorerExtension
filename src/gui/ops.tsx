@@ -127,7 +127,7 @@ export async function opRename(deps: OpsDeps): Promise<void> {
   if (!entry) return
   const newName = await deps.ctx.dialogs.prompt({
     title: deps.ctx.t("op.rename.title"),
-    placeholder: entry.name,
+    value: entry.name,
   })
   if (!newName || newName === entry.name) return
   const result = (await deps.ctx.client.rpc(Explorer).fsRename({ path: entry.path, newName })) as {
