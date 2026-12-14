@@ -225,10 +225,16 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
     openViewer(entry.path)
   }
 
-  /** F4: opens the cursor file in the external editor. */
-  const editEntry = (entry: FsEntry) => {
+  /** F4: opens the cursor file in external software (configured editor, else the "open with" dialog). */
+  const editEntry = async (entry: FsEntry) => {
     guiLog(ctx, "gui", "editEntry", { path: entry.path })
-    void call("openInEditor", { path: entry.path, editor: prefs.value.editorApp })
+    const result = (await call("openInEditor", { path: entry.path, editor: prefs.value.editorApp })) as {
+      ok: boolean
+      error?: string
+    }
+    if (result.ok) return
+    ctx.toast.show({ title: ctx.t("op.failed", { path: entry.name, error: result.error ?? "" }), variant: "error" })
+    ctx.dialogs.open((dialog) => <OpenWithDialog path={entry.path} onClose={() => dialog.close()} />)
   }
 
   /** F3 / quick view: opens the cursor file in the native viewer. */
