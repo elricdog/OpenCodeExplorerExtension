@@ -417,6 +417,14 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
     draft.syncPanes = !draft.syncPanes
   })
 
+  /** Ctrl+U: swaps the two panes' directories. */
+  const swapPanes = () => {
+    const l = left.path()
+    const r = right.path()
+    if (!l || !r) return
+    void Promise.all([left.load(r, { history: false }), right.load(l, { history: false })])
+  }
+
   const toggleAutoRefresh = () => ctx.stores.prefs.update((draft) => {
     draft.autoRefresh = !draft.autoRefresh
   })
@@ -433,6 +441,7 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
         ops: deps(),
         setActive,
         togglePane: () => setActive(active() === "left" ? "right" : "left"),
+        swapPanes,
         openEntry,
         editEntry,
         previewCursor,
@@ -483,6 +492,7 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
         {toolButton("★", "tool.hotlist", () => setHotlist((value) => !value))}
         {toolButton("↶", "tool.undo", () => void undoLast())}
         {toolButton("⇆", "tool.sync", toggleSync, { active: prefs.value.syncPanes })}
+        {toolButton("⇋", "tool.swap", swapPanes)}
         {toolButton("⟳", "tool.autorefresh", toggleAutoRefresh, { active: prefs.value.autoRefresh })}
         {toolButton("⇄", "replace.title", () => {
           const dir = current().path()

@@ -408,7 +408,7 @@ export function Pane(props: PaneProps) {
                   const target = entry.type === "directory" ? entry.path : parentOf(entry.path)
                   props.actions.dragDrop(event.ctrlKey || event.metaKey, target)
                 }}
-                title={entry.path}
+                title={entry.link ? `${entry.path} · ${ctx.t("entry.symlink")}` : entry.path}
               >
                 <span class="exp-col-name" title={entry.name} style={{ "padding-left": `${(entry.depth ?? 0) * 12}px` }}>
                   <Show when={store.mode() === "tree" && entry.type === "directory"}>
@@ -432,6 +432,11 @@ export function Pane(props: PaneProps) {
                   <For each={nameChunks(entry.name, store.filter())}>
                     {(chunk) => (chunk.bold ? <b>{chunk.text}</b> : <span>{chunk.text}</span>)}
                   </For>
+                  <Show when={entry.link}>
+                    <span class="exp-link-marker" title={ctx.t("entry.symlink")}>
+                      ↪
+                    </span>
+                  </Show>
                   <Show when={store.gitStatusOf(entry.path)}>
                     {(status) => (
                       <span class={`exp-git-marker exp-git-${status()}`} title={status()}>
@@ -463,12 +468,22 @@ export function Pane(props: PaneProps) {
           class="exp-filter"
           type="text"
           value={store.filter()}
-          placeholder={ctx.t("filter.placeholder")}
+          placeholder={ctx.t(store.filterGlob() ? "filter.glob.ph" : "filter.placeholder")}
           onInput={(event) => store.setFilter(event.currentTarget.value)}
           onKeyDown={(event) => {
             if (event.key === "Enter") store.rememberFilter(event.currentTarget.value)
           }}
         />
+        <button
+          type="button"
+          class="exp-filter-glob"
+          title={ctx.t("filter.glob")}
+          aria-label={ctx.t("filter.glob")}
+          classList={{ active: store.filterGlob() }}
+          onClick={() => store.setFilterGlob(!store.filterGlob())}
+        >
+          .*
+        </button>
         <span class="exp-pane-count">
           <span class="exp-pane-sort" title={ctx.t("column.name")}>
             {store.sortColumn() === "name" ? ctx.t("column.name") : store.sortColumn() === "size" ? ctx.t("column.size") : ctx.t("column.date")}

@@ -10,6 +10,8 @@ export interface FsEntry {
   hidden: boolean
   /** Tree-mode indentation level; undefined in flat listings. */
   depth?: number
+  /** True when the entry is a symbolic link. */
+  link?: boolean
 }
 
 /** Result of the `fsList` RPC method. */
@@ -152,6 +154,7 @@ export const Explorer = Rpc.define({
                 type: { type: "string", enum: ["file", "directory"] },
                 hidden: { type: "boolean" },
                 depth: { type: "number" },
+                link: { type: "boolean" },
               },
               required: ["name", "path", "type", "hidden"],
               additionalProperties: false,
@@ -838,6 +841,7 @@ export const Explorer = Rpc.define({
                 type: { type: "string", enum: ["file", "directory"] },
                 hidden: { type: "boolean" },
                 depth: { type: "number" },
+                link: { type: "boolean" },
               },
               required: ["name", "path", "type", "hidden", "depth"],
               additionalProperties: false,

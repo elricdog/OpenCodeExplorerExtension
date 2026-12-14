@@ -31,6 +31,7 @@ interface DirentLike {
   name: string
   isDirectory(): boolean
   isFile(): boolean
+  isSymbolicLink(): boolean
 }
 
 /** Whether a byte sample contains NUL (binary signal). */
@@ -441,6 +442,8 @@ export interface FsTreeEntry {
   hidden: boolean
   /** Indentation level inside the tree (0 = the listed directory's children). */
   depth: number
+  /** True when the entry is a symbolic link. */
+  link?: boolean
 }
 
 export interface FsTreeResult {
@@ -484,6 +487,7 @@ export async function fsTreeImpl(directory: string, depth?: number): Promise<FsT
         type: isDir ? "directory" : "file",
         hidden: dirent.name.startsWith("."),
         depth: level,
+        ...(dirent.isSymbolicLink() ? { link: true } : {}),
       })
       if (isDir && level + 1 < maxDepth) queue.push({ dir: path.join(dir, dirent.name), depth: level + 1 })
       if (entries.length >= TREE_MAX_ENTRIES) {

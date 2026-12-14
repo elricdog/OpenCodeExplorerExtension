@@ -234,6 +234,23 @@
   font-size: 12px;
 }
 
+.exp-filter-glob {
+  padding: 2px 6px;
+  font-size: 11px;
+  font-family: var(--font-mono, monospace);
+}
+
+.exp-filter-glob.active {
+  background: var(--selection, rgba(74, 144, 217, 0.35));
+  border-radius: 4px;
+}
+
+.exp-link-marker {
+  margin-left: 4px;
+  opacity: 0.75;
+  font-size: 11px;
+}
+
 .exp-pane-count {
   font-size: 11px;
   opacity: 0.7;

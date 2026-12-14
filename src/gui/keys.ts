@@ -14,6 +14,7 @@ export interface KeyDeps {
   ops: OpsDeps
   setActive: (side: PaneSide) => void
   togglePane: () => void
+  swapPanes: () => void
   openEntry: (entry: FsEntry) => void
   editEntry: (entry: FsEntry) => void
   previewCursor: () => void
@@ -62,6 +63,11 @@ export function handleManagerKey(deps: KeyDeps, event: KeyboardEvent): void {
   if (key === "Tab") {
     event.preventDefault()
     deps.togglePane()
+    return
+  }
+  if (ctrl && (key === "u" || key === "U")) {
+    event.preventDefault()
+    deps.swapPanes()
     return
   }
 

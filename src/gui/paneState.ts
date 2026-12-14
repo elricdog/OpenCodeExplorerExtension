@@ -56,6 +56,9 @@ export interface PaneStore {
   selectAll(): void
   clearSelection(): void
   setFilter(text: string): void
+  /** Glob mode of the quick filter ("*.tsx" matches by pattern, not substring). */
+  filterGlob(): boolean
+  setFilterGlob(value: boolean): void
   /** Column the listing is sorted by, and its direction. */
   sortColumn(): "name" | "size" | "date"
   sortDirection(): 1 | -1
@@ -98,6 +101,15 @@ export function formatDate(mtimeMs: number): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`
 }
 
+/** Compiles a shell glob ("*.tsx", "test?.txt") into a case-insensitive regex. */
+export function globToRegex(glob: string): RegExp {
+  const body = glob
+    .split("")
+    .map((char) => (char === "*" ? ".*" : char === "?" ? "." : /[.+^${}()|[\]\\]/.test(char) ? `\\${char}` : char))
+    .join("")
+  return new RegExp(`^${body}$`, "i")
+}
+
 interface LoadContext {
   showHidden: () => boolean
   /** Listing mode: "flat" (fsList) or "tree" (fsTree, indented). Defaults to flat. */
@@ -131,6 +143,7 @@ export function createPane(side: PaneSide, context: LoadContext): PaneStore {
   const [upFocused, setUpFocused] = createSignal(false)
   const [selected, setSelected] = createSignal<ReadonlySet<string>>(new Set())
   const [filter, setFilter] = createSignal("")
+  const [filterGlob, setFilterGlob] = createSignal(false)
   const [loading, setLoading] = createSignal(false)
   const [error, setError] = createSignal<string | undefined>(undefined)
   const [details, setDetails] = createSignal<ReadonlyMap<string, FsDetailsEntry>>(new Map())
@@ -166,8 +179,16 @@ export function createPane(side: PaneSide, context: LoadContext): PaneStore {
   }
 
   const entries = () => {
-    const text = filter().trim().toLowerCase()
-    const list = text ? visible().filter((entry) => entry.name.toLowerCase().includes(text)) : visible()
+    const text = filter().trim()
+    let list = visible()
+    if (text) {
+      if (filterGlob()) {
+        const regex = globToRegex(text)
+        list = list.filter((entry) => regex.test(entry.name))
+      } else {
+        list = list.filter((entry) => entry.name.toLowerCase().includes(text.toLowerCase()))
+      }
+    }
     // Tree mode keeps the server's breadth-first order and indentation,
     // hiding the subtrees of collapsed directories.
     if ((context.mode?.() ?? "flat") === "tree") {
@@ -451,6 +472,8 @@ export function createPane(side: PaneSide, context: LoadContext): PaneStore {
     selectAll,
     clearSelection,
     setFilter,
+    filterGlob,
+    setFilterGlob,
     sortColumn: sortCol,
     sortDirection: sortDir,
     setSort,

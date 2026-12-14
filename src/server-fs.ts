@@ -155,6 +155,7 @@ export async function listDirectory(requested: string): Promise<FsListResult> {
         path: path.join(target, dirent.name),
         type,
         hidden: dirent.name.startsWith("."),
+        ...(dirent.isSymbolicLink() ? { link: true } : {}),
       })
     }
 
