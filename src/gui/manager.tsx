@@ -258,6 +258,9 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
       void current().cd(entry)
       return
     }
+    // Keep the cursor on the opened file so F4 edits the same one.
+    const idx = current().entries().indexOf(entry)
+    if (idx >= 0) current().setCursor(idx)
     // All file previews open in the panel below the dual panes.
     setPreviewEdit(false)
     setPreview(entry.path)

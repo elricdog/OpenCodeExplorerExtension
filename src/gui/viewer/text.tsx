@@ -65,6 +65,12 @@ export function TextViewer(props: { path: string; edit?: boolean }) {
   const [result, setResult] = createSignal<FsReadTextResult | undefined>(undefined)
   const [loading, setLoading] = createSignal(true)
   const [editing, setEditing] = createSignal(props.edit === true)
+  // Follow the host's edit flag (F4 / preview) even after mount.
+  createEffect(() => setEditing(props.edit === true))
+  // Put the caret in the editor as soon as editing turns on.
+  createEffect(() => {
+    if (editing()) editorRef?.focus()
+  })
   const [draft, setDraft] = createSignal("")
   const [dirty, setDirty] = createSignal(false)
   const [baseMtime, setBaseMtime] = createSignal(0)
