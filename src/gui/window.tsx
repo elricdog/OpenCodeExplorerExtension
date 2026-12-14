@@ -96,6 +96,23 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
     render: (props) => {
       const path = viewerPathOf(props.tab.id)
       if (!path) return <div />
+      /** Closes the tab; falls back to toggle and restores the Files tab. */
+      const closeTab = () => {
+        const key = `${ctx.id}:${props.tab.id}`
+        const session = props.session
+        ctx.layout.close(key, session)
+        queueMicrotask(() => {
+          if (ctx.layout.state(key, session) !== "closed") ctx.layout.toggle(key, session)
+          queueMicrotask(() => {
+            const state = ctx.layout.state(key, session)
+            if (state !== "closed") {
+              ctx.toast.show({ title: ctx.t("close.failed", { state }) })
+              return
+            }
+            ctx.layout.open(`${ctx.id}:files`, session, { tab: "select" })
+          })
+        })
+      }
       return (
         <div class="exp-viewer-wrap">
           <button
@@ -103,7 +120,7 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
             class="exp-viewer-close"
             aria-label={ctx.t("close")}
             title={ctx.t("close")}
-            onClick={() => ctx.layout.close(`${ctx.id}:${props.tab.id}`, props.session)}
+            onClick={closeTab}
           >
             ×
           </button>
