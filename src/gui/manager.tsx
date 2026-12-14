@@ -220,9 +220,12 @@ export function ManagerView(props: { session: SessionRef & { directory: string }
   }
 
   let previewEl: HTMLDivElement | undefined
-  // Keep keyboard focus in the preview so arrows scroll it, not the panes.
+  // Keep keyboard focus in the preview: the editor textarea when editing,
+  // otherwise the panel so arrows scroll it.
   createEffect(() => {
-    if (preview()) previewEl?.focus()
+    if (!preview()) return
+    if (previewEdit()) previewEl?.querySelector("textarea")?.focus()
+    else previewEl?.focus()
   })
 
   const onPreviewKey = (event: KeyboardEvent) => {
