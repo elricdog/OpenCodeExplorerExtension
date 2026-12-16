@@ -138,7 +138,8 @@ describe("manager interactions (#4-#6)", () => {
     const el = mount(() => <ManagerView session={session} />)
     await vi.waitFor(() => expect(el.querySelectorAll(".exp-row").length).toBe(6))
     const pane = el.querySelectorAll(".exp-pane")[0] as HTMLElement
-    pane.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }))
+    const list = pane.querySelector(".exp-pane-list") as HTMLElement
+    list.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }))
     await vi.waitFor(() => expect(calls).toContain("fsMkdir"))
   })
 
