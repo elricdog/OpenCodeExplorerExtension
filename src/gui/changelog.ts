@@ -7,6 +7,18 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.1.0",
+    date: "2026-12-16",
+    notes: [
+      "Refresc instantani dels panells amb fs.watch (esdeveniment fsChanged) quan auto-refresh és actiu.",
+      "Intercanviar panells (Ctrl+U i botó ⇋).",
+      "Filtre glob opcional al panell (botó .*).",
+      "Marcadors de dreceres (symlinks) amb ↪ al llistat.",
+      "Undo de supressions fetes amb paperera (recycleUndo).",
+      "Fix: el doble clic només crea carpeta dins del llistat.",
+    ],
+  },
+  {
     version: "2.0.1",
     date: "2026-12-14",
     notes: [
