@@ -169,8 +169,11 @@ export function Pane(props: PaneProps) {
         return vars
       })()}
       onDblClick={(event) => {
-        // Double click on empty space creates a folder (Total Commander F7).
-        if ((event.target as HTMLElement).closest(".exp-row, .exp-up-row")) return
+        // Double click on empty space creates a folder (Total Commander F7);
+        // only inside the listing, never on toolbar/path/filter controls.
+        const target = event.target as HTMLElement
+        if (!target.closest(".exp-pane-list")) return
+        if (target.closest(".exp-row, .exp-up-row")) return
         props.actions.mkdir()
       }}
       data-side={store.side}
